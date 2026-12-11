@@ -59,7 +59,7 @@ and it uses your usage allowance faster.
 | Session | When | Model | Effort | Mode | Prompt |
 |---|---|---|---|---|---|
 | M0 setup | First: FS-001, FS-007, FS-008 | Opus 5.5 | xhigh | Auto | [1](#1-m0-setup) |
-| M0 documents | After M0 setup: FS-002 to FS-006 | Opus 5.5 | max | Auto | [2](#2-m0-documents) |
+| M0 documents | After M0 setup: FS-007's check, then FS-002 to FS-006 | Opus 5.5 | max | Auto | [2](#2-m0-documents) |
 | Work | From M1: run the ready tasks | Opus 5.5 | xhigh | Auto | [3](#3-work) |
 | Preparation | Before a lane or milestone starts: theory chapters, task descriptions, scaffolds | Opus 5.5 | max | Auto | [4](#4-preparation) |
 | Local tasks | Tasks that need SolidWorks or the private reference tools on your PC | Opus 5.5 | xhigh | Manual | [5](#5-local-tasks) |
@@ -80,8 +80,11 @@ Start M0 as described in CLAUDE.md. Do FS-001, FS-007 and FS-008, update CLAUDE.
 ### 2. M0 documents
 
 ```text
-Continue M0 as described in CLAUDE.md: FS-002 to FS-006.
+Continue M0 as described in CLAUDE.md: finish FS-007, then FS-002 to FS-006.
 ```
+
+Finishing FS-007 runs one toy task through the board, a subagent, a review and a merge, so
+expect to approve its pull request and merge.
 
 ### 3. Work
 
