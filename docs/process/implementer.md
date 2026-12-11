@@ -59,7 +59,8 @@ Use the superpowers:test-driven-development skill. For each acceptance criterion
 
 If the task has a scaffold, its tests marked `#[ignore = "FS-NNN"]` are your acceptance
 tests: remove the markers, see the tests fail on the `todo!()` bodies, then make them pass.
-Leave no `#[ignore = "FS-NNN"]` behind, and ignore no other test. Add tests for what the
+Leave no `#[ignore = "FS-NNN"]` behind, and ignore no other test. Remove the scaffold's
+`expect(dead_code)` attributes once the items are used; clippy reports them. Add tests for what the
 scaffold's tests do not cover.
 
 Test every claim the criteria make about "any", "every" or "all" inputs at its edges: empty

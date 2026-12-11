@@ -103,6 +103,8 @@ commit it reviewed.
   `Review round R: changes requested. The verdict is on pull request #N; fix the Must fix points, then the Should fix points, following "Fix rounds" in docs/process/implementer.md.`
   When it reports and CI is green again, resume the reviewer, or start a new one:
   `Re-review pull request #N for FS-NNN following docs/process/reviewer.md. Round R+1; the previous verdict reviewed head <SHA>.`
+  A "changes requested" verdict on the verifier's pull request #M goes to the verifier the
+  same way: `Review round R on pull request #M: changes requested. Fix the findings, push and report.`
 - **Escalation:** after two consecutive "changes requested" verdicts on one tier's work, the
   next tier up takes over (C → B → A), and the count starts again. Free the branch (below),
   then start the new implementer:
@@ -113,24 +115,27 @@ commit it reviewed.
   free the branch.
 
 **Free the branch** before another implementer takes it over. The old agent's worktree,
-`.claude/worktrees/agent-<id>`, still has the branch checked out, so git would refuse it:
+`.claude/worktrees/agent-<id>`, still has the branch checked out, so git would refuse it.
 
-```text
-git -C .claude/worktrees/agent-<id> log --oneline origin/task/FS-NNN-slug..HEAD
-git -C .claude/worktrees/agent-<id> status --short
-git worktree remove --force .claude/worktrees/agent-<id>
-git branch -D task/FS-NNN-slug worktree-agent-<id>
-```
+1. Save its work. `git -C <worktree> status --short` lists uncommitted changes: record them in
+   a task note (`git -C <worktree> diff --stat`), because they are lost with the worktree and
+   the next implementer redoes them. Then push its commits:
+   `git -C <worktree> push origin HEAD:task/FS-NNN-slug` (it says "Everything up-to-date" when
+   there is nothing to push).
+2. Remove the worktree and the local branches. If git says the worktree is locked, run
+   `git worktree unlock <worktree>` first.
 
-If the log lists commits, push them first: `git -C <worktree> push origin HEAD:task/FS-NNN-slug`.
-If the status lists changes, record them in a task note (`git -C <worktree> diff --stat`):
-they are lost with the worktree, and the next implementer redoes them. If git says the
-worktree is locked, run `git worktree unlock <worktree>` first.
+   ```text
+   git worktree remove --force .claude/worktrees/agent-<id>
+   git branch -D task/FS-NNN-slug worktree-agent-<id>
+   ```
 
 ### 7. Merge
 
-1. Check that CI is green: `gh pr checks N`. For a `numerics` task, merge the verifier's pull
-   request first, the same way.
+1. Check that CI is green (`gh pr checks N`) and that the branch's head is the one the
+   approving verdict reviewed. If the branch changed since, the reviewer re-reviews the change
+   first; only a merge of origin/main whose conflicts were all in CHANGELOG.md needs no
+   re-review. For a `numerics` task, merge the verifier's pull request first, the same way.
 2. Write the squash message in a file: one paragraph on what changed, then a `Co-Authored-By`
    line for every model that wrote code in the branch. Check it with
    `cargo xtask deny-scan --file`.
@@ -187,12 +192,13 @@ Anything that touches a contract, the scope or a tolerance becomes an ADR. Do no
 yourself:
 
 1. Write the ADR in `docs/decisions/` ([templates/adr.md](templates/adr.md)) with "Needs
-   owner: yes", in your own worktree on the task's branch, and open a pull request titled
-   `FS-NNN: ADR-NNNN <title>`.
+   owner: yes", in your own worktree on the branch `task/FS-NNN-adr-NNNN`, and open a pull
+   request titled `FS-NNN: ADR-NNNN <title>`.
 2. The task waits: `--add-label needs-owner` and the board commit
    `FS-NNN: Waiting for the owner`.
-3. The owner approves in a comment on the pull request, or in a session. Then set the ADR's
-   status to Accepted, fill in its Approval line, push, and merge once CI is green.
+3. The owner approves in a comment on the pull request, or in a session; the owner's approval
+   is the review. Then set the ADR's status to Accepted, fill in its Approval line, push, and
+   merge once CI is green.
 4. Record the decision in a task note and remove the label (`--remove-label needs-owner`).
 
 ## End of a session
@@ -232,6 +238,6 @@ git worktree add .claude/worktrees/FS-NNN -b task/FS-NNN-slug main
 
 - Never write code in `crates/` on main directly. Your own code also goes through a task
   branch, a pull request and a reviewer agent.
-- Never merge without an approving verdict from a reviewer who did not write the code, and
-  never merge with red CI.
+- Never merge without an approving verdict from a reviewer who did not write the code (for an
+  ADR, the owner's approval), and never merge with red CI.
 - Never paste private material into task files, the journal, pull requests or issues.

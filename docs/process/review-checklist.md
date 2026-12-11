@@ -53,4 +53,5 @@ otherwise.
 - [ ] Student-facing errors are dialogs that give the cause and the fix. UI strings are in the
       string table.
 - [ ] User-visible changes have a CHANGELOG entry.
-- [ ] Commit messages read `FS-NNN: …` and end with a `Co-Authored-By` trailer.
+- [ ] Commit messages read `FS-NNN: …` and end with a `Co-Authored-By` trailer (merge commits
+      from origin/main excepted).

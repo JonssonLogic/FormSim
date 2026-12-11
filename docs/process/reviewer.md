@@ -124,7 +124,7 @@ first line of the comment carries the verdict.
 ### 6. Report
 
 Report to the orchestrator in at most 10 lines: the verdict, the reviewed head, each Must fix
-finding in one line, the follow-ups, and the URL of the pull request.
+finding in one line, the follow-ups, the URL of the pull request and your worktree path.
 
 ## Round 2 and later: scoped re-review
 

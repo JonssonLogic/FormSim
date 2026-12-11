@@ -34,12 +34,12 @@ docs/process/verifier.md", usually at the same time as the implementer.
      NEEDS_CONTEXT: installing it is the owner's decision.
 4. **Commit** with the message `FS-NNN: Reference values (verifier)` and a `Co-Authored-By`
    trailer, push the branch, and open a pull request titled `FS-NNN: Reference values
-   (verifier)`. Its body lists the values, how each one was checked, and the
-   [template](../../.github/pull_request_template.md) sections that apply. Run `deny-scan` on
-   the body first.
+   (verifier)`. Its body, written in `target/FS-NNN-verifier-body.md`, lists the values, how
+   each one was checked, and the [template](../../.github/pull_request_template.md) sections
+   that apply. Run `deny-scan` on the body first.
 5. **Report** to the orchestrator in at most 15 lines: each quantity with its value, its
    source and its independent check; anything in the theory chapter that was ambiguous or that
-   contradicted the task; and the pull-request URL.
+   contradicted the task; the pull-request URL; and your worktree path.
 
 If the theory chapter and the task disagree, or a formula is ambiguous, do not choose: report
 it. That is a finding for the orchestrator, and possibly for the owner.

@@ -175,7 +175,8 @@ Anything that changes a contract, the scope or a tolerance becomes an ADR in `do
 - **Direct pushes to main** are only for board commits (above). Every other change to main
   goes through a pull request.
 - **Branches:** `task/FS-NNN-slug` for tasks, `task/FS-NNN-scaffold` for a task's scaffold,
-  and `verify/FS-NNN-slug` for verifier reference values. The slug is two to four lowercase
+  `task/FS-NNN-adr-NNNN` for an ADR, and `verify/FS-NNN-slug` for verifier reference
+  values. The slug is two to four lowercase
   words.
 - **Commit messages:** `FS-NNN: summary`, or `Journal: YYYY-MM-DD` for journal commits. Each
   ends with a trailer naming the model that wrote it, for example
