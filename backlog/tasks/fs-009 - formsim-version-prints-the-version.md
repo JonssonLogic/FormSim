@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@implementer-b'
 created_date: '2026-12-11T20:26:18Z'
-updated_date: '2026-12-11T20:26:24Z'
+updated_date: '2026-12-11T20:27:06Z'
 labels:
   - tier-b
   - lane-core
@@ -52,6 +52,12 @@ Toy task for FS-007's done-when check: one tiny task goes board -> subagent -> r
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Write integration tests in crates/formsim-cli/tests/version.rs running the built binary (CARGO_BIN_EXE_formsim): --version, -V, no args, other args (incl. --version plus extra arg). 2. See them fail. 3. Match std::env::args().skip(1) as a single --version/-V in main.rs, print 'formsim <version>' to stdout, exit 0; else unchanged. 4. cargo xtask check.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

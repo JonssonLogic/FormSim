@@ -5,6 +5,14 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    // Temporary hand-made parsing; FS-108 replaces it with clap.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let [flag] = args.as_slice()
+        && (flag == "--version" || flag == "-V")
+    {
+        println!("formsim {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
     eprintln!(
         "{} {}: not implemented yet",
         env!("CARGO_PKG_NAME"),
