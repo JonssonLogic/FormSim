@@ -1,0 +1,6 @@
+# The Rust toolchain FormSim builds with. rustup installs it on first use.
+# When you change it, change `rust-version` in Cargo.toml too.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

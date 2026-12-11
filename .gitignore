@@ -1,0 +1,29 @@
+# FormSim .gitignore
+
+# Private and machine-local material: NEVER commit (see CLAUDE.md, "Confidentiality").
+/_private/
+/formsim.local.toml
+
+# Rust build output
+/target/
+
+# Claude Code: personal settings and agent worktrees
+/.claude/settings.local.json
+/.claude/worktrees/
+
+# C# add-in build output
+/addins/**/bin/
+/addins/**/obj/
+/addins/**/.vs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editors and OS
+/.vs/
+/.idea/
+*.swp
+Thumbs.db
+.DS_Store

@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+# Keep in step with the pin in rust-toolchain.toml. The resolver then picks
+# dependency versions that build with the pinned toolchain.
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/JonssonLogic/FormSim"
+publish = false
+
+[workspace.dependencies]
+# Versions are kept here, and crates refer to them with `workspace = true`.
+regex = "1.13"
+toml = "1.2"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"

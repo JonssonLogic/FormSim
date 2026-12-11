@@ -1,0 +1,12 @@
+[package]
+name = "formsim-element"
+description = "Shell elements, the C0 triangle, mass, critical time step and tangents."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

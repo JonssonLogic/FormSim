@@ -1,0 +1,12 @@
+[package]
+name = "formsim-implicit"
+description = "Sparse assembly, the linear-solver wrapper, Newton iteration and the springback procedure."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

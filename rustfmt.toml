@@ -1,0 +1,3 @@
+# Formatting is checked by `cargo xtask check` and CI. Only stable options.
+style_edition = "2024"
+newline_style = "Unix"

@@ -1,0 +1,12 @@
+[package]
+name = "formsim-results"
+description = "Result and state files (.fsres, .fsstate), derived variables and exporters."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
