@@ -1,0 +1,18 @@
+project_name: "FormSim"
+default_status: "To Do"
+statuses: ["To Do", "Ready", "In Progress", "Review", "Done", "Blocked"]
+labels: ["tier-a", "tier-b", "tier-c", "needs-owner", "contract", "local", "lane-core", "lane-material", "lane-geometry", "lane-element", "lane-explicit", "lane-implicit", "lane-results", "lane-converter", "lane-addin", "lane-devref", "lane-process"]
+date_format: "yyyy-mm-dd"
+max_column_width: 20
+auto_open_browser: true
+default_port: 6420
+browser_hostname: "127.0.0.1"
+remote_operations: false
+auto_commit: false
+filesystem_only: false
+zero_padded_ids: 3
+bypass_git_hooks: false
+check_active_branches: true
+active_branch_days: 30
+task_prefix: "FS"
+definition_of_done: ["Acceptance tests pass, with the evidence in the pull request", "cargo xtask check is green", "No test deleted or weakened and no tolerance loosened without an ADR", "Public items documented; the theory chapter updated if a formula changed", "Handoff entry written in the implementation notes; follow-up work filed as new tasks", "CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes", "Student-facing errors are dialogs with cause and fix; UI strings are in the string table"]
