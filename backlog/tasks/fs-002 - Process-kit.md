@@ -4,6 +4,7 @@ title: Process kit
 status: To Do
 assignee: []
 created_date: '2026-12-11T20:00:17Z'
+updated_date: '2026-12-11T20:39:23Z'
 labels:
   - tier-a
   - lane-process
@@ -25,3 +26,13 @@ Keep docs/process/starting-sessions.md in line with the final skills, commands a
 <!-- AC:BEGIN -->
 - [ ] #1 A Sonnet dry run finishes a toy task using only the docs
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-11 · Opus 5.5 · Owner decisions (question dialog, 2026-12-11):
+1. Routine GitHub work for board tasks needs no question: pushing claim, Done and journal commits to main; pushing task branches; opening pull requests; posting review verdicts; squash-merging after green CI and an approving review. Still ask the owner: contract changes (label contract), ADRs marked needs-owner, repository settings, releases and tags, force pushes, and deleting anything except merged task branches.
+2. Branch protection applied: ruleset 'main: light safety net' (id 29320919). It blocks deletion and force pushes of main and requires the check 'cargo xtask check' (GitHub Actions, not strict). Repository admins (the owner's account) may always bypass, so direct pushes to main work; agents never merge with --admin.
+3. STATUS.md: `cargo xtask status` regenerates it; the orchestrator commits it with each Done and journal commit. CI does not commit it.
+4. Agent models: implementer-a Opus 5.5 at max, implementer-b Sonnet 5.5 at high, implementer-c Haiku 5.5 at high, reviewer Opus 5.5 at xhigh, verifier Opus 5.5 at max; at most 3 implementers in parallel. Agents never use Fable.
+<!-- SECTION:NOTES:END -->

@@ -1,11 +1,11 @@
 ---
 id: FS-009
 title: formsim --version prints the version
-status: Review
+status: Done
 assignee:
   - '@implementer-b'
 created_date: '2026-12-11T20:26:18Z'
-updated_date: '2026-12-11T20:39:45Z'
+updated_date: '2026-12-11T20:42:05Z'
 labels:
   - tier-b
   - lane-core
@@ -68,3 +68,9 @@ Toy task for FS-007's done-when check: one tiny task goes board -> subagent -> r
 
 2026-12-11 · Sonnet 5.5 · Review round 1 fixes: main.rs now reads std::env::args_os() so a non-Unicode argument no longer panics (exit 101) but keeps the not-implemented path (exit 1); crate doc comment updated; test helpers got #[track_caller], are generic over AsRef<OsStr>, and the is_empty assertions print the unexpected output. New test non_unicode_argument_is_not_implemented (alone and after --version) failed first with the panic, now passes. cargo xtask check green.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Done. PR #1 squash-merged as de64925 after one fix round: std::env::args panicked on an argument that is not valid Unicode, so AC #2 failed for it; now args_os plus a regression test. CI green (run 48871169000).
+<!-- SECTION:FINAL_SUMMARY:END -->
