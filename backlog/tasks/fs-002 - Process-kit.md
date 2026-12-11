@@ -1,16 +1,18 @@
 ---
 id: FS-002
 title: Process kit
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@orchestrator'
 created_date: '2026-12-11T20:00:17Z'
-updated_date: '2026-12-11T20:39:23Z'
+updated_date: '2026-12-11T20:45:23Z'
 labels:
   - tier-a
   - lane-process
 milestone: m-0
 dependencies:
   - FS-001
+  - FS-007
 ordinal: 2000
 ---
 
@@ -35,4 +37,6 @@ Keep docs/process/starting-sessions.md in line with the final skills, commands a
 2. Branch protection applied: ruleset 'main: light safety net' (id 29320919). It blocks deletion and force pushes of main and requires the check 'cargo xtask check' (GitHub Actions, not strict). Repository admins (the owner's account) may always bypass, so direct pushes to main work; agents never merge with --admin.
 3. STATUS.md: `cargo xtask status` regenerates it; the orchestrator commits it with each Done and journal commit. CI does not commit it.
 4. Agent models: implementer-a Opus 5.5 at max, implementer-b Sonnet 5.5 at high, implementer-c Haiku 5.5 at high, reviewer Opus 5.5 at xhigh, verifier Opus 5.5 at max; at most 3 implementers in parallel. Agents never use Fable.
+
+2026-12-11 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-002-process-kit. Done by the lead session in its own worktree; reviewed through a pull request.
 <!-- SECTION:NOTES:END -->
