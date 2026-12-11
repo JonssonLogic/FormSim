@@ -5,7 +5,7 @@ status: Review
 assignee:
   - '@implementer-b'
 created_date: '2026-12-11T20:26:18Z'
-updated_date: '2026-12-11T20:27:55Z'
+updated_date: '2026-12-11T20:39:45Z'
 labels:
   - tier-b
   - lane-core
@@ -65,4 +65,6 @@ Toy task for FS-007's done-when check: one tiny task goes board -> subagent -> r
 2026-12-11 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-009-cli-version. Implementer: a Sonnet 5.5 subagent in its own worktree (implementer-b; the agent definitions come with FS-002).
 
 2026-12-11 · Sonnet 5.5 · Implemented --version/-V (only when sole argument) in crates/formsim-cli/src/main.rs by hand-parsing std::env::args. Tests in crates/formsim-cli/tests/version.rs run the built binary: long_flag_prints_version, short_flag_prints_version, no_arguments_is_not_implemented, other_argument_is_not_implemented, version_flag_with_extra_arguments_is_not_implemented; all 5 pass (seen failing first: the two version tests). cargo xtask check green. Reproduce: cargo test -p formsim-cli; cargo xtask check. Open questions: none. DoD 6 (CHANGELOG) n/a as the task says; DoD 4: no public items added, no formula changed; DoD 7: no UI/student-facing errors.
+
+2026-12-11 · Sonnet 5.5 · Review round 1 fixes: main.rs now reads std::env::args_os() so a non-Unicode argument no longer panics (exit 101) but keeps the not-implemented path (exit 1); crate doc comment updated; test helpers got #[track_caller], are generic over AsRef<OsStr>, and the is_empty assertions print the unexpected output. New test non_unicode_argument_is_not_implemented (alone and after --version) failed first with the panic, now passes. cargo xtask check green.
 <!-- SECTION:NOTES:END -->
