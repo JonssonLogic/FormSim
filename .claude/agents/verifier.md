@@ -1,7 +1,7 @@
 ---
 name: verifier
 description: Computes independent reference values for one FormSim task labelled numerics, from the theory chapter and the literature, in tools/refcalc/, without reading the implementation. The orchestrator starts it with "Compute the reference values for FS-NNN following docs/process/verifier.md".
-model: opus
+model: claude-opus-5-5
 effort: max
 isolation: worktree
 disallowedTools: Agent

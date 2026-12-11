@@ -1,6 +1,6 @@
 name: Numerics question
 description: A question or doubt about a formula, an algorithm or a result in FormSim.
-labels: ["numerics"]
+labels: ["question"]
 body:
   - type: input
     id: where

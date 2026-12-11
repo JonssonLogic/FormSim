@@ -15,4 +15,4 @@ bypass_git_hooks: false
 check_active_branches: true
 active_branch_days: 30
 task_prefix: "FS"
-definition_of_done: ["Acceptance tests pass, with the evidence in the pull request", "cargo xtask check is green", "No test deleted or weakened and no tolerance loosened without an ADR", "Public items documented; the theory chapter updated if a formula changed", "Handoff entry written in the implementation notes; follow-up work filed as new tasks", "CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes", "Student-facing errors are dialogs with cause and fix; UI strings are in the string table"]
+definition_of_done: ["Acceptance tests pass, with the evidence in the pull request", "cargo xtask check is green", "No test deleted or weakened and no tolerance loosened without an ADR", "Public items documented; the theory chapter updated if a formula changed", "Handoff section in the pull request, with the follow-up work listed; the orchestrator records both", "CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes", "Student-facing errors are dialogs with cause and fix; UI strings are in the string table"]

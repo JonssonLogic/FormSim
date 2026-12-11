@@ -16,6 +16,8 @@ Closes #<issue>, if it fixes a GitHub issue; otherwise delete this line.
 
 ## Definition of Done
 
+<One row per Definition of Done item of the task, in the task's numbering.>
+
 | # | Item (short) | Met, or does not apply (why) |
 |---|---|---|
 | 1 | Acceptance tests pass, evidence here | |

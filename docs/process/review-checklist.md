@@ -11,8 +11,10 @@ otherwise.
       algorithm and the conventions.
 - [ ] Every claim about "any", "every" or "all" inputs is tested at its edges: empty input,
       the extremes, and invalid input.
-- [ ] Only the task's owned paths changed. No contract, other task's test or tolerance changed
-      without an approved ADR.
+- [ ] Only the task's owned paths changed, plus a CHANGELOG line for a user-visible change
+      and Cargo.toml and Cargo.lock for a dependency the task names. No contract, other task's
+      test or tolerance changed without an approved ADR.
+- [ ] No `#[ignore = "FS-NNN"]` of this task remains, and no test is newly ignored.
 - [ ] No scope creep: nothing the task did not ask for.
 
 ## Numerics
@@ -31,7 +33,9 @@ otherwise.
       affects results) or on the number of threads.
 - [ ] Reductions run in a fixed order.
 - [ ] Hot loops do not allocate or panic; they are pure functions over flat arrays.
-- [ ] Hot-code changes come with a before/after benchmark. A slowdown above 5 % needs a reason.
+- [ ] Hot-code changes (loops that run for every element, node or contact pair in each step;
+      [workflow.md](workflow.md)) come with a before/after `cargo bench`. A slowdown above 5 %
+      needs a reason.
 
 ## Code quality
 

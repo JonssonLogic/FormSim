@@ -15,9 +15,9 @@ argument-hint: "[FS-NNN]"
 3. Where it goes depends on your role:
    - **Implementer:** put it in the Handoff section of your pull-request body. Never edit task
      files.
-   - **Orchestrator, or a manual session doing its board steps:** append it on main with
-     `backlog task edit FS-NNN --append-notes "<note>"`. Then commit and push, as part of the
-     step you are in: Review, Done, Blocked or the journal.
+   - **Orchestrator, or a manual session doing its board steps:** save the note in a file and
+     append it on main with `backlog task edit FS-NNN --append-notes "$(cat <file>)"`. Then
+     commit and push it with the board commit of the step you are in.
 
 ## Without a task ID: end of session
 
@@ -33,8 +33,8 @@ argument-hint: "[FS-NNN]"
    File follow-up work as new tasks.
 3. **Commit.** Run `cargo xtask status`, then commit `Journal: YYYY-MM-DD` (the journal,
    STATUS.md and any task files) and push.
-4. **Private handoff** (lead sessions on the owner's machines). Update `HANDOFF.md` in the
-   private folder: the state, the next steps in order, decisions taken, facts learned about the
+4. **Private handoff** (on the owner's machine, where `cargo xtask doctor` finds the private
+   folder). Update `HANDOFF.md` in the private folder: the state, the next steps in order, decisions taken, facts learned about the
    machine, and anything private the journal must not hold. `cargo xtask doctor` prints where
    the private folder is.
 5. **Next session.** Tell the owner which session to start next, from

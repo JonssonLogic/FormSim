@@ -1,6 +1,6 @@
 name: Idea
 description: A feature or an improvement you would like FormSim to have.
-labels: ["idea"]
+labels: ["enhancement"]
 body:
   - type: textarea
     id: problem

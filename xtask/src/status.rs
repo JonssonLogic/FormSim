@@ -6,8 +6,8 @@
 //! - `docs/research/papers-needed.md`: the table rows whose last cell is `needed`.
 //!
 //! The output depends only on those files, so it does not change when nothing on the board
-//! changed. The orchestrator commits it with every Done and journal commit
-//! (docs/process/orchestrator.md). `--check` reports whether STATUS.md is current.
+//! changed. The orchestrator regenerates it before every board commit
+//! (docs/process/workflow.md). `--check` reports whether STATUS.md is current.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -28,12 +28,12 @@ const QUOTE_LEN: usize = 160;
 /// The start of a note entry: a date and the separator, e.g. `2026-12-11 · `.
 static NOTE_START: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\d{4}-\d{2}-\d{2} · ").expect("valid regex"));
-/// The branch named in a claim note, e.g. `Branch: task/FS-101-project-schema.`
+/// The task branch named in a claim note, e.g. `Branch: task/FS-101-project-schema.`
 static BRANCH: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"Branch: ([A-Za-z0-9_./-]+)").expect("valid regex"));
+    LazyLock::new(|| Regex::new(r"Branch: `?(task/[A-Za-z0-9_./-]+)").expect("valid regex"));
 
 /// One task, as far as STATUS.md needs it.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct Task {
     /// The task ID, e.g. `FS-101`.
     pub id: String,
@@ -49,8 +49,9 @@ pub struct Task {
     pub milestone: String,
     /// When the task last changed (Backlog.md's `updated_date`, else `created_date`).
     pub updated: String,
-    /// The board order, if set.
-    pub ordinal: Option<u64>,
+    /// The board order, if set. Backlog.md writes fractions such as `1062.5` when a task is
+    /// moved between two others.
+    pub ordinal: Option<f64>,
     /// The implementation notes.
     pub notes: String,
 }
@@ -97,8 +98,7 @@ pub fn run(args: &[String]) -> Result {
     let text = render(&load(&root)?);
     let path = root.join(STATUS_FILE);
     if check {
-        let current = read_optional(&path)?.unwrap_or_default();
-        if current.replace("\r\n", "\n") != text {
+        if !is_current(read_optional(&path)?.as_deref(), &text) {
             return Err(format!(
                 "{STATUS_FILE} is out of date: run `cargo xtask status` and commit it"
             ));
@@ -109,6 +109,12 @@ pub fn run(args: &[String]) -> Result {
     std::fs::write(&path, &text).map_err(|e| format!("could not write {}: {e}", path.display()))?;
     println!("wrote {}", path.display());
     Ok(())
+}
+
+/// Whether the committed STATUS.md (`None` when it is missing) matches the generated text. Line
+/// endings do not count, because git may check the file out with CRLF.
+fn is_current(committed: Option<&str>, generated: &str) -> bool {
+    committed.is_some_and(|text| text.replace("\r\n", "\n") == generated)
 }
 
 /// Reads the board from the files under `root`.
@@ -131,7 +137,11 @@ pub fn load(root: &Path) -> Result<Board> {
     }
     board.milestones.sort();
     for (name, text) in read_markdown_files(&root.join("docs/decisions"))? {
-        board.adrs.push(parse_adr(&name, &text));
+        let adr = parse_adr(&name, &text);
+        if adr.status.is_empty() && !name.eq_ignore_ascii_case("README.md") {
+            eprintln!("warning: docs/decisions/{name} has no `- Status:` line that xtask can read");
+        }
+        board.adrs.push(adr);
     }
     if let Some(text) = read_optional(&root.join("docs/research/papers-needed.md"))? {
         board.papers = papers_needed(&text);
@@ -205,7 +215,17 @@ fn split_front_matter(text: &str) -> Option<(Vec<&str>, &str)> {
 fn parse_front_matter(lines: &[&str]) -> BTreeMap<String, Value> {
     let mut fields = BTreeMap::new();
     let mut open_list: Option<String> = None;
+    let mut open_block: Option<(String, Block, Vec<&str>)> = None;
     for line in lines {
+        if let Some((_, _, block_lines)) = &mut open_block {
+            if line.starts_with(' ') || line.trim().is_empty() {
+                block_lines.push(line.trim());
+                continue;
+            }
+            if let Some((key, block, block_lines)) = open_block.take() {
+                fields.insert(key, Value::Scalar(block.join(&block_lines)));
+            }
+        }
         if let Some(item) = line.trim_start().strip_prefix("- ") {
             if let Some(key) = &open_list
                 && let Some(Value::List(items)) = fields.get_mut(key)
@@ -226,6 +246,9 @@ fn parse_front_matter(lines: &[&str]) -> BTreeMap<String, Value> {
         let parsed = if value.is_empty() {
             open_list = Some(key.clone());
             Value::List(Vec::new())
+        } else if let Some(block) = Block::from_header(value) {
+            open_block = Some((key, block, Vec::new()));
+            continue;
         } else if let Some(inner) = value.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
             Value::List(
                 inner
@@ -239,7 +262,59 @@ fn parse_front_matter(lines: &[&str]) -> BTreeMap<String, Value> {
         };
         fields.insert(key, parsed);
     }
+    if let Some((key, block, block_lines)) = open_block {
+        fields.insert(key, Value::Scalar(block.join(&block_lines)));
+    }
     fields
+}
+
+/// A YAML block scalar. Backlog.md writes a title longer than 78 characters as `title: >-`
+/// followed by indented lines.
+#[derive(Debug, Clone, Copy)]
+enum Block {
+    /// `>`: single line breaks become spaces, and an empty line becomes a line break.
+    Folded,
+    /// `|`: line breaks are kept.
+    Literal,
+}
+
+impl Block {
+    /// Recognises a block header such as `>-`, `|` or `>2+`.
+    fn from_header(value: &str) -> Option<Block> {
+        let block = match value.chars().next()? {
+            '>' => Block::Folded,
+            '|' => Block::Literal,
+            _ => return None,
+        };
+        value[1..]
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '-' || c == '+')
+            .then_some(block)
+    }
+
+    /// Joins the block's lines, given without their indentation. Trailing line breaks are
+    /// dropped whatever the header says, and deeper indentation is not kept: FormSim's files
+    /// use blocks only for long one-line values.
+    fn join(self, lines: &[&str]) -> String {
+        let text = match self {
+            Block::Literal => lines.join("\n"),
+            Block::Folded => {
+                let mut text = String::new();
+                for line in lines {
+                    if line.is_empty() {
+                        text.push('\n');
+                    } else {
+                        if !text.is_empty() && !text.ends_with('\n') {
+                            text.push(' ');
+                        }
+                        text.push_str(line);
+                    }
+                }
+                text
+            }
+        };
+        text.trim_end().to_string()
+    }
 }
 
 /// Removes YAML quotes: `'it''s'` → `it's`, `"say \"hi\""` → `say "hi"`.
@@ -249,10 +324,74 @@ fn unquote(value: &str) -> String {
             return inner.replace("''", "'");
         }
         if let Some(inner) = value.strip_prefix('"').and_then(|v| v.strip_suffix('"')) {
-            return inner.replace("\\\"", "\"").replace("\\\\", "\\");
+            return unescape(inner);
         }
     }
     value.to_string()
+}
+
+/// Decodes the escapes of a YAML double-quoted string in one pass: `\"`, `\\`, `\t`, `\_` (a
+/// non-breaking space, which Backlog.md writes), `\x41`, `\u00e9` and the others. An escape it
+/// does not know is kept as written.
+fn unescape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let Some(escape) = chars.next() else {
+            out.push('\\');
+            break;
+        };
+        let simple = match escape {
+            '0' => Some('\0'),
+            'a' => Some('\u{7}'),
+            'b' => Some('\u{8}'),
+            't' | '\t' => Some('\t'),
+            'n' => Some('\n'),
+            'v' => Some('\u{b}'),
+            'f' => Some('\u{c}'),
+            'r' => Some('\r'),
+            'e' => Some('\u{1b}'),
+            ' ' => Some(' '),
+            '"' => Some('"'),
+            '/' => Some('/'),
+            '\\' => Some('\\'),
+            'N' => Some('\u{85}'),
+            '_' => Some('\u{a0}'),
+            'L' => Some('\u{2028}'),
+            'P' => Some('\u{2029}'),
+            _ => None,
+        };
+        if let Some(decoded) = simple {
+            out.push(decoded);
+            continue;
+        }
+        let digits = match escape {
+            'x' => 2,
+            'u' => 4,
+            'U' => 8,
+            _ => 0,
+        };
+        let hex: String = chars.clone().take(digits).collect();
+        let decoded =
+            (digits > 0 && hex.len() == digits && hex.chars().all(|c| c.is_ascii_hexdigit()))
+                .then(|| u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32))
+                .flatten();
+        match decoded {
+            Some(decoded) => {
+                out.push(decoded);
+                chars.nth(digits - 1);
+            }
+            None => {
+                out.push('\\');
+                out.push(escape);
+            }
+        }
+    }
+    out
 }
 
 /// A scalar field, or an empty string.
@@ -293,6 +432,15 @@ pub fn parse_task(text: &str) -> Result<Task> {
     if updated.is_empty() {
         updated = scalar(&fields, "created_date");
     }
+    let ordinal = match scalar(&fields, "ordinal").as_str() {
+        "" => None,
+        text => Some(
+            text.parse::<f64>()
+                .ok()
+                .filter(|value| value.is_finite())
+                .ok_or_else(|| format!("the ordinal `{text}` is not a number"))?,
+        ),
+    };
     Ok(Task {
         id,
         title: scalar(&fields, "title"),
@@ -301,12 +449,14 @@ pub fn parse_task(text: &str) -> Result<Task> {
         labels: list(&fields, "labels"),
         milestone: scalar(&fields, "milestone"),
         updated,
-        ordinal: scalar(&fields, "ordinal").parse().ok(),
+        ordinal,
         notes: section(body, "NOTES").to_string(),
     })
 }
 
-/// Parses an ADR: its `# ` title and its `- Status:` and `- Needs owner:` lines.
+/// Parses an ADR: its `# ` title and its `- Status:` and `- Needs owner:` lines. The names may
+/// be bold (`- **Status:** Proposed`), and `Needs owner` counts as yes when its value starts
+/// with `yes`, as in `yes (contract change)`.
 pub fn parse_adr(file: &str, text: &str) -> Adr {
     let title = text
         .lines()
@@ -316,23 +466,35 @@ pub fn parse_adr(file: &str, text: &str) -> Adr {
         .to_string();
     let field = |name: &str| {
         text.lines()
-            .find_map(|line| line.trim().strip_prefix("- ")?.strip_prefix(name))
-            .map(|value| value.trim().to_string())
+            .find_map(|line| {
+                let line = line.trim().strip_prefix("- ")?.replace('*', "");
+                line.strip_prefix(name)
+                    .map(|value| value.trim().to_string())
+            })
             .unwrap_or_default()
     };
+    let needs_owner = field("Needs owner:");
     Adr {
         file: file.to_string(),
         title,
         status: field("Status:"),
-        needs_owner: field("Needs owner:").eq_ignore_ascii_case("yes"),
+        needs_owner: needs_owner
+            .get(..3)
+            .is_some_and(|start| start.eq_ignore_ascii_case("yes")),
     }
 }
 
-/// The first cell of every table row whose last cell is `needed`.
+/// The first cell of every table row whose last cell is `needed`. The outer pipes of a row are
+/// optional, as in GitHub Markdown.
 pub fn papers_needed(text: &str) -> Vec<String> {
     text.lines()
         .filter_map(|line| {
-            let inner = line.trim().strip_prefix('|')?.strip_suffix('|')?;
+            let line = line.trim();
+            if !line.contains('|') {
+                return None;
+            }
+            let inner = line.strip_prefix('|').unwrap_or(line);
+            let inner = inner.strip_suffix('|').unwrap_or(inner);
             let cells: Vec<&str> = inner.split('|').map(str::trim).collect();
             let last = cells.last()?;
             (cells.len() >= 2 && last.eq_ignore_ascii_case("needed")).then(|| cells[0].to_string())
@@ -391,7 +553,7 @@ fn blocked_reason(task: &Task) -> String {
         .unwrap_or_else(|| "no reason recorded (add a note that says `Blocked:` and why)".into())
 }
 
-/// The branch named in the last claim note, or an empty string.
+/// The task branch named in the last claim note, or an empty string.
 fn branch(task: &Task) -> String {
     BRANCH
         .captures_iter(&task.notes)
@@ -438,14 +600,17 @@ pub fn render(board: &Board) -> String {
         .map(|task| task.updated.as_str())
         .max()
         .unwrap_or("");
-    let as_of = as_of.get(..16).unwrap_or(as_of).replace('T', " ");
+    let as_of = match as_of.get(..16).unwrap_or(as_of).replace('T', " ") {
+        stamp if stamp.is_empty() => "The board has no tasks yet.".to_string(),
+        stamp => format!("Board state as of {stamp} UTC."),
+    };
 
     let mut out = vec![
         "# FormSim status".to_string(),
         String::new(),
         "Generated by `cargo xtask status` from the task board (`backlog/`), the ADRs and".into(),
         "`docs/research/papers-needed.md`. Do not edit it by hand; docs/process/workflow.md".into(),
-        format!("explains the process. Board state as of {as_of} UTC."),
+        format!("explains the process. {as_of}"),
         String::new(),
         "## Waiting for you".to_string(),
         String::new(),
@@ -455,7 +620,9 @@ pub fn render(board: &Board) -> String {
         .iter()
         .filter(|task| !is_done(task) && task.labels.iter().any(|l| l == "needs-owner"))
     {
-        let last = note_entries(&task.notes).pop().unwrap_or_default();
+        let last = note_entries(&task.notes)
+            .pop()
+            .unwrap_or_else(|| "(no note)".into());
         waiting.push(format!(
             "- **{}** {} ({}): {}",
             task.id,
@@ -526,7 +693,12 @@ pub fn render(board: &Board) -> String {
 
     out.extend([String::new(), "## Ready queue".into(), String::new()]);
     let mut ready = with_status("Ready");
-    ready.sort_by_key(|task| (task.ordinal.unwrap_or(u64::MAX), id_key(&task.id)));
+    ready.sort_by(|a, b| {
+        let order = |task: &Task| task.ordinal.unwrap_or(f64::INFINITY);
+        order(a)
+            .total_cmp(&order(b))
+            .then_with(|| id_key(&a.id).cmp(&id_key(&b.id)))
+    });
     if ready.is_empty() {
         out.push("No task is ready.".into());
     } else {
@@ -578,7 +750,7 @@ pub fn render(board: &Board) -> String {
     if done.is_empty() {
         out.push("No task is done yet.".into());
     } else {
-        out.push("| Task | Title | Done |".into());
+        out.push("| Task | Title | Last updated |".into());
         out.push("|---|---|---|".into());
         for task in done.into_iter().take(RECENT_DONE) {
             out.push(format!(
@@ -656,7 +828,7 @@ specification contradicts itself.
         assert_eq!(task.labels, ["tier-b", "lane-core"]);
         assert_eq!(task.milestone, "m-0");
         assert_eq!(task.updated, "2026-12-11T20:41:30Z");
-        assert_eq!(task.ordinal, Some(9000));
+        assert_eq!(task.ordinal, Some(9000.0));
         assert!(task.notes.starts_with("2026-12-11 · Opus 5.5"));
         assert!(task.notes.ends_with("contradicts itself."));
     }
@@ -673,6 +845,40 @@ specification contradicts itself.
     }
 
     #[test]
+    fn folded_and_literal_values_are_joined() {
+        // Backlog.md folds a title longer than 78 characters into a `>-` block.
+        let text = "---\nid: FS-1\ntitle: >-\n  cargo xtask doctor checks that the Claude Code\n  plugins are installed for this repository\nlabels:\n  - tier-b\n---\n";
+        let task = parse_task(text).unwrap();
+        assert_eq!(
+            task.title,
+            "cargo xtask doctor checks that the Claude Code plugins are installed for this repository"
+        );
+        assert_eq!(task.labels, ["tier-b"]);
+
+        let fields = parse_front_matter(&[
+            "literal: |-",
+            "  line one",
+            "  - not a list item",
+            "",
+            "  line three",
+            "folded: >2+",
+            "  first",
+            "  line",
+            "",
+            "  second paragraph",
+            "",
+        ]);
+        assert_eq!(
+            fields["literal"],
+            Value::Scalar("line one\n- not a list item\n\nline three".into())
+        );
+        assert_eq!(
+            fields["folded"],
+            Value::Scalar("first line\nsecond paragraph".into())
+        );
+    }
+
+    #[test]
     fn a_file_without_front_matter_or_id_is_an_error() {
         assert!(parse_task("no front matter").is_err());
         assert!(parse_task("---\ntitle: x\n---\n").is_err());
@@ -685,6 +891,40 @@ specification contradicts itself.
         assert_eq!(unquote(r#""say \"hi\"""#), r#"say "hi""#);
         assert_eq!(unquote("'"), "'");
         assert_eq!(unquote("plain: text"), "plain: text");
+        // Backlog.md writes a non-breaking space as `\_`.
+        assert_eq!(unquote(r#""Hill 1948\_yield""#), "Hill 1948\u{a0}yield");
+        assert_eq!(unquote(r#""a\tb\\c\/d""#), "a\tb\\c/d");
+        assert_eq!(unquote(r#""\x41\u00e9\U0001F600""#), "A\u{e9}\u{1F600}");
+        // Unknown, short or signed escapes stay as written.
+        assert_eq!(unquote(r#""\q \x4 \x+1 \""#), r#"\q \x4 \x+1 \"#);
+    }
+
+    #[test]
+    fn fractional_ordinals_order_the_ready_queue() {
+        let task_text = "---\nid: FS-1\nordinal: 1062.5\n---\n";
+        assert_eq!(parse_task(task_text).unwrap().ordinal, Some(1062.5));
+        assert!(parse_task("---\nid: FS-1\nordinal: soon\n---\n").is_err());
+        assert!(parse_task("---\nid: FS-1\nordinal: NaN\n---\n").is_err());
+
+        let ready = |id: &str, ordinal: Option<f64>| Task {
+            ordinal,
+            ..task(id, "Ready", &[], "2026-12-11")
+        };
+        let board = Board {
+            tasks: vec![
+                ready("FS-1", Some(2000.0)),
+                ready("FS-2", None),
+                ready("FS-3", Some(1062.5)),
+                ready("FS-4", Some(3000.0)),
+            ],
+            ..Board::default()
+        };
+        let text = render(&board);
+        let queue = text.split("## Ready queue").nth(1).unwrap();
+        let position = |id: &str| queue.find(&format!("| {id} |")).unwrap();
+        assert!(position("FS-3") < position("FS-1"));
+        assert!(position("FS-1") < position("FS-4"));
+        assert!(position("FS-4") < position("FS-2"));
     }
 
     #[test]
@@ -698,6 +938,16 @@ specification contradicts itself.
         let entries = note_entries(&task.notes);
         assert_eq!(entries.len(), 2);
         assert!(entries[1].starts_with("2026-12-12 · "));
+    }
+
+    #[test]
+    fn only_task_branches_count() {
+        // Only task branches count, also in backticks; a verifier branch is not the task's.
+        let mut claimed = task("FS-5", "In Progress", &[], "2026-12-11");
+        claimed.notes = "2026-12-11 · Opus 5.5 · Claimed. Branch: `task/FS-5-x`.\n\
+                      2026-12-12 · Opus 5.5 · Verifier started. Branch: verify/FS-5-x."
+            .into();
+        assert_eq!(branch(&claimed), "task/FS-5-x");
     }
 
     #[test]
@@ -726,6 +976,12 @@ specification contradicts itself.
         assert_eq!(index.title, "README.md");
         assert_eq!(index.status, "");
         assert!(!index.needs_owner);
+
+        let bold = "# ADR-0004: X\n\n- **Status:** Proposed\n- **Needs owner:** yes (contract)\n";
+        let adr = parse_adr("0004-x.md", bold);
+        assert_eq!(adr.status, "Proposed");
+        assert!(adr.needs_owner);
+        assert!(!parse_adr("0005-x.md", "- Needs owner: no\n").needs_owner);
     }
 
     #[test]
@@ -736,8 +992,12 @@ specification contradicts itself.
 | Lee et al. 1996, NUMISHEET'96 | – | S-rail data | FS-252 | needed |
 | Keeler 1965 | – | FLC | FS-405 | fetched |
 | not a row
+Hill 1948 | – | yield function | FS-201 | needed
 ";
-        assert_eq!(papers_needed(text), ["Lee et al. 1996, NUMISHEET'96"]);
+        assert_eq!(
+            papers_needed(text),
+            ["Lee et al. 1996, NUMISHEET'96", "Hill 1948"]
+        );
     }
 
     #[test]
@@ -761,7 +1021,22 @@ specification contradicts itself.
             assert!(text.contains(heading), "missing {heading}");
         }
         assert!(text.contains("Nothing is waiting for you."));
+        assert!(text.contains("explains the process. The board has no tasks yet.\n"));
         assert!(text.ends_with('\n'));
+
+        let silent = Board {
+            tasks: vec![task("FS-1", "To Do", &["needs-owner"], "2026-12-11")],
+            ..Board::default()
+        };
+        assert!(render(&silent).contains("- **FS-1** Title of FS-1 (To Do): (no note)"));
+    }
+
+    #[test]
+    fn check_compares_without_line_endings() {
+        assert!(is_current(Some("a\nb\n"), "a\nb\n"));
+        assert!(is_current(Some("a\r\nb\r\n"), "a\nb\n"));
+        assert!(!is_current(Some("a\n"), "a\nb\n"));
+        assert!(!is_current(None, "a\n"));
     }
 
     #[test]
@@ -803,6 +1078,10 @@ specification contradicts itself.
         let recent = text.split("## Recently done").nth(1).unwrap();
         assert!(recent.find("FS-002").unwrap() < recent.find("FS-001").unwrap());
         assert_eq!(text, render(&board), "rendering must be deterministic");
+        let mut reversed = board;
+        reversed.tasks.reverse();
+        reversed.adrs.reverse();
+        assert_eq!(text, render(&reversed), "the input order must not matter");
     }
 
     #[test]

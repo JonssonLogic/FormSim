@@ -7,8 +7,10 @@ docs/process/implementer.md", or a person started a manual session with `/take-t
 
 ## Hard rules
 
-- Change only the paths the task owns, plus new tests inside them. Never change a contract,
-  another task's tests, or a tolerance.
+- Change only the paths the task owns and new tests inside them, plus one line under
+  "Unreleased" in CHANGELOG.md for a user-visible change, and Cargo.toml and Cargo.lock for a
+  dependency the task names. Anything else outside them: stop (step 9). Never change a
+  contract, another task's tests, or a tolerance.
 - Never edit task files: no `backlog task edit` and no `backlog task create`. Your plan, your
   evidence and your handoff note go into the pull-request body.
 - Reference numbers in tests come only from the task, the theory chapter or the verifier, never
@@ -39,6 +41,8 @@ git switch task/FS-NNN-slug       # when the branch already exists on origin (a 
 git switch -c task/FS-NNN-slug    # otherwise: create it from your current HEAD
 ```
 
+If git says the branch is already used by another worktree, report NEEDS_CONTEXT.
+
 ### 3. Plan
 
 Work out the approach before you write code. Do not brainstorm and do not write plan files.
@@ -52,6 +56,11 @@ Use the superpowers:test-driven-development skill. For each acceptance criterion
 1. Write the test.
 2. Run it and see it fail for the expected reason.
 3. Write the code until it passes.
+
+If the task has a scaffold, its tests marked `#[ignore = "FS-NNN"]` are your acceptance
+tests: remove the markers, see the tests fail on the `todo!()` bodies, then make them pass.
+Leave no `#[ignore = "FS-NNN"]` behind, and ignore no other test. Add tests for what the
+scaffold's tests do not cover.
 
 Test every claim the criteria make about "any", "every" or "all" inputs at its edges: empty
 input, the largest and smallest values, invalid input. Keep each test independent of the
@@ -83,10 +92,11 @@ and commit again.
 ### 7. Pull request
 
 1. Push: `git push -u origin task/FS-NNN-slug`.
-2. Write the body in a file outside the repository (your system temp folder), following
-   [.github/pull_request_template.md](../../.github/pull_request_template.md):
+2. Write the body in `target/FS-NNN-pr-body.md` in your worktree (`target/` is ignored by
+   git), following [.github/pull_request_template.md](../../.github/pull_request_template.md):
    - every acceptance criterion with its evidence: test names, key numbers, commands;
-   - every Definition of Done item: met, or does not apply, with the reason;
+   - every Definition of Done item of the task, in its numbering: met, or does not apply,
+     with the reason;
    - the `cargo xtask check` summary line, and a before/after benchmark if the task changes hot
      code;
    - the Plan section (tier A);
@@ -135,9 +145,10 @@ The orchestrator may resume you with a review verdict. For each finding:
 2. Fix it.
 3. Run `cargo xtask check`.
 
-Commit as `FS-NNN: <what was fixed> (review round N)` and push. Add a short comment to the
-pull request with what you changed and the test evidence (`gh pr comment N --body-file
-<file>`, after `deny-scan`). Then report as in step 8.
+Commit as `FS-NNN: <what was fixed> (review round R)`, where R is the round of the verdict,
+and push. Add a short comment to the pull request with what you changed and the test evidence:
+write it in `target/FS-NNN-round-R.md`, run `deny-scan` on it, and post it with
+`gh pr comment N --body-file target/FS-NNN-round-R.md`. Then report as in step 8.
 
 If you think a finding is wrong, do not ignore it: say why in the comment and in your report,
 with evidence (superpowers:receiving-code-review).

@@ -1,7 +1,7 @@
 ---
 name: implementer-a
 description: Implements one FormSim task labelled tier-a (design judgement, demanding numerics, integration across crates) in its own worktree, test-first, and opens a pull request. The orchestrator starts it with "Implement FS-NNN following docs/process/implementer.md".
-model: opus
+model: claude-opus-5-5
 effort: max
 isolation: worktree
 disallowedTools: Agent

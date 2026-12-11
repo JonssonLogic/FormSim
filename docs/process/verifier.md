@@ -19,7 +19,8 @@ docs/process/verifier.md", usually at the same time as the implementer.
 1. **Read** `CLAUDE.md`, the task (`backlog task FS-NNN --plain`) and the theory sections it
    links. List the quantities the acceptance criteria need, with their inputs and units.
 2. **Branch:** your worktree starts on a generated branch. Run
-   `git switch -c verify/FS-NNN-slug`, using the slug of the task's branch.
+   `git switch -c verify/FS-NNN-slug`, with the slug of the task's branch, which the claim note
+   in the task names.
 3. **Compute.** Write one Python script, `tools/refcalc/fs_NNN_<topic>.py`, that computes
    each quantity from the formulas of the theory chapter, with numpy where it helps.
    - A docstring at the top names the task, the theory sections and the papers used.

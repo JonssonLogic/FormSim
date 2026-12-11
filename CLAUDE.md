@@ -26,7 +26,7 @@ with [workflow.md](docs/process/workflow.md).
 
 | Role | Protocol | Agent | Model, effort |
 |---|---|---|---|
-| Orchestrator (the main session) | [orchestrator.md](docs/process/orchestrator.md) | – | Opus 5.5, xhigh or max |
+| Orchestrator (the main session) | [orchestrator.md](docs/process/orchestrator.md) | – | Opus 5.5, effort per [starting-sessions.md](docs/process/starting-sessions.md) |
 | Implementer, by tier label | [implementer.md](docs/process/implementer.md) | `implementer-a`, `-b`, `-c` | Opus max, Sonnet high, Haiku high |
 | Reviewer | [reviewer.md](docs/process/reviewer.md) | `reviewer` | Opus 5.5, xhigh |
 | Verifier (tasks labelled `numerics`) | [verifier.md](docs/process/verifier.md) | `verifier` | Opus 5.5, max |
@@ -37,9 +37,9 @@ for you".
 
 ## Start of a session
 
-- **Orchestrator:** read the top entry of `docs/process/journal.md`. On the owner's machines,
-  also read `HANDOFF.md` in the private folder. Then follow "Start of a session" in
-  orchestrator.md.
+- **Orchestrator:** read the top entry of `docs/process/journal.md`. On the owner's machine
+  (where `cargo xtask doctor` finds the private folder), also read `HANDOFF.md` in the private
+  folder. Then follow "Start of a session" in orchestrator.md.
 - **Agents:** your instructions name your protocol; follow it.
 - **The board:** `backlog task list --plain`, and for one task `backlog task FS-NNN --plain`.
   STATUS.md summarises it.
@@ -53,13 +53,14 @@ for you".
   - changing repository settings, making releases or tags, force-pushing, or deleting
     anything except merged task branches.
 - **Routine GitHub work needs no question** (owner decision, 2026-12-11). Routine work is:
-  - pushing claim, Review, Done, Blocked and journal commits to main;
-  - pushing task branches and opening pull requests;
+  - pushing board commits to main (task files, STATUS.md and the journal; see
+    [workflow.md](docs/process/workflow.md));
+  - pushing task branches, opening pull requests and commenting on them;
   - posting review verdicts;
   - squash-merging after green CI and an approving review;
   - deleting merged task branches.
 
-  Everything else goes through a pull request.
+  Every other change to main goes through a pull request.
 - **Decide together:** for real choices, explain the options, give a recommendation, and let
   the owner decide.
 - **No hidden conventions:** never make behaviour depend on file names or spelling. The user
@@ -69,14 +70,16 @@ for you".
   - Reference values come from the task, the theory chapter or the verifier, never from the
     code's own output.
   - Never delete or weaken a test, or loosen a tolerance, without an ADR.
-- **Papers:** search open sources first. List a paper you cannot access in
-  `docs/research/papers-needed.md`, so that the owner can fetch it through the JU library.
+- **Papers:** search open sources first. For a paper you cannot access, add a row
+  `| <citation, DOI> | <why> | FS-NNN | needed |` to `docs/research/papers-needed.md`, so that
+  the owner can fetch it through the JU library. STATUS.md lists the rows marked `needed`.
 - **Windows:** write files with the Edit and Write tools, not with Python or PowerShell (line
   endings). Run git, gh, cargo and backlog in the Bash tool.
-- **End of session:** write the journal entry, run `cargo xtask status`, commit and push.
-  Lead sessions also update `HANDOFF.md` in the private folder, and tell the owner which
-  session to start next, with its settings and first prompt from
-  `docs/process/starting-sessions.md`. The `handoff` skill lists the steps.
+- **End of session** (the orchestrator and `/take-task` sessions; agents only report): write
+  the journal entry, run `cargo xtask status`, commit and push. On the owner's machine, also
+  update `HANDOFF.md` in the private folder, and tell the owner which session to start next,
+  with its settings and first prompt from `docs/process/starting-sessions.md`. The `handoff`
+  skill lists the steps.
 - Keep the rules few. Add a rule only when experience shows it is needed.
 
 ## Superpowers and FormSim's skills
@@ -85,8 +88,9 @@ The Superpowers plugin supplies the general practice: test-driven-development,
 systematic-debugging, verification-before-completion and receiving-code-review. Use them.
 Where a skill and FormSim's documents differ, the documents win:
 
-- The task is the specification. Do not brainstorm or write plan files: an implementer's plan
-  goes in the pull-request body. Open design questions go to the owner.
+- The task is the specification. Agents do not brainstorm or write plan files: an
+  implementer's plan goes in the pull-request body. Open design questions go to the owner, and
+  brainstorming is for sessions with the owner.
 - The orchestrator protocol replaces subagent-driven-development, and the reviewer protocol
   replaces its task review.
 - A finished branch always becomes a pull request, and only the orchestrator merges.
@@ -116,3 +120,4 @@ FormSim's own skills: `/take-task FS-NNN` (implement one task in an interactive 
 | `docs/research/` | Public research notes, literature list, papers needed |
 | `.claude/agents/`, `.claude/skills/` | Agent definitions and FormSim's skills |
 | `crates/`, `xtask/` | The Rust workspace and the development tasks |
+| `tools/refcalc/` | The verifier's reference-value scripts |

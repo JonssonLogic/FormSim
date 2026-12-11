@@ -46,8 +46,11 @@ and it uses your usage allowance faster.
 ### Permission mode
 
 - **Auto** is for most sessions, and new sessions normally start in it. Routine steps go ahead
-  without asking, and a separate check blocks risky actions. CLAUDE.md still makes the session
-  ask you before it installs anything, changes anything on GitHub or changes a contract.
+  without asking, and a separate check blocks risky actions. Routine GitHub work goes ahead
+  too (your decision, 2026-12-11). CLAUDE.md still makes the session ask you before it
+  installs anything, changes a contract, settles an ADR that needs you, changes repository
+  settings, makes a release or a tag, force-pushes, or deletes anything except merged task
+  branches.
 - **Manual** (called `default` in the terminal) is for when you want to approve each command,
   for example while the session registers the SolidWorks add-in.
 - **Plan** is for status checks and planning discussions. The session reads, asks and proposes,

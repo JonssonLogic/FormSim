@@ -7,8 +7,9 @@ you.
 
 ## Hard rules
 
-- Review only. Never edit, commit or push in the repository, and never merge. Experiments go
-  in your system temp folder, never in a worktree of the repository.
+- Review only. Never edit tracked files, commit, push or merge. The only files you write are
+  the verdict and your experiments, in `target/` of your worktree (ignored by git). You have
+  no Write tool: write files with a Bash heredoc, as in step 5.
 - Never edit task files.
 - Approve only when no Must fix finding remains.
 - The specification is the task and the theory chapter. Do not ask for work outside the task's
@@ -64,8 +65,9 @@ Go through:
 - the Definition of Done table in the body: is every item met, or truly not applicable?
 - scope: only the owned paths changed, no contract changed, and no test or tolerance was
   weakened;
-- for `numerics` tasks: the implementation's values against the verifier's values (the
-  orchestrator gives them to you) and the task's reference values.
+- for `numerics` tasks, the verifier's pull request #M, which the orchestrator names: it
+  touches only `tools/refcalc/`, its script runs, its values are sourced and checked a second
+  way, and the implementation agrees with them and with the task's reference values.
 
 ### 5. Verdict
 
@@ -80,12 +82,19 @@ Sort every finding you adopt:
 The verdict is **approve** when no Must fix finding remains, and otherwise **changes
 requested**.
 
-Write the verdict in a file in your system temp folder:
+Write the verdict with a heredoc, in the format below:
+
+```text
+mkdir -p target
+cat > target/FS-NNN-review-R.md <<'EOF'
+<the verdict>
+EOF
+```
 
 ```text
 **Review verdict: approve.**            (or: **Review verdict: changes requested.**)
 
-Round R. Reviewer: <model>, with <the agents you used>.
+Round R. Reviewer: <model>, with <the agents you used>. Reviewed head: <full SHA of origin/task/FS-NNN-slug>.
 
 **Must fix**
 1. <file:line: what is wrong, the evidence, the fix>
@@ -100,30 +109,47 @@ Round R. Reviewer: <model>, with <the agents you used>.
 - <each acceptance criterion and what you verified>
 ```
 
-Leave out sections that are empty. Check the file with `cargo xtask deny-scan --file <file>`,
-then post it as a comment review:
+Leave out sections that are empty. Check the file with
+`cargo xtask deny-scan --file target/FS-NNN-review-R.md`, then post it as a comment review:
 
 ```text
-gh pr review N --comment --body-file <file>
+gh pr review N --comment --body-file target/FS-NNN-review-R.md
 ```
+
+For a `numerics` task, post a verdict on the verifier's pull request #M as well.
 
 GitHub does not let this account approve or request changes on its own pull request, so the
 first line of the comment carries the verdict.
 
 ### 6. Report
 
-Report to the orchestrator in at most 10 lines: the verdict, each Must fix finding in one line,
-the follow-ups, and the URL of your comment.
+Report to the orchestrator in at most 10 lines: the verdict, the reviewed head, each Must fix
+finding in one line, the follow-ups, and the URL of the pull request.
 
 ## Round 2 and later: scoped re-review
 
-The orchestrator gives you the previous head commit. Review only the fix:
+The orchestrator gives you the head that the previous verdict reviewed. If you did not write
+that verdict, first read CLAUDE.md, the task and the earlier verdicts
+(`gh pr view N --comments`). Then check out the new head and review only the fix:
 
 ```text
 git fetch origin task/FS-NNN-slug
+git switch --detach origin/task/FS-NNN-slug
 git diff <previous head> origin/task/FS-NNN-slug
 ```
 
 For each finding of the previous verdict, check that it is fixed and tested. Report a new
 finding only if the fix introduced it. Run the affected tests yourself. Then write, post and
 report the verdict as in steps 5 and 6.
+
+## Scaffold pull requests
+
+The orchestrator's scaffold for a tier B or C task (`FS-NNN: Scaffold`) gets the same review,
+with different questions:
+
+- The public types and signatures match the task's interface, and the documentation comments
+  say what each item must do.
+- Every acceptance criterion has a test, marked `#[ignore = "FS-NNN"]`. Run them with
+  `cargo test -p <crate> -- --ignored`: each must fail, on a `todo!()` or on its assertion.
+- The tests check behaviour against the task's reference values, not an implementation.
+- CI is green, and nothing is implemented yet beyond what the tests need to compile.

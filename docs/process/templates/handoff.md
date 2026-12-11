@@ -2,8 +2,8 @@
 
 A handoff note tells the next person or agent where a task stands. Each note is one entry in
 the task's implementation notes. The orchestrator writes it, usually by copying the Handoff
-section of the pull request, with
-`backlog task edit FS-NNN --append-notes "<note>"`.
+section of the pull request into a file and running
+`backlog task edit FS-NNN --append-notes "$(cat <file>)"`.
 
 ## Format
 
@@ -31,7 +31,8 @@ One paragraph, with the fields in this order and separated by " · ":
 
 Besides handoff notes, the orchestrator writes:
 
-- **claim notes:** `<date> · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-NNN-slug. Agent: implementer-b.`
-- **blocked notes:** `<date> · Opus 5.5 (orchestrator) · Blocked: <what blocks the task and what would unblock it>`.
+- **claim notes:** `<date> · <model> (orchestrator) · Claimed. Branch: task/FS-NNN-slug. Agent: implementer-b.`
+  STATUS.md shows the branch of the last such note;
+- **blocked notes:** `<date> · <model> (orchestrator) · Blocked: <what blocks the task and what would unblock it>`.
   STATUS.md shows the text after `Blocked:` of the last such note;
 - **review notes**, when a verdict changes the plan, for example after a tier escalation.

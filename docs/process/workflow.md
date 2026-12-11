@@ -6,7 +6,7 @@ the definition of done. The role protocols give the step-by-step commands:
 | Role | Protocol | Agent definition | Model and effort |
 |---|---|---|---|
 | Owner | – | – | – |
-| Orchestrator | [orchestrator.md](orchestrator.md) | the main session | Opus 5.5, xhigh (max for preparation) |
+| Orchestrator | [orchestrator.md](orchestrator.md) | the main session | Opus 5.5, effort per [starting-sessions.md](starting-sessions.md) |
 | Implementer, tier A | [implementer.md](implementer.md) | `.claude/agents/implementer-a.md` | Opus 5.5, max |
 | Implementer, tier B | [implementer.md](implementer.md) | `.claude/agents/implementer-b.md` | Sonnet 5.5, high |
 | Implementer, tier C | [implementer.md](implementer.md) | `.claude/agents/implementer-c.md` | Haiku 5.5, high |
@@ -45,6 +45,19 @@ plan and handoff note over in the pull-request body; the orchestrator copies the
 into the task. The one exception: a batch of new tasks, such as a milestone's, may be written
 on a task branch and reviewed in a pull request, because new files cannot conflict.
 
+**Board commits** are the orchestrator's direct commits to main. They change only task files,
+STATUS.md and the journal, and the orchestrator runs `cargo xtask status` before each one, so
+STATUS.md is always current. Their subjects:
+
+- `FS-NNN: Create`, `FS-NNN: Ready`, `FS-NNN: Claim for <agent> (<branch>)`,
+  `FS-NNN: Review (#N)`, `FS-NNN: Waiting for the owner`, `FS-NNN: Blocked`,
+  `FS-NNN: Done (#N)`;
+- `Journal: YYYY-MM-DD`.
+
+Pass a note that contains backticks or `$` through a file,
+`--append-notes "$(cat <file>)"`: inside double quotes, the shell runs what is between
+backticks.
+
 **Fields**
 
 | Our field | Backlog.md |
@@ -82,7 +95,8 @@ on a task branch and reviewed in a pull request, because new files cannot confli
 
 1. its dependencies are Done,
 2. the theory sections it links exist (for numerics),
-3. for tier B and C tasks, its scaffold with failing tests is merged, and
+3. for tier B and C tasks, its scaffold is merged, with the acceptance tests marked
+   `#[ignore = "FS-NNN"]`, and
 4. its description follows [templates/task.md](templates/task.md): owned paths, acceptance
    criteria with sources and tolerances, and the Definition of Done items that apply.
 
@@ -97,15 +111,18 @@ work into several tasks.
 2. **Implement.** The implementer (agent by tier) works in its own worktree on
    `task/FS-NNN-slug`, test-first, until `cargo xtask check` passes. It opens a pull request
    whose body holds the acceptance evidence and the handoff note.
-3. **Review.** The orchestrator records Review and the handoff note on main, waits for green
-   CI, and starts the reviewer, plus the verifier for `numerics` tasks. The reviewer posts its
-   verdict on the pull request.
+   For a `numerics` task, the verifier starts at the same time and opens its own pull request
+   with reference values in `tools/refcalc/`.
+3. **Review.** The orchestrator records Review and the handoff note on main and waits for green
+   CI (and, for a `numerics` task, for the verifier). Then it starts the reviewer, who posts
+   the verdict on the pull request.
 4. **Fix rounds.** On "changes requested", the implementer is resumed with the findings, and
-   the reviewer re-reviews the fix. After two rounds that both end in "changes requested", the
-   next round goes to the next tier up (C → B → A). If tier A fails two rounds, the task
-   becomes Blocked with `needs-owner`.
-5. **Merge.** On "approve" and green CI, the orchestrator squash-merges, sets the task Done,
-   regenerates STATUS.md and pushes. A `contract` task waits for the owner's approval first.
+   the reviewer re-reviews the fix. After two consecutive "changes requested" verdicts on one
+   tier's work, the next tier up takes over (C → B → A), and the count starts again. If tier
+   A gets two such verdicts, the task becomes Blocked with `needs-owner`.
+5. **Merge.** On "approve" and green CI, the orchestrator squash-merges (the verifier's pull
+   request first), sets the task Done and pushes. A `contract` task waits for the owner's
+   approval first.
 6. **Blocked.** An implementer that cannot go on reports BLOCKED with its question. The
    orchestrator answers it from the task or the theory chapter and resumes the implementer, or
    sets the task Blocked (with `needs-owner` when the owner must decide).
@@ -120,7 +137,8 @@ The default DoD items of every task:
 2. `cargo xtask check` is green.
 3. No test deleted or weakened and no tolerance loosened without an ADR.
 4. Public items documented; the theory chapter updated if a formula changed.
-5. Handoff entry written in the implementation notes; follow-up work filed as new tasks.
+5. Handoff section in the pull request, with the follow-up work listed; the orchestrator
+   records both.
 6. CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes.
 7. Student-facing errors are dialogs with cause and fix; UI strings are in the string table.
 
@@ -128,6 +146,9 @@ The default DoD items of every task:
 writes the task (`backlog task edit FS-NNN --remove-dod <n>`). If the implementer finds another
 item that does not apply, it says so in the pull-request body with the reason, and the
 orchestrator removes it at merge time. Never tick an item that does not apply.
+
+**Hot code** is the loops that run for every element, node or contact pair in each time step
+or iteration. Its benchmark is the crate's `cargo bench`, before and after the change.
 
 ## Contracts and decisions
 
@@ -147,12 +168,15 @@ Anything that changes a contract, the scope or a tolerance becomes an ADR in `do
 
 - **main** is protected by the ruleset "main: light safety net": no force pushes, no
   deletion, and a pull request merges only when the CI check "cargo xtask check" is green. The
-  owner's account bypasses the ruleset, so the orchestrator can push board commits directly.
-- **Direct pushes to main** are only for board bookkeeping: claim, Review, Done, Blocked and
-  journal commits (task files, STATUS.md, the journal). Everything else goes through a pull
-  request.
-- **Branches:** `task/FS-NNN-slug` for tasks, `verify/FS-NNN-slug` for verifier reference
-  values. The slug is two to four lowercase words.
+  owner's account bypasses the ruleset, so the orchestrator can push board commits directly;
+  git then prints "Bypassed rule violations", which is expected. Because every agent uses that
+  account, the deny rules in `.claude/settings.json` are what stop force pushes and
+  `--no-verify`.
+- **Direct pushes to main** are only for board commits (above). Every other change to main
+  goes through a pull request.
+- **Branches:** `task/FS-NNN-slug` for tasks, `task/FS-NNN-scaffold` for a task's scaffold,
+  and `verify/FS-NNN-slug` for verifier reference values. The slug is two to four lowercase
+  words.
 - **Commit messages:** `FS-NNN: summary`, or `Journal: YYYY-MM-DD` for journal commits. Each
   ends with a trailer naming the model that wrote it, for example
   `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
@@ -163,8 +187,8 @@ Anything that changes a contract, the scope or a tolerance becomes an ADR in `do
   `Co-Authored-By` trailer for every model that wrote code in the branch.
 - **Never** force-push, bypass the git hooks (`--no-verify`), merge with `gh pr merge --admin`,
   or rewrite main's history.
-- **After a merge:** delete the remote branch, remove the worktree, and delete the local
-  branches.
+- **After a merge:** delete the remote branch, remove the worktrees of the task's agents,
+  and delete the local branches ([orchestrator.md](orchestrator.md), step 7).
 
 Every agent works through the owner's GitHub account. GitHub does not let an account approve
 or request changes on its own pull request, so a review verdict is a comment review
@@ -174,8 +198,8 @@ or request changes on its own pull request, so a review verdict is a comment rev
 ## Worktrees
 
 - Agents started with `isolation: worktree` get `.claude/worktrees/agent-<id>`, on a branch
-  named `worktree-agent-<id>`, created from main. The implementer creates its task branch
-  there.
+  named `worktree-agent-<id>`, created from main as last pushed. The implementer creates its
+  task branch there. A task branch can be checked out in only one worktree at a time.
 - The orchestrator's own task work (M0 tasks, scaffolds, theory chapters) uses
   `git worktree add .claude/worktrees/FS-NNN -b task/FS-NNN-slug main`.
 - Each worktree has its own `target/`; the first build in a new worktree takes a minute or
@@ -187,8 +211,8 @@ or request changes on its own pull request, so a review verdict is a comment rev
 
 - **STATUS.md** is generated by `cargo xtask status` from the task files, the ADRs and
   `docs/research/papers-needed.md`. Its sections are Waiting for you, Blocked, In progress,
-  Ready queue, Milestone progress and Recently done. The orchestrator commits it with every
-  Done and journal commit; never edit it by hand.
+  Ready queue, Milestone progress and Recently done. The orchestrator regenerates it for every
+  board commit; never edit it by hand.
 - **[journal.md](journal.md)** has one dated entry per orchestrator session, newest first:
   what was started, merged and decided, problems, and next steps.
 - **GitHub Issues** hold only bugs, ideas and numerics questions, from the issue templates.
@@ -204,13 +228,6 @@ or request changes on its own pull request, so a review verdict is a comment rev
 
 ## Superpowers and FormSim
 
-The Superpowers skills supply the general practice. Use test-driven-development,
-systematic-debugging, verification-before-completion and receiving-code-review. Where a skill
-and these documents differ, these documents win:
-
-- The task is the specification. Do not brainstorm or write plan files: an implementer's plan
-  goes into the pull-request body. Open design questions go to the owner.
-- The orchestrator protocol is FormSim's version of subagent-driven-development: the board and
-  the journal replace its ledger, and the reviewer protocol replaces its task review.
-- A finished branch always becomes a pull request (never a local merge), and only the
-  orchestrator merges, after review.
+CLAUDE.md says how the Superpowers skills and these documents fit together. In short, the
+orchestrator protocol is FormSim's version of subagent-driven-development: the board and the
+journal replace its ledger, and the reviewer protocol replaces its task review.

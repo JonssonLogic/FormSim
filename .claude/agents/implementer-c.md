@@ -1,7 +1,7 @@
 ---
 name: implementer-c
 description: Implements one FormSim task labelled tier-c (the scaffold and its tests define the work; one or two files) in its own worktree, test-first, and opens a pull request. The orchestrator starts it with "Implement FS-NNN following docs/process/implementer.md".
-model: haiku
+model: claude-haiku-5-5
 effort: high
 isolation: worktree
 disallowedTools: Agent

@@ -36,12 +36,37 @@
     ],
     "deny": [
       "Bash(*--no-verify*)",
+      "Bash(git commit -n*)",
+      "Bash(git commit * -n*)",
+      "Bash(git * commit -n*)",
+      "Bash(git * commit * -n*)",
       "Bash(git push *--force*)",
       "Bash(git push -f*)",
       "Bash(git push * -f*)",
       "Bash(git push *+*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git * push *--force*)",
+      "Bash(git * push -f*)",
+      "Bash(git * push * -f*)",
+      "Bash(git * push *--mirror*)",
       "Bash(gh pr merge *--admin*)",
-      "Bash(gh repo delete*)"
+      "Bash(gh repo delete*)",
+      "PowerShell(*--no-verify*)",
+      "PowerShell(git commit -n*)",
+      "PowerShell(git commit * -n*)",
+      "PowerShell(git * commit -n*)",
+      "PowerShell(git * commit * -n*)",
+      "PowerShell(git push *--force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * -f*)",
+      "PowerShell(git push *+*)",
+      "PowerShell(git push *--mirror*)",
+      "PowerShell(git * push *--force*)",
+      "PowerShell(git * push -f*)",
+      "PowerShell(git * push * -f*)",
+      "PowerShell(git * push *--mirror*)",
+      "PowerShell(gh pr merge *--admin*)",
+      "PowerShell(gh repo delete*)"
     ]
   }
 }
