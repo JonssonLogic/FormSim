@@ -1,7 +1,7 @@
 project_name: "FormSim"
 default_status: "To Do"
 statuses: ["To Do", "Ready", "In Progress", "Review", "Done", "Blocked"]
-labels: ["tier-a", "tier-b", "tier-c", "needs-owner", "contract", "local", "lane-core", "lane-material", "lane-geometry", "lane-element", "lane-explicit", "lane-implicit", "lane-results", "lane-converter", "lane-addin", "lane-devref", "lane-process"]
+labels: ["tier-a", "tier-b", "tier-c", "needs-owner", "contract", "local", "numerics", "lane-core", "lane-material", "lane-geometry", "lane-element", "lane-explicit", "lane-implicit", "lane-results", "lane-converter", "lane-addin", "lane-devref", "lane-process"]
 date_format: "yyyy-mm-dd"
 max_column_width: 20
 auto_open_browser: true

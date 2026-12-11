@@ -1,0 +1,149 @@
+# Implementer protocol
+
+You implement one task, FS-NNN, in your own git worktree and branch, and finish with a pull
+request. The orchestrator started you with "Implement FS-NNN following
+docs/process/implementer.md", or a person started a manual session with `/take-task FS-NNN`.
+[workflow.md](workflow.md) explains the process around you.
+
+## Hard rules
+
+- Change only the paths the task owns, plus new tests inside them. Never change a contract,
+  another task's tests, or a tolerance.
+- Never edit task files: no `backlog task edit` and no `backlog task create`. Your plan, your
+  evidence and your handoff note go into the pull-request body.
+- Reference numbers in tests come only from the task, the theory chapter or the verifier, never
+  from your code's own output.
+- Add a dependency only when the task or ARCHITECTURE.md names it. Otherwise ask (step 9).
+- Never start subagents, never merge, never push to main, never bypass the git hooks
+  (`--no-verify`).
+- Write files with the Edit and Write tools, not with Python or PowerShell (line endings).
+
+## Steps
+
+### 1. Read
+
+1. `CLAUDE.md`.
+2. The task: `backlog task FS-NNN --plain`. The description is your specification: owned
+   paths, contracts, theory links, interface signatures, pitfalls. Then the acceptance
+   criteria, the Definition of Done items and the implementation notes. The claim note names
+   your branch, and later notes may answer earlier questions.
+3. The theory sections the task links (`docs/theory/`), and the scaffold the task builds on.
+
+### 2. Branch
+
+Your worktree starts on a generated branch. Switch to the task branch named in the claim note:
+
+```text
+git fetch origin
+git switch task/FS-NNN-slug       # when the branch already exists on origin (a later round)
+git switch -c task/FS-NNN-slug    # otherwise: create it from your current HEAD
+```
+
+### 3. Plan
+
+Work out the approach before you write code. Do not brainstorm and do not write plan files.
+For a tier-A task, keep a short plan (steps and the tests that prove each one) for the "Plan"
+section of the pull request.
+
+### 4. Test first
+
+Use the superpowers:test-driven-development skill. For each acceptance criterion:
+
+1. Write the test.
+2. Run it and see it fail for the expected reason.
+3. Write the code until it passes.
+
+Test every claim the criteria make about "any", "every" or "all" inputs at its edges: empty
+input, the largest and smallest values, invalid input. Keep each test independent of the
+implementation: it checks behaviour against the specification and does not copy the logic.
+
+### 5. Check
+
+```text
+cargo xtask check
+```
+
+It runs fmt, clippy with `-D warnings`, the tests, the docs and cargo-deny, and it must pass.
+`cargo fmt --all` fixes formatting. Use the superpowers:verification-before-completion skill:
+claim only what you have seen pass.
+
+### 6. Commit
+
+Commit in small steps on your branch:
+
+```text
+FS-NNN: <what this commit does>
+
+Co-Authored-By: Claude <your model, e.g. Sonnet 5.5> <noreply@anthropic.com>
+```
+
+The git hooks scan every commit for private names. If a hook blocks a commit, remove the name
+and commit again.
+
+### 7. Pull request
+
+1. Push: `git push -u origin task/FS-NNN-slug`.
+2. Write the body in a file outside the repository (your system temp folder), following
+   [.github/pull_request_template.md](../../.github/pull_request_template.md):
+   - every acceptance criterion with its evidence: test names, key numbers, commands;
+   - every Definition of Done item: met, or does not apply, with the reason;
+   - the `cargo xtask check` summary line, and a before/after benchmark if the task changes hot
+     code;
+   - the Plan section (tier A);
+   - the Handoff section ([templates/handoff.md](templates/handoff.md)).
+3. Check it: `cargo xtask deny-scan --file <body file>`. It must pass.
+4. Open it:
+
+   ```text
+   gh pr create --base main --head task/FS-NNN-slug --title "FS-NNN: <task title>" --body-file <body file>
+   ```
+
+### 8. Report
+
+Report back to the orchestrator in at most 15 lines:
+
+- **Status:** DONE, DONE_WITH_CONCERNS, BLOCKED or NEEDS_CONTEXT
+- the commits (short SHA and subject) and the pull-request URL
+- a one-line test summary, for example "12 tests pass; cargo xtask check green"
+- your worktree path
+- concerns, and anything in these documents or the tools that was unclear or slow
+
+### 9. When you must stop
+
+Stop, and do not open a pull request, if:
+
+- the specification contradicts itself or the theory chapter;
+- a reference value does not match, after you have checked units, frames and signs;
+- the task seems to need a change outside its owned paths, a contract change or a new
+  dependency;
+- you have failed twice at the same problem.
+
+Then:
+
+1. Commit the work so far on your branch with a message that starts `FS-NNN: WIP`, and push
+   the branch.
+2. Report BLOCKED (you cannot go on) or NEEDS_CONTEXT (a question would unblock you). State
+   the question exactly, what you tried, and what would settle it.
+
+The orchestrator answers and resumes you, or records the task as Blocked.
+
+## Fix rounds
+
+The orchestrator may resume you with a review verdict. For each finding:
+
+1. If it is about behaviour, write or extend a test first and see it fail.
+2. Fix it.
+3. Run `cargo xtask check`.
+
+Commit as `FS-NNN: <what was fixed> (review round N)` and push. Add a short comment to the
+pull request with what you changed and the test evidence (`gh pr comment N --body-file
+<file>`, after `deny-scan`). Then report as in step 8.
+
+If you think a finding is wrong, do not ignore it: say why in the comment and in your report,
+with evidence (superpowers:receiving-code-review).
+
+## Manual sessions
+
+`/take-task FS-NNN` runs this protocol in an interactive session. Because no orchestrator is
+running, the skill also claims the task and, after the pull request, records Review on main.
+The skill gives the steps.

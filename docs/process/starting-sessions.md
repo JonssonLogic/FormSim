@@ -4,8 +4,7 @@ For the owner. This guide says which model, effort level and permission mode to 
 to type first, when you start a Claude Code session on FormSim. Every session ends by naming the
 next one from this guide; CLAUDE.md asks it to.
 
-Written on 2026-12-11, before the process kit exists. FS-002 updates the prompts to match the
-final skills and commands.
+Updated on 2026-12-11 with the process kit (FS-002).
 
 ## Setting up a session
 
@@ -26,7 +25,9 @@ session only. Check all three before you type the first prompt.
 
 - **Opus 5.5** for every session you start, except status checks.
 - **Sonnet 5.5** for status checks.
-- **Fable 5.2** is kept for the hardest numerics, where your subscription includes it.
+- **Fable 5.2** only if you choose it yourself for a session on the hardest numerics, where
+  your subscription includes it. The agents that sessions start never use Fable (your
+  decision, 2026-12-11).
 
 ### Effort
 
@@ -58,8 +59,7 @@ and it uses your usage allowance faster.
 
 | Session | When | Model | Effort | Mode | Prompt |
 |---|---|---|---|---|---|
-| M0 setup | First: FS-001, FS-007, FS-008 | Opus 5.5 | xhigh | Auto | [1](#1-m0-setup) |
-| M0 documents | After M0 setup: FS-007's check, then FS-002 to FS-006 | Opus 5.5 | max | Auto | [2](#2-m0-documents) |
+| M0 documents | Until M0 is done: FS-002 to FS-006 | Opus 5.5 | max | Auto | [2](#2-m0-documents) |
 | Work | From M1: run the ready tasks | Opus 5.5 | xhigh | Auto | [3](#3-work) |
 | Preparation | Before a lane or milestone starts: theory chapters, task descriptions, scaffolds | Opus 5.5 | max | Auto | [4](#4-preparation) |
 | Local tasks | Tasks that need SolidWorks or the private reference tools on your PC | Opus 5.5 | xhigh | Manual | [5](#5-local-tasks) |
@@ -73,42 +73,38 @@ and it uses your usage allowance faster.
 
 ### 1. M0 setup
 
-```text
-Start M0 as described in CLAUDE.md. Do FS-001, FS-007 and FS-008, update CLAUDE.md and the handoff note for the next session, then stop.
-```
+Done (FS-001, FS-007 and FS-008, 2026-12-11).
 
 ### 2. M0 documents
 
 ```text
-Continue M0 as described in CLAUDE.md: finish FS-007, then FS-002 to FS-006.
+Continue M0: read the top entry of docs/process/journal.md and HANDOFF.md, then carry on with the M0 tasks on the board (FS-002 to FS-006).
 ```
-
-Finishing FS-007 runs one toy task through the board, a subagent, a review and a merge, so
-expect to approve its pull request and merge.
 
 ### 3. Work
 
 ```text
-Run orchestrator cycles as described in CLAUDE.md while there are ready tasks and nothing needs me. Then write the journal entry and stop.
+Run orchestrator cycles following docs/process/orchestrator.md while there are ready tasks and nothing needs me. Then write the journal entry and stop.
 ```
 
 To steer it, add a line such as `Focus on the material lane.` or `Only FS-203 and FS-204.`
-Once FS-002 has set up the sprint workflow, you can say `Run the sprint workflow.` instead.
 
 ### 4. Preparation
 
 ```text
-Prepare <milestone or lane> as described in CLAUDE.md: theory chapters, task descriptions and scaffolds, so that its tasks become ready. Ask me about anything that needs my decision.
+Prepare <milestone or lane> following "Preparation work" in docs/process/orchestrator.md: theory chapters, task descriptions and scaffolds, so that its tasks become ready. Ask me about anything that needs my decision.
 ```
 
-For the hardest numerics (the shell element, return mapping, contact), consider Fable 5.2
-instead of Opus 5.5.
+For the hardest numerics (the shell element, return mapping, contact), you may choose Fable 5.2
+for this session yourself.
 
 ### 5. Local tasks
 
 ```text
-I'm at my PC with SolidWorks available. Run the ready tasks that need this machine, as described in CLAUDE.md.
+I'm at my PC with SolidWorks available. Run the ready tasks labelled local, following docs/process/orchestrator.md.
 ```
+
+To do one task yourself in an interactive session, type `/take-task FS-NNN`.
 
 If the tasks need the private reference tools, connect the licence VPN first.
 
@@ -139,7 +135,7 @@ I want to plan <feature or phase>. Read the plan and the current state first, th
 ### 10. Continue
 
 ```text
-Continue where the last session stopped. Read CLAUDE.md and the latest handoff notes, tell me the state in a few lines, then carry on.
+Continue where the last session stopped. Read the top entry of docs/process/journal.md and HANDOFF.md, tell me the state in a few lines, then carry on.
 ```
 
 ## Good habits
@@ -150,16 +146,18 @@ Continue where the last session stopped. Read CLAUDE.md and the latest handoff n
   better work, and the journal and handoff notes carry the state over.
 - When a session stops, it names the next session. Check its suggestion against the table above.
 
-## Agents that sessions start (proposal, decided in FS-002)
+## Agents that sessions start
 
 Work and preparation sessions start agents for single tasks, reviews and reference values. The
 model and effort of those agents come from the `model` and `effort` fields of their definition
-files in `.claude/agents/`, not from your session settings. A starting proposal:
+files in `.claude/agents/`, not from your session settings. Decided on 2026-12-11:
 
 | Agent | Model | Effort |
 |---|---|---|
-| implementer-a | Opus 5.5; Fable 5.2 for tasks marked as the hardest numerics | max |
+| implementer-a | Opus 5.5 | max |
 | implementer-b | Sonnet 5.5 | high |
 | implementer-c | Haiku 5.5 | high |
 | reviewer | Opus 5.5 | xhigh |
 | verifier | Opus 5.5 | max |
+
+Agents never use Fable. At most 3 implementers run in parallel.
