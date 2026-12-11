@@ -1,0 +1,19 @@
+# Template for formsim.local.toml: this machine's local paths.
+#
+# `cargo xtask setup` copies this file to formsim.local.toml, which git ignores.
+# Fill in the paths, then run `cargo xtask doctor`. Guide: docs/process/dev-setup.md.
+#
+# Write Windows paths in single quotes, so backslashes need no escaping.
+
+[private]
+# The private folder: synced between your computers, never inside the repository.
+dir = 'C:\path\to\FormSim-private'
+# The deny-list of private names, one case-insensitive regular expression per line.
+# Default: deny-list.txt in the private folder.
+# deny_list = 'C:\path\to\FormSim-private\deny-list.txt'
+
+[paths]
+# Optional local tools and data. Each key is free; `cargo xtask doctor` checks that the
+# path exists. Leave out what this machine does not have. Examples:
+# solidworks_api_redist = 'C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\api\redist'
+# course_files = 'C:\path\to\course\folder'
