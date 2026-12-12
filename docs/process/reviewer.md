@@ -158,4 +158,7 @@ with different questions:
 - Every acceptance criterion has a test, marked `#[ignore = "FS-NNN"]`. Run them with
   `cargo test -p <crate> -- --ignored`: each must fail, on a `todo!()` or on its assertion.
 - The tests check behaviour against the task's reference values, not an implementation.
+- Each test fails the likeliest wrong implementation, not only the `todo!()`. For each
+  criterion, think of how it is most easily got wrong (a swapped order, a failure reported as
+  success, a missing value) and check that a test catches it; in a scratch copy, try it.
 - CI is green, and nothing is implemented yet beyond what the tests need to compile.

@@ -70,6 +70,10 @@ review: `Compute the reference values for FS-NNN following docs/process/verifier
 Built-in and pr-review-toolkit agents inherit your model. In a session on Fable, pass
 `model: opus` when you start one: agents never use Fable.
 
+Agent definitions load when the session starts. If `.claude/agents/` changed during the
+session, for example through a merge, the Agent tool does not know the new or changed agents:
+ask the owner to type `/reload-plugins`, which reloads them.
+
 ### 5. On a report
 
 - **Implementer DONE or DONE_WITH_CONCERNS:**
@@ -234,8 +238,10 @@ git worktree add .claude/worktrees/FS-NNN -b task/FS-NNN-slug main
   board commit. Write a batch, such as a milestone's tasks, on a task branch, and have a
   reviewer check it through a pull request. Remove the DoD items that do not apply.
 - **Scaffolds** for tier B and C tasks contain the public types and function signatures with
-  `todo!()` bodies, and the acceptance tests, marked `#[ignore = "FS-NNN"]` so that CI stays
-  green. Private items that nothing calls yet get
+  `todo!()` bodies, doc comments that say what each item must do, and the acceptance tests,
+  marked `#[ignore = "FS-NNN"]` so that CI stays green. Each test must fail the likeliest
+  wrong implementation (a swapped order, a failure reported as success, a missing value), not
+  only the `todo!()`. Private items that nothing calls yet get
   `#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-NNN"))]`, which the
   compiler flags once the implementer uses them. Write the scaffold on `task/FS-NNN-scaffold`
   and open a pull request titled `FS-NNN: Scaffold`. A reviewer reviews it:
