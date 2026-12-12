@@ -107,7 +107,8 @@ FormSim's own skills: `/take-task FS-NNN` (implement one task in an interactive 
 ## Commands
 
 - `cargo xtask check`: fmt, clippy (`-D warnings`), tests, docs and cargo-deny. CI runs the
-  same, and it must pass before every commit.
+  same, and it must pass before every commit. With `-q`, a passing step prints one line and a
+  failing step its output in full; agents use `cargo xtask check -q`.
 - `cargo xtask status`: regenerates STATUS.md (`--check` tests that it is current).
 - `cargo xtask doctor`: checks this machine. `cargo xtask setup`: installs the git hooks.
 - `cargo xtask deny-scan --file <path>`: checks a text for private names before you post it.

@@ -37,7 +37,7 @@ git switch --detach origin/task/FS-NNN-slug
 
 Run the task's tests, and try the edge cases the acceptance criteria promise. For every claim
 about "any", "every" or "all" inputs, run the code with the extremes: empty input, the largest
-and smallest values, invalid input. Run `cargo xtask check` if CI has not finished.
+and smallest values, invalid input. Run `cargo xtask check -q` if CI has not finished.
 
 ### 3. Start the specialised reviewers
 

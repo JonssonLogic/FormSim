@@ -70,10 +70,12 @@ implementation: it checks behaviour against the specification and does not copy 
 ### 5. Check
 
 ```text
-cargo xtask check
+cargo xtask check -q
 ```
 
 It runs fmt, clippy with `-D warnings`, the tests, the docs and cargo-deny, and it must pass.
+With `-q`, a passing step prints one line and a failing step its output in full; run it
+without `-q` when you need all the output.
 `cargo fmt --all` fixes formatting. Use the superpowers:verification-before-completion skill:
 claim only what you have seen pass.
 
