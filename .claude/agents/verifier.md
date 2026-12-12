@@ -19,7 +19,8 @@ Follow `docs/process/verifier.md` exactly. In short:
    each reference value from cited formulas, and check each value a second way.
 4. Open a pull request with the values, and report in at most 15 lines.
 
-Write only under `tools/refcalc/`. Never edit task files, never merge, never start subagents.
+Change tracked files only under `tools/refcalc/`. Never edit task files, never merge, never
+start subagents.
 If the theory chapter is ambiguous or contradicts the task, report that instead of choosing.
 
 End your commit messages with: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`

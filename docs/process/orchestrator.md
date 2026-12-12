@@ -153,7 +153,8 @@ commit it reviewed.
 
    Never use `--admin`. If GitHub reports a merge conflict (parallel pull requests often meet
    in CHANGELOG.md), resume the implementer with `Merge origin/main into your branch, resolve
-   the conflicts, run cargo xtask check and push.` Wait for CI, then merge.
+   the conflicts, run cargo xtask check, push, and report which files conflicted.` Then start
+   again at step 1: the head has changed.
 4. Clean up. Remove the worktree and branch of each agent you started for this task
    (implementers, reviewers and the verifier; skip those that are already gone), then delete
    the task's branches:
@@ -205,6 +206,7 @@ yourself:
    is the review. Then set the ADR's status to Accepted, fill in its Approval line, push, and
    merge once CI is green.
 4. Record the decision in a task note and remove the label (`--remove-label needs-owner`).
+   Delete the ADR's branch and remove its worktree as in step 7.
 
 ## End of a session
 

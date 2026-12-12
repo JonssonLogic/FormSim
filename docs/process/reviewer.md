@@ -116,7 +116,8 @@ Leave out sections that are empty. Check the file with
 gh pr review N --comment --body-file target/FS-NNN-review-R.md
 ```
 
-For a `numerics` task, post a verdict on the verifier's pull request #M as well.
+For a `numerics` task, post a verdict on the verifier's pull request #M as well. The verifier
+reads that verdict, so it quotes none of the implementation's code or values.
 
 If Claude Code's safety check blocks the post, do not retry and do not try another way:
 report the verdict file's path, and the orchestrator posts it (owner decision, 2026-12-12).
@@ -140,6 +141,8 @@ git fetch origin task/FS-NNN-slug
 git switch --detach origin/task/FS-NNN-slug
 git diff <previous head> origin/task/FS-NNN-slug
 ```
+
+For the verifier's pull request, use its branch, `verify/FS-NNN-slug`, instead.
 
 For each finding of the previous verdict, check that it is fixed and tested. Report a new
 finding only if the fix introduced it. Run the affected tests yourself. Then write, post and
