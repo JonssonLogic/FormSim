@@ -5,7 +5,7 @@ status: Review
 assignee:
   - '@orchestrator'
 created_date: '2026-12-11T20:00:17Z'
-updated_date: '2026-12-11T20:57:29Z'
+updated_date: '2026-12-12T06:08:35Z'
 labels:
   - tier-a
   - lane-process
@@ -41,4 +41,6 @@ Keep docs/process/starting-sessions.md in line with the final skills, commands a
 2026-12-11 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-002-process-kit. Done by the lead session in its own worktree; reviewed through a pull request.
 
 2026-12-11 · Opus 5.5 (orchestrator) · Process kit written (documents, agents, skills, permissions, xtask status, templates) · in review as #2 · next: after the merge, check that the project agents load, then run the dry run (a toy task, implementer-b, using only the documents) and fix whatever it shows · open question: whether the project agents load without a session restart · cargo xtask check; cargo xtask status --check
+
+2026-12-12 · Opus 5.5 (orchestrator) · Owner decisions 2026-12-12: (1) when Claude Code's safety check blocks an agent's verdict or pull-request comment, the agent reports the file and the orchestrator posts it unchanged; (2) the process extensions listed in the journal are confirmed: board commits also for Review, Blocked, Ready, Create and "Waiting for the owner", the verifier starts at the claim, no sprint workflow for now, agents pinned to the 5.5 models, issue labels `enhancement` and `question`. · PR #2 merged as 6fc7ea4 after three review rounds. · Left for FS-002: the dry run (FS-010) and the documentation fixes it shows, together with round 3's small points: step 7.3 returns to step 1's head check; "and do not try another way" in implementer.md; the verifier changes tracked files only under `tools/refcalc/`; no implementation values in a verdict on the verifier's pull request; a re-review of the verifier's pull request fetches its `verify/` branch; delete the ADR branch after its merge. Then file the pre-push hook (or a ruleset that binds admins too) as a follow-up task.
 <!-- SECTION:NOTES:END -->
