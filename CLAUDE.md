@@ -123,6 +123,8 @@ FormSim's own skills: `/take-task FS-NNN` (implement one task in an interactive 
 | `docs/process/` | Workflow, protocols, review checklist, templates, journal, session guide, developer setup |
 | `backlog/` | The task board (Backlog.md) |
 | `STATUS.md` | The generated status summary |
+| `SPEC.md` | Version 1's requirements, with IDs that tasks and tests name |
+| `ARCHITECTURE.md` | Components, data flow, contracts, threads and determinism, errors, performance |
 | `docs/decisions/` | ADRs |
 | `docs/theory/` | The implementers' theory manual |
 | `docs/research/` | Public research notes, literature list, papers needed |

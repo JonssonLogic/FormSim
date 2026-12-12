@@ -38,6 +38,20 @@ If no task ID was given, ask the owner which task to take, then go on.
    - **Changes requested:** fix the findings yourself, following "Fix rounds" in
      `docs/process/implementer.md`, then resume the reviewer for the next round, with the head
      that the verdict reviewed.
-   - **Approve, and CI green:** merge as in step 7 of `docs/process/orchestrator.md`. Instead of
-     agent worktrees, remove this session's worktree: `git worktree remove .claude/worktrees/FS-NNN`.
+   - **Approve, and CI green:** merge as in step 7 of `docs/process/orchestrator.md`; for a
+     merge conflict, see step 8 below. Instead of agent worktrees, remove this session's
+     worktree: `git worktree remove .claude/worktrees/FS-NNN`.
    - Or ask the owner if they prefer to leave the review to an orchestrator session.
+8. **Where the protocols name a role that is not here.** This session is both the implementer
+   and the orchestrator for this task. Wherever a protocol says to resume the implementer (red
+   CI, quick Should fix points, a merge conflict), do the work yourself in the worktree. In
+   particular:
+   - **A merge conflict** (orchestrator.md step 7): in the worktree, run `git fetch origin`,
+     merge origin/main into the branch, resolve the conflicts, run `cargo xtask check -q` and
+     push. Then go back to item 1 of that step: the head has changed.
+   - **The reviewer's post was blocked** by Claude Code's safety check: check the file the
+     reviewer's report names with `cargo xtask deny-scan --file` and post it unchanged, as
+     orchestrator.md says.
+   - **One of this session's own posts was blocked** (a pull-request comment, implementer.md
+     "Fix rounds", or a verdict it posts for the reviewer): do not retry and do not try another
+     way. Tell the owner the file's path; the owner posts it or says how to go on.

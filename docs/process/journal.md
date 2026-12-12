@@ -7,6 +7,51 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-12 · M0 documents session, part 3 (Opus 5.5)
+
+- **Started,** each through a pull request and a reviewer:
+  - FS-003 (#6): SPEC.md, ARCHITECTURE.md, ADR-0001 to ADR-0008 and the public research
+    notes under `docs/research/`. Three review rounds: changes requested (the licence list
+    and a missing performance budget), then approve twice. It holds contracts, so it waits
+    for the owner.
+  - FS-004 (#7): the theory chapters for M1 (material, shell, explicit time loop, geometry
+    and mesh), and `tools/refcalc/fs_004_theory_m1.py`, which computes every reference value
+    in them two ways. In review: the weekly usage limit stopped the reviewer's first round,
+    so a new reviewer starts it again after the reset.
+- **Merged:** #8, FS-015, the process follow-ups from #5's review, after two review rounds.
+  Round 1 found that the verdict on the verifier's pull request would have named the task
+  branch's head. Three follow-ups that need design became FS-016.
+- **Written:** FS-005's task description. It is tier A, so it needs no scaffold. It becomes
+  Ready when FS-003 is Done.
+- **Waiting for the owner:**
+  - #6: approve SPEC.md, ARCHITECTURE.md and the ADRs, and the points under "For the owner"
+    in its body. Among them: four licences beyond the plan's list, about 120 % added mass at
+    the Lecture level, the two kinds of run, the performance budget and the rolling
+    direction.
+  - FS-105's warping correction (shell.md, "proposed, the owner decides"): in M1, or in M2
+    with FS-211.
+- **Decided by the owner:** the session pauses when it is time to change the effort level or
+  to start a new session, and tells the owner the settings and the first prompt to use.
+- **Problems:**
+  - `cargo deny` rejected four licences in the planned dependencies: BSL-1.0 (eframe's
+    clipboard support), OFL-1.1 and Ubuntu-font-1.0 (egui's default fonts) and
+    CDLA-Permissive-2.0 (the root certificates of the updater). ADR-0003 lists them for the
+    owner, with the alternative of leaving those features out.
+  - Some descriptions of the shell's hourglass control print a constant with the wrong
+    dimension. shell.md derives the transverse-shear constant and marks it to be confirmed
+    against Belytschko, Lin and Tsay (1984) once that paper is fetched.
+  - The usage limit stopped the session and both reviewers once. They went on after the
+    reset with their context. Later the weekly limit stopped #7's reviewer for good: an agent
+    cannot be resumed from a new session.
+- **Next:**
+  1. The owner's decisions on #6 and the warping correction, as comments on #6 and #7 or in
+     a "Your decisions" session.
+  2. Then merge #6 with the ADRs Accepted and set FS-005 Ready.
+  3. A new reviewer for #7. A fix round on the theory or the reference values runs at max.
+     #7 merges after #6; it first adds the two shell papers to papers-needed.md.
+  4. FS-005 in a Work session at xhigh.
+  5. FS-006, the tasks for M1 and M2, in a Preparation session at max, after #6 and #7 merge.
+
 ## 2026-12-12 · M0 documents session, continued (Opus 5.5)
 
 - **Done:** FS-002 (process kit) and FS-010, its dry run.
