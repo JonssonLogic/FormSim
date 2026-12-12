@@ -1,6 +1,6 @@
 # ADR-0005: Units, frames, precision and determinism
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Needs owner: yes (conventions every module follows)
 - Tasks: FS-003, FS-005
@@ -108,6 +108,7 @@ runs of the same build on the same platform.
 
 ## Approval
 
-Pending: the owner reviews this ADR in FS-003's pull request. The units, the precision and
-the determinism rule were accepted with the plan on 2026-12-11; the Voigt order and the
-frame names are new here.
+Accepted by the owner on 2026-12-12, in FS-003's pull request. The units, the precision and
+the determinism rule were accepted with the plan on 2026-12-11; the owner also accepted what
+is new here: the Voigt order, the three frames, the rolling direction as a global vector and
+the top and bottom surfaces defined by the shell normal.

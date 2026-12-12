@@ -1,6 +1,6 @@
 # cargo-deny configuration: `cargo deny check`, run by `cargo xtask check` and CI.
-# Licence policy: ADR-0003, which lists the same licences. Adding a licence to the
-# allow-list needs an ADR.
+# Licence policy: ADR-0003, which lists the same licences and exceptions. Adding a licence
+# to the allow-list, or an exception, needs an ADR.
 
 [graph]
 targets = ["x86_64-pc-windows-msvc"]
@@ -21,15 +21,24 @@ allow = [
     "Zlib",
     "BSL-1.0",
     "Unicode-3.0",
-    # Data shipped inside crates (ADR-0003): egui's default fonts and the root certificates
-    # of velopack's updater.
-    "OFL-1.1",
-    "Ubuntu-font-1.0",
-    "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.93
-# The allow-list is policy, so licences that no dependency uses yet are fine.
+# The allow-list and the exceptions are policy, so licences and crates that no dependency
+# uses yet are fine.
 unused-allowed-license = "allow"
+unused-license-exception = "allow"
+
+# Data shipped inside a crate (ADR-0003) is allowed only for the crate named, so that no
+# other crate brings these licences in unnoticed.
+[[licenses.exceptions]]
+# egui's default fonts.
+crate = "epaint_default_fonts"
+allow = ["OFL-1.1", "Ubuntu-font-1.0"]
+
+[[licenses.exceptions]]
+# The root certificates that velopack's updater uses.
+crate = "webpki-roots"
+allow = ["CDLA-Permissive-2.0"]
 
 [licenses.private]
 # FormSim's own crates are not published; their licence is set once in Cargo.toml.

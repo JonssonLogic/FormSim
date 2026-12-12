@@ -1,6 +1,6 @@
 # ADR-0006: A corotational shell element in two modes
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Needs owner: yes (architecture)
 - Tasks: FS-003, FS-105, FS-211
@@ -56,5 +56,7 @@ mass and time-step rules for all element types (FS-211 to FS-213).
 
 ## Approval
 
-Pending: the owner reviews this ADR in FS-003's pull request. The element choice was accepted
-with the plan on 2026-12-11.
+Accepted by the owner on 2026-12-12, in FS-003's pull request. The element choice was accepted
+with the plan on 2026-12-11. On 2026-12-13 the owner decided the order of work: FS-105 builds
+the fast mode without the Belytschko–Wong–Chiang correction in M1, and FS-211 adds the
+correction in M2 together with the accurate mode, once the paper is available.

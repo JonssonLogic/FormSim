@@ -1,6 +1,6 @@
 # ADR-0007: Explicit forming, then implicit springback
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Needs owner: yes (architecture)
 - Tasks: FS-003, FS-106, FS-232, FS-243, FS-305
@@ -31,8 +31,11 @@ Option 3.
   and L the element's characteristic length; the theory chapter defines both.
 - A virtual tool speed of 2–5 m/s with smooth ramps, so that the process stays
   quasi-static.
-- Targeted mass scaling: only blank elements whose time step is below the target get extra
-  mass. The added mass is reported in grams and as a percentage of the blank mass.
+- Targeted mass scaling: only blank elements whose own stable step L/c is below the target
+  get extra mass, enough to raise it to the target. The target is a step before the
+  time-step factor, so the solver's step is never below the factor times the target
+  (SPEC.md, "Defaults"). The added mass is reported in grams and as a percentage of the blank
+  mass.
 - The ratio of kinetic to internal energy is monitored and should stay at or below 5–10 %.
 - Selective mass scaling comes later, behind an "apply M⁻¹" operator, so that the time loop
   does not change when it arrives. No subcycling.
@@ -69,5 +72,7 @@ Option 3.
 
 ## Approval
 
-Pending: the owner reviews this ADR in FS-003's pull request. The procedure was accepted with
-the plan on 2026-12-11.
+Accepted by the owner on 2026-12-12, in FS-003's pull request. The procedure was accepted with
+the plan on 2026-12-11. The owner also decided that the mass-scaling target is a step before
+the time-step factor, which gives about 84 % added mass at the Lecture level instead of about
+127 %, and accepted the performance budget's four numbers to be proposed by FS-253.

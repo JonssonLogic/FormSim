@@ -1,6 +1,6 @@
 # ADR-0003: Technology stack and licence policy
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Needs owner: yes (licence policy)
 - Tasks: FS-003
@@ -46,17 +46,20 @@ research behind the choices is in `docs/research/03-rust-ecosystem-meshing-forma
   executable (ADR-0002), shipped with its licence notice and a source offer.
 - **Licences:** dependencies of the Rust workspace may use only these licences, given as
   SPDX identifiers. `deny.toml` holds the same list, and `cargo-deny` enforces it.
-  - Code: `MIT`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-2-Clause`,
-    `BSD-3-Clause`, `ISC`, `Zlib`, `BSL-1.0` and `Unicode-3.0`.
-  - Data shipped inside a crate: `OFL-1.1` and `Ubuntu-font-1.0` (egui's default fonts) and
-    `CDLA-Permissive-2.0` (the root certificates that velopack's updater uses).
+  - Code, for any crate: `MIT`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`,
+    `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `Zlib`, `BSL-1.0` and `Unicode-3.0`.
+  - Data shipped inside a crate, only for the crate named: `OFL-1.1` and `Ubuntu-font-1.0`
+    for `epaint_default_fonts` (egui's default fonts), and `CDLA-Permissive-2.0` for
+    `webpki-roots` (the root certificates that velopack's updater uses). In `deny.toml` these
+    are `[[licenses.exceptions]]`, not entries in the general allow-list, so that no other
+    crate brings them in unnoticed.
 
   A throwaway `cargo deny check licenses` on the main crates above (2026-12-12) needed exactly
   these: `BSL-1.0` comes in through eframe's clipboard support (`clipboard-win`,
   `error-code`), the two font licences through `epaint_default_fonts`, and
   `CDLA-Permissive-2.0` through `webpki-roots`. All four are permissive. `cargo-about`
   generates the third-party notices for releases, with the licence texts these require.
-  Adding a licence to the list needs an ADR.
+  Adding a licence to the list, or an exception, needs an ADR.
 - **Avoid:**
   - Gmsh, which is GPL;
   - Triangle, which forbids commercial use;
@@ -78,8 +81,9 @@ research behind the choices is in `docs/research/03-rust-ecosystem-meshing-forma
 
 ## Approval
 
-Pending: the owner reviews this ADR in FS-003's pull request. The stack and the licence
-policy were accepted with the plan on 2026-12-11. The four licences `BSL-1.0`, `OFL-1.1`,
-`Ubuntu-font-1.0` and `CDLA-Permissive-2.0` are new and need the owner's decision. The
-alternative is to turn off eframe's `default_fonts` and `clipboard` features, ship fonts
-under a listed licence, and replace velopack's update download.
+Accepted by the owner on 2026-12-12. The stack and the licence policy were accepted with the
+plan on 2026-12-11. Of the four licences found in FS-003, the owner allowed `BSL-1.0` for any
+crate and the three data licences only as exceptions for the crates that carry them. The
+alternatives were to allow all four for any crate, or to allow none: turn off eframe's
+`default_fonts` and `clipboard` features, ship fonts under a listed licence, and replace
+velopack's update download.

@@ -1,6 +1,6 @@
 # ADR-0001: Scope of version 1
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Needs owner: yes (scope)
 - Tasks: FS-003
@@ -75,5 +75,5 @@ interfaces.
 
 ## Approval
 
-Pending: the owner reviews this ADR in FS-003's pull request. The scope itself was accepted
+Accepted by the owner on 2026-12-12, in FS-003's pull request. The scope itself was accepted
 with the plan on 2026-12-11.

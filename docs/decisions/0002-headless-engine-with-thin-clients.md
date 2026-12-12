@@ -1,6 +1,6 @@
 # ADR-0002: A headless engine with thin clients
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Needs owner: yes (architecture)
 - Tasks: FS-003
@@ -67,5 +67,6 @@ Option 2.
 
 ## Approval
 
-Pending: the owner reviews this ADR in FS-003's pull request. The architecture itself was
-accepted with the plan on 2026-12-11.
+Accepted by the owner on 2026-12-12, in FS-003's pull request, together with the two kinds of
+run in ARCHITECTURE.md (the app's runs in a child process, in-process runs for the command
+line and Python). The architecture itself was accepted with the plan on 2026-12-11.

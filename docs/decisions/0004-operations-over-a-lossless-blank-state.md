@@ -1,6 +1,6 @@
 # ADR-0004: Operations over a lossless blank state
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Needs owner: yes (architecture)
 - Tasks: FS-003
@@ -57,5 +57,5 @@ Option 2:
 
 ## Approval
 
-Pending: the owner reviews this ADR in FS-003's pull request. The rules were accepted with
+Accepted by the owner on 2026-12-12, in FS-003's pull request. The rules were accepted with
 the plan on 2026-12-11.

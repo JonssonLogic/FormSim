@@ -1,6 +1,6 @@
 # ADR-0008: Penalty contact on smoothed rigid tools
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Needs owner: yes (architecture)
 - Tasks: FS-003, FS-106, FS-222, FS-223, FS-224
@@ -63,5 +63,5 @@ with the patches, the hierarchy and friction (FS-222 to FS-224).
 
 ## Approval
 
-Pending: the owner reviews this ADR in FS-003's pull request. The contact scheme was accepted
+Accepted by the owner on 2026-12-12, in FS-003's pull request. The contact scheme was accepted
 with the plan on 2026-12-11.
