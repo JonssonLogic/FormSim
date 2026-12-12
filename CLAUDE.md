@@ -65,6 +65,10 @@ for you".
   Every other change to main goes through a pull request.
 - **Decide together:** for real choices, explain the options, give a recommendation, and let
   the owner decide.
+- **Effort level:** only the owner can change the session's model and effort. Before a stretch
+  of work that needs a higher level, tell the owner to switch, and why; tell them too when the
+  rest of the session can go lower and save usage. The levels are in
+  `docs/process/starting-sessions.md` (owner request, 2026-12-12).
 - **No hidden conventions:** never make behaviour depend on file names or spelling. The user
   selects things explicitly.
 - **The task is the specification.**

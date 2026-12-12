@@ -19,7 +19,9 @@ In VS Code, all three settings are at the bottom of the prompt box:
 In a terminal, use `/model`, `/effort`, and Shift+Tab for the mode.
 
 Your choices can carry over to the next session, except effort **max**, which lasts for one
-session only. Check all three before you type the first prompt.
+session only. Check all three before you type the first prompt. During a session, the session
+tells you when the work ahead needs a different effort level, and when you can go lower to save
+usage.
 
 ### Model
 

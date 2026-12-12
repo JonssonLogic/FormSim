@@ -19,6 +19,9 @@ In the commands below, `<model>` is your own model, for example `Opus 5.5`.
    (`gh pr list`), the open issues (`gh issue list`) and main's last CI run
    (`gh run list --branch main --limit 1`).
 4. Turn new issues into tasks with the `triage` skill.
+5. Check the session's effort against the work ahead ([starting-sessions.md](starting-sessions.md)),
+   and tell the owner if it should change. Do so again whenever the work changes kind: for
+   example max before writing task descriptions or theory, and xhigh again for routine cycles.
 
 ## One cycle
 
