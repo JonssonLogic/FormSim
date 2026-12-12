@@ -12,6 +12,8 @@ the status `needed`. When the owner has fetched it, the status becomes `fetched`
 
 | Citation | Why | Task | Status |
 |---|---|---|---|
+| Belytschko, T., Lin, J.I. & Tsay, C.-S. (1984). Explicit algorithms for the nonlinear dynamics of shells. *Computer Methods in Applied Mechanics and Engineering* 42(2):225–251. doi:10.1016/0045-7825(84)90026-4 | The Belytschko–Tsay element and its hourglass control: confirms the w-mode hourglass constant derived in `docs/theory/shell.md` | FS-105 | needed |
+| Belytschko, T., Wong, B.L. & Chiang, H.-Y. (1992). Advances in one-point quadrature shell elements. *Computer Methods in Applied Mechanics and Engineering* 96(1):93–107. doi:10.1016/0045-7825(92)90100-X | The warping correction and the improved transverse shear, which no open source gives completely | FS-211 | needed |
 | Lee, J.K., Kinzel, G.L. & Wagoner, R.H. (eds.) (1996). *NUMISHEET'96: Proceedings of the 3rd International Conference on Numerical Simulation of 3-D Sheet Metal Forming Processes*, Dearborn, Michigan | The S-rail benchmark: its full specification and the measured draw-in and thinning | FS-252 | needed |
 | Makinouchi, A., Nakamachi, E., Oñate, E. & Wagoner, R.H. (eds.) (1993). *NUMISHEET'93: Proceedings of the 2nd International Conference on Numerical Simulation of 3-D Sheet Metal Forming Processes*, Isehara, Japan | The U-channel benchmark: the experiments and their scatter, for the springback validation | FS-307 | needed |
 | ISO 12004-2:2021. *Metallic materials — Determination of forming-limit curves for sheet and strip — Part 2: Determination of forming-limit curves in the laboratory* | How forming limit curves are measured, for the formability chapter and the FLD tasks | FS-405 | needed |
