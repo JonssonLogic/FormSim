@@ -117,7 +117,7 @@ gh pr review N --comment --body-file target/FS-NNN-review-R.md
 ```
 
 For a `numerics` task, post a verdict on the verifier's pull request #M as well. The verifier
-reads that verdict, so it quotes none of the implementation's code or values.
+reads that verdict, so the verdict quotes none of the implementation's code or values.
 
 If Claude Code's safety check blocks the post, do not retry and do not try another way:
 report the verdict file's path, and the orchestrator posts it (owner decision, 2026-12-12).
@@ -159,6 +159,16 @@ with different questions:
   `cargo test -p <crate> -- --ignored`: each must fail, on a `todo!()` or on its assertion.
 - The tests check behaviour against the task's reference values, not an implementation.
 - Each test fails the likeliest wrong implementation, not only the `todo!()`. For each
-  criterion, think of how it is most easily got wrong (a swapped order, a failure reported as
-  success, a missing value) and check that a test catches it; in a scratch copy, try it.
+  criterion, think of how it is most easily got wrong and check that a test catches it: a
+  swapped order, a failure reported as success, a missing value; in numerics, a sign error or
+  a factor of 2 (engineering versus tensor shear strain), a transposed matrix, or a tolerance
+  loose enough to pass a wrong value. Try it in a scratch copy, never in your worktree:
+
+  ```text
+  mkdir -p target/scratch && git archive HEAD | tar -x -C target/scratch
+  sed -i 's/<right>/<wrong>/' target/scratch/<file>
+  cargo test --manifest-path target/scratch/Cargo.toml -p <crate> -- --ignored
+  ```
+
+  Do not set `CARGO_TARGET_DIR` for the scratch copy: it builds in its own `target/`.
 - CI is green, and nothing is implemented yet beyond what the tests need to compile.

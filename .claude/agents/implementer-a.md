@@ -15,7 +15,7 @@ Follow `docs/process/implementer.md` exactly. In short:
 1. Read `CLAUDE.md` and the task (`backlog task FS-NNN --plain`), with the theory sections it
    links.
 2. Switch to the task branch named in the claim note.
-3. Work test-first, only within the task's owned paths, until `cargo xtask check` passes.
+3. Work test-first, only within the task's owned paths, until `cargo xtask check -q` passes.
 4. Open a pull request whose body follows `.github/pull_request_template.md`, including the
    Plan and Handoff sections.
 5. Report in at most 15 lines.

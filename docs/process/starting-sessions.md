@@ -4,7 +4,7 @@ For the owner. This guide says which model, effort level and permission mode to 
 to type first, when you start a Claude Code session on FormSim. Every session ends by naming the
 next one from this guide; CLAUDE.md asks it to.
 
-Updated on 2026-12-11 with the process kit (FS-002).
+Updated on 2026-12-12 with the process kit (FS-002).
 
 ## Setting up a session
 
@@ -64,8 +64,8 @@ and it uses your usage allowance faster.
 
 | Session | When | Model | Effort | Mode | Prompt |
 |---|---|---|---|---|---|
-| M0 documents | Until M0's documents are done: FS-003, FS-004 and FS-006 | Opus 5.5 | max | Auto | [2](#2-m0-documents) |
-| Work | Run the ready tasks; in M0, FS-005 (formsim-core) | Opus 5.5 | xhigh | Auto | [3](#3-work) |
+| M0 documents | Until M0's documents are done: FS-003, FS-004, FS-006, and FS-005's task description so that it becomes Ready | Opus 5.5 | max | Auto | [2](#2-m0-documents) |
+| Work | Run the ready tasks; in M0, FS-005 (formsim-core) once it is Ready | Opus 5.5 | xhigh | Auto | [3](#3-work) |
 | Preparation | Before a lane or milestone starts: theory chapters, task descriptions, scaffolds | Opus 5.5 | max | Auto | [4](#4-preparation) |
 | Local tasks | Tasks that need SolidWorks or the private reference tools on your PC | Opus 5.5 | xhigh | Manual | [5](#5-local-tasks) |
 | Your decisions | When STATUS.md lists items waiting for you | Opus 5.5 | xhigh | Auto | [6](#6-your-decisions) |
@@ -83,7 +83,7 @@ Done (FS-001, FS-007 and FS-008, 2026-12-11).
 ### 2. M0 documents
 
 ```text
-Continue M0: read the top entry of docs/process/journal.md and HANDOFF.md, then carry on with M0's document tasks on the board (FS-003, FS-004 and FS-006).
+Continue M0: read the top entry of docs/process/journal.md and HANDOFF.md, then carry on with M0's document tasks on the board (FS-003, FS-004, FS-006, and FS-005's task description so that it becomes Ready).
 ```
 
 ### 3. Work
