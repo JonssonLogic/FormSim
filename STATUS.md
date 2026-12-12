@@ -17,12 +17,11 @@ No task is blocked.
 | Task | Title | Status | Assignee | Branch |
 |---|---|---|---|---|
 | FS-002 | Process kit | Review | @orchestrator | task/FS-002-process-kit |
+| FS-010 | cargo xtask check --quiet shows only failing steps in full | In Progress | @implementer-b | task/FS-010-check-quiet |
 
 ## Ready queue
 
-| Task | Title | Tier | Lane |
-|---|---|---|---|
-| FS-010 | cargo xtask check --quiet shows only failing steps in full | B | process |
+No task is ready.
 
 ## Milestone progress
 

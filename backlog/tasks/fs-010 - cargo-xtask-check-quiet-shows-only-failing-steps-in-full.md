@@ -1,10 +1,11 @@
 ---
 id: FS-010
 title: cargo xtask check --quiet shows only failing steps in full
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-b'
 created_date: '2026-12-12T06:08:36Z'
-updated_date: '2026-12-12T06:22:43Z'
+updated_date: '2026-12-12T06:22:51Z'
 labels:
   - tier-b
   - lane-process
@@ -64,3 +65,11 @@ Wire `parse_args` and `run_step` into `run`. Then remove the scaffold's `#[ignor
 - [ ] #4 Public items documented; the theory chapter updated if a formula changed
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-12 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-010-check-quiet. Agent: implementer-b.
+
+2026-12-12 · Opus 5.5 (orchestrator) · Notes from the scaffold review (#3) for the implementation: (1) `Outcome::output`'s doc comment should say that each non-empty part ends with a newline, so that an empty standard error adds no blank line; (2) the `ends_with('\n')` check in `quiet_step_that_fails_shows_stdout_then_stderr` cannot catch a missing newline, because `echo` always ends its lines; add a case whose standard output has no final newline if you can; (3) the pull request must show the output of `cargo xtask check -q`, with an excerpt where one step was made to fail, because the `-- <step>` lines and the streaming live in `run` and are not unit-tested; (4) all four `expect(dead_code)` attributes must be gone.
+<!-- SECTION:NOTES:END -->
