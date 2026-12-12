@@ -1,5 +1,6 @@
 //! `cargo xtask check`: the gate every change must pass, locally and in CI.
 
+use std::process::Command;
 use std::time::Instant;
 
 use crate::Result;
@@ -95,5 +96,134 @@ pub fn run(args: &[String]) -> Result {
         Ok(())
     } else {
         Err(format!("xtask check failed in: {}", failed.join(", ")))
+    }
+}
+
+/// How `cargo xtask check` shows the output of its steps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "scaffold: FS-010 wires it into `run`")
+)]
+enum Mode {
+    /// Each step's output streams to the terminal as it runs: the default, and what CI uses.
+    Stream,
+    /// Each step's output is captured, and `run` prints it only if the step fails.
+    Quiet,
+}
+
+/// What one step left behind.
+#[derive(Debug)]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "scaffold: FS-010 wires it into `run`")
+)]
+struct Outcome {
+    /// Whether the step passed.
+    passed: bool,
+    /// In [`Mode::Quiet`], the step's standard output followed by its standard error. In both
+    /// modes, the reason when the program could not be started. Otherwise empty.
+    output: String,
+}
+
+/// Reads the arguments of `cargo xtask check`: none, `--quiet` or `-q`.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "scaffold: FS-010 wires it into `run`")
+)]
+fn parse_args(args: &[String]) -> Result<Mode> {
+    todo!("FS-010: parse {args:?}")
+}
+
+/// Runs one step's command in the given mode and reports how it went.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "scaffold: FS-010 wires it into `run`")
+)]
+fn run_step(command: &mut Command, mode: Mode) -> Outcome {
+    todo!("FS-010: run {command:?} in {mode:?}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn strings(args: &[&str]) -> Vec<String> {
+        args.iter().map(|arg| arg.to_string()).collect()
+    }
+
+    #[test]
+    #[ignore = "FS-010"]
+    fn no_arguments_stream() {
+        assert_eq!(parse_args(&[]), Ok(Mode::Stream));
+    }
+
+    #[test]
+    #[ignore = "FS-010"]
+    fn quiet_flags() {
+        assert_eq!(parse_args(&strings(&["--quiet"])), Ok(Mode::Quiet));
+        assert_eq!(parse_args(&strings(&["-q"])), Ok(Mode::Quiet));
+    }
+
+    #[test]
+    #[ignore = "FS-010"]
+    fn other_arguments_are_rejected_by_name() {
+        let cases: [(&[&str], &str); 4] = [
+            (&["--loud"], "--loud"),
+            (&["--quiet", "--quiet"], "--quiet"),
+            (&["-q", "extra"], "extra"),
+            (&[""], ""),
+        ];
+        for (args, unexpected) in cases {
+            assert_eq!(
+                parse_args(&strings(args)),
+                Err(format!(
+                    "`check` accepts only `--quiet` or `-q` (got `{unexpected}`)"
+                )),
+                "arguments {args:?}"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "FS-010"]
+    fn quiet_step_that_passes_is_captured() {
+        let outcome = run_step(cargo().arg("--version"), Mode::Quiet);
+        assert!(outcome.passed);
+        assert!(outcome.output.contains("cargo "), "{}", outcome.output);
+    }
+
+    #[test]
+    #[ignore = "FS-010"]
+    fn quiet_step_that_fails_keeps_its_error() {
+        let outcome = run_step(cargo().arg("no-such-subcommand"), Mode::Quiet);
+        assert!(!outcome.passed);
+        assert!(
+            outcome.output.contains("no-such-subcommand"),
+            "{}",
+            outcome.output
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-010"]
+    fn stream_step_is_not_captured() {
+        let outcome = run_step(cargo().arg("--version"), Mode::Stream);
+        assert!(outcome.passed);
+        assert_eq!(outcome.output, "");
+    }
+
+    #[test]
+    #[ignore = "FS-010"]
+    fn program_that_cannot_start_fails_with_the_reason() {
+        for mode in [Mode::Stream, Mode::Quiet] {
+            let outcome = run_step(&mut Command::new("formsim-no-such-program"), mode);
+            assert!(!outcome.passed, "{mode:?}");
+            assert!(
+                outcome.output.contains("could not start"),
+                "{mode:?}: {}",
+                outcome.output
+            );
+        }
     }
 }
