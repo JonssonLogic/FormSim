@@ -228,6 +228,8 @@ verdict or comment, the agent reports the file, and the orchestrator posts it un
   `Set-Content` write CRLF or the ANSI code page, and `cargo xtask check` then fails on
   formatting.
 - Run git, gh, cargo and backlog in the Bash tool (Git Bash), with POSIX syntax.
+- Tests that run `cmd /C`: `echo text 1>&2` adds a trailing space (write `echo text>&2`), and
+  `<nul set /p=text` prints without a newline but exits with code 1 (add `& exit 0`).
 
 ## Superpowers and FormSim
 
