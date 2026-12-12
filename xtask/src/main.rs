@@ -27,8 +27,8 @@ Usage: cargo xtask <command>
 
 Commands:
   check                 fmt, clippy (-D warnings), tests, docs and cargo-deny; CI runs the same
-  check --quiet         the same, but a passing step prints one line; a failing step, its output (-q)
-  doctor               check that this machine is set up for FormSim development
+  check --quiet, -q     only a failing step prints its output; a passing one, one line
+  doctor                check that this machine is set up for FormSim development
   setup                 install the private-name git hooks; create formsim.local.toml
   deny-scan --staged    scan the staged changes for private names (the pre-commit hook)
   deny-scan --file <F>  scan one file, such as a commit message or a pull-request body

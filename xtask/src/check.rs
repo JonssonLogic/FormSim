@@ -83,7 +83,11 @@ pub fn run(args: &[String]) -> Result {
         if outcome.passed {
             println!("-- {}: ok ({seconds:.1} s)", step.name);
         } else {
-            print!("{}", outcome.output);
+            // As before FS-010, "could not start" goes to standard error in the default mode.
+            match mode {
+                Mode::Stream => eprint!("{}", outcome.output),
+                Mode::Quiet => print!("{}", outcome.output),
+            }
             println!("-- {}: FAILED ({seconds:.1} s); {}", step.name, step.fix);
             failed.push(step.name);
         }
@@ -116,8 +120,9 @@ struct Outcome {
     passed: bool,
     /// In [`Mode::Quiet`], the step's standard output followed by its standard error. In both
     /// modes, `could not start <program>: <error>` when the program could not be started.
-    /// Otherwise empty. Each part ends with a newline: one is added where it is missing. `run`
-    /// prints `output` before the FAILED line whenever the step failed, in both modes.
+    /// Otherwise empty. Each non-empty part ends with a newline: one is added where it is
+    /// missing, and an empty part adds nothing. `run` prints `output` before the FAILED line
+    /// whenever the step failed, in both modes.
     output: String,
 }
 
@@ -146,8 +151,8 @@ fn parse_args(args: &[String]) -> Result<Mode> {
 /// Runs `command` and returns its [`Outcome`]. It prints nothing itself: the timing and the `--`
 /// lines belong to `run`.
 ///
-/// - [`Mode::Stream`]: the child inherits xtask's standard output and standard error, as
-///   `Command::status` does today.
+/// - [`Mode::Stream`]: `Command::status`; the child inherits xtask's standard output and standard
+///   error, so nothing is captured.
 /// - [`Mode::Quiet`]: `Command::output`; standard output, then standard error, each decoded with
 ///   `String::from_utf8_lossy`.
 ///
@@ -167,22 +172,30 @@ fn run_step(command: &mut Command, mode: Mode) -> Outcome {
             Err(e) => could_not_start(command, e),
         },
         Mode::Quiet => match command.output() {
-            Ok(captured) => {
-                let mut output = String::new();
-                for part in [&captured.stdout, &captured.stderr] {
-                    output.push_str(&String::from_utf8_lossy(part));
-                    if !output.is_empty() && !output.ends_with('\n') {
-                        output.push('\n');
-                    }
-                }
-                Outcome {
-                    passed: captured.status.success(),
-                    output,
-                }
-            }
+            Ok(captured) => Outcome {
+                passed: captured.status.success(),
+                output: joined_output(&captured.stdout, &captured.stderr),
+            },
             Err(e) => could_not_start(command, e),
         },
     }
+}
+
+/// The captured standard output followed by the standard error, each decoded with
+/// `String::from_utf8_lossy`. A non-empty part that lacks a final newline gets one; an empty part
+/// adds nothing.
+fn joined_output(stdout: &[u8], stderr: &[u8]) -> String {
+    let mut output = String::new();
+    for part in [stdout, stderr] {
+        if part.is_empty() {
+            continue;
+        }
+        output.push_str(&String::from_utf8_lossy(part));
+        if !output.ends_with('\n') {
+            output.push('\n');
+        }
+    }
+    output
 }
 
 #[cfg(test)]
@@ -238,14 +251,14 @@ mod tests {
     #[test]
     fn quiet_step_that_passes_is_captured() {
         let outcome = run_step(cargo().arg("--version"), Mode::Quiet);
-        assert!(outcome.passed);
+        assert!(outcome.passed, "{outcome:?}");
         assert!(outcome.output.contains("cargo "), "{}", outcome.output);
     }
 
     #[test]
     fn quiet_step_that_fails_keeps_its_error() {
         let outcome = run_step(cargo().arg("no-such-subcommand"), Mode::Quiet);
-        assert!(!outcome.passed);
+        assert!(!outcome.passed, "{outcome:?}");
         assert!(
             outcome.output.contains("no-such-subcommand"),
             "{}",
@@ -262,7 +275,7 @@ mod tests {
             "echo err-text >&2; echo out-text; exit 1"
         };
         let outcome = run_step(&mut shell(script), Mode::Quiet);
-        assert!(!outcome.passed);
+        assert!(!outcome.passed, "{outcome:?}");
         let out = outcome
             .output
             .find("out-text")
@@ -284,7 +297,7 @@ mod tests {
             "printf out-text; printf err-text >&2; exit 1"
         };
         let outcome = run_step(&mut shell(script), Mode::Quiet);
-        assert!(!outcome.passed);
+        assert!(!outcome.passed, "{outcome:?}");
         assert_eq!(outcome.output, "out-text\nerr-text\n");
     }
 
@@ -296,30 +309,36 @@ mod tests {
             "printf out-text"
         };
         let outcome = run_step(&mut shell(script), Mode::Quiet);
-        assert!(outcome.passed);
+        assert!(outcome.passed, "{outcome:?}");
         assert_eq!(outcome.output, "out-text\n");
     }
 
-    // cmd cannot easily print an invalid byte, so this runs where `printf` exists.
-    #[cfg(unix)]
     #[test]
-    fn quiet_invalid_utf8_is_decoded_lossily() {
-        let outcome = run_step(&mut shell("printf '\\377bad\\n'; exit 1"), Mode::Quiet);
-        assert!(!outcome.passed);
-        assert_eq!(outcome.output, "\u{fffd}bad\n");
+    fn joined_output_decodes_invalid_utf8_lossily() {
+        assert_eq!(joined_output(b"\xffbad\n", b""), "\u{fffd}bad\n");
+        assert_eq!(joined_output(b"", b"bad\xfe"), "bad\u{fffd}\n");
+    }
+
+    #[test]
+    fn joined_output_puts_stdout_first_and_ends_each_part_with_a_newline() {
+        assert_eq!(joined_output(b"out", b"err"), "out\nerr\n");
+        assert_eq!(joined_output(b"out\n", b"err\n"), "out\nerr\n");
+        assert_eq!(joined_output(b"out", b""), "out\n");
+        assert_eq!(joined_output(b"", b"err"), "err\n");
+        assert_eq!(joined_output(b"", b""), "");
     }
 
     #[test]
     fn stream_step_that_fails_is_a_failure() {
-        let outcome = run_step(cargo().arg("no-such-subcommand"), Mode::Stream);
-        assert!(!outcome.passed);
+        let outcome = run_step(&mut shell("exit 1"), Mode::Stream);
+        assert!(!outcome.passed, "{outcome:?}");
         assert_eq!(outcome.output, "");
     }
 
     #[test]
     fn stream_step_is_not_captured() {
         let outcome = run_step(cargo().arg("--version"), Mode::Stream);
-        assert!(outcome.passed);
+        assert!(outcome.passed, "{outcome:?}");
         assert_eq!(outcome.output, "");
     }
 
