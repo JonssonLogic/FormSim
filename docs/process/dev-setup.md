@@ -20,8 +20,19 @@ owner's computers and the agent sessions that run on them.
 - **cargo-deny**, the licence and advisory check: `cargo install cargo-deny --locked`.
 - **Node.js** and **Backlog.md**, the task board: `npm install -g backlog.md`.
 - **Claude Code**, as the VS Code extension or the CLI. The first time it opens the
-  repository, trust the folder and accept the project's plugins (Superpowers and
-  pr-review-toolkit, both from the official marketplace). `.claude/settings.json` lists them.
+  repository, trust the folder. Then install the project's plugins for this repository. The
+  committed `.claude/settings.json` enables them, but each machine must install them, and the
+  VS Code extension does not ask: without the install they fail silently. In the repository
+  root:
+  ```text
+  claude plugin install superpowers@claude-plugins-official --scope project
+  claude plugin install pr-review-toolkit@claude-plugins-official --scope project
+  claude plugin list
+  ```
+  `claude plugin list` must show both as enabled. A project-scope install belongs to the
+  folder it was made in, so a new clone needs it again. Start a new session (or type
+  `/reload-plugins`) to load them. In the VS Code extension the `claude` program is
+  `~\.vscode\extensions\anthropic.claude-code-<version>-win32-x64\resources\native-binary\claude.exe`.
 
 ## 2. Clone
 

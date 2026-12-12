@@ -11,7 +11,9 @@ FormSim is a sheet-metal forming simulation tool, built for teaching and researc
   files, and from Python.
 
 **Status:** early development. Nothing is usable yet; the repository holds the project
-foundation (milestone M0).
+foundation (milestone M0). [STATUS.md](STATUS.md) shows the task board, and
+[docs/process/workflow.md](docs/process/workflow.md) explains how the project is run: AI
+agents implement and review the tasks, and the owner approves contracts and milestones.
 
 ## Building
 

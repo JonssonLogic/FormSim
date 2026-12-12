@@ -1,100 +1,125 @@
-# FormSim: agent working agreement (bootstrap)
+# FormSim: working agreement
 
 FormSim is a sheet-metal forming simulation tool. A thin SolidWorks add-in (C#) picks the tool
-faces; a standalone Rust app handles setup, meshing, explicit forming, implicit springback and
-results. Public repo: https://github.com/JonssonLogic/FormSim, under `MIT OR Apache-2.0`.
+faces; a standalone Rust app does setup, meshing, explicit forming, implicit springback and
+results. Public repository: https://github.com/JonssonLogic/FormSim, licensed
+`MIT OR Apache-2.0`.
 
-This bootstrap version was written during M0 (2026-12-11). Task FS-002 replaces it with the
-full process kit. Until then, these rules apply.
+Every session and every agent reads this file. The details are in `docs/process/`, starting
+with [workflow.md](docs/process/workflow.md).
 
-## State
+## Confidentiality: read first
 
-- Milestone M0 (foundation and process) is under way. The board has the details:
-  `backlog task list --plain`.
-  - Done: FS-001 (repo bootstrap, CI green), FS-008 (private folder and machine setup).
-  - In progress: FS-007 (plugins). Everything is set up; only its done-when check is left.
-- Next, in this order:
-  1. Finish FS-007: one toy task goes board → subagent → review → merge. The plugins load
-     only when a session starts, so this is the first job of a new session. Keep the toy
-     task tiny. Its pull request and merge change GitHub, so ask the owner first (rules
-     below).
-  2. FS-002 to FS-006.
+- **The private folder** holds what must never enter the repository. Its path is `private.dir`
+  in the git-ignored `formsim.local.toml`, and `cargo xtask doctor` prints it. Never commit
+  its content, never copy it into tracked files, and never paste it into issues, pull
+  requests, commit messages or external services.
+- **Private models** are never named or referenced in tracked files; in tracked text, call
+  them "private models". Their names are in the private folder's `deny-list.txt`, and the git
+  hooks block commits that contain them. Never bypass the hooks (`--no-verify`).
+- **Texts that skip the hooks:** pull-request bodies, review comments and issue texts do not
+  pass through git. Check them first with `cargo xtask deny-scan --file <file>`.
+- **Comparisons with other simulation codes** stay in the private folder. Public validation
+  uses published benchmarks and analytical solutions only.
 
-## Start here
+## Roles
 
-1. Find the private folder: `private.dir` in `formsim.local.toml` (git-ignored, in the repo
-   root). `cargo xtask doctor` prints it and checks this machine.
-2. Read `HANDOFF.md` in the private folder: state, next steps, facts about this PC, file
-   locations and the owner's preferences.
-3. Read the accepted plan, `plan.md` in the private folder: specification, architecture,
-   numerical methods, all tasks (FS-NNN), the working process, and reference values for the
-   tests. The planning research reports are in its `research/` folder.
-4. Read the board: `backlog task list --plain`, then `backlog task <id> --plain`.
+| Role | Protocol | Agent | Model, effort |
+|---|---|---|---|
+| Orchestrator (the main session) | [orchestrator.md](docs/process/orchestrator.md) | – | Opus 5.5, effort per [starting-sessions.md](docs/process/starting-sessions.md) |
+| Implementer, by tier label | [implementer.md](docs/process/implementer.md) | `implementer-a`, `-b`, `-c` | Opus max, Sonnet high, Haiku high |
+| Reviewer | [reviewer.md](docs/process/reviewer.md) | `reviewer` | Opus 5.5, xhigh |
+| Verifier (tasks labelled `numerics`) | [verifier.md](docs/process/verifier.md) | `verifier` | Opus 5.5, max |
+
+At most 3 implementers run in parallel. Agents never use Fable. The owner sets priorities,
+approves contracts, ADRs and milestone demos, and answers what STATUS.md lists under "Waiting
+for you".
+
+## Start of a session
+
+- **Orchestrator:** read the top entry of `docs/process/journal.md`. On the owner's machine
+  (where `cargo xtask doctor` finds the private folder), also read `HANDOFF.md` in the private
+  folder. Then follow "Start of a session" in orchestrator.md.
+- **Agents:** your instructions name your protocol; follow it.
+- **The board:** `backlog task list --plain`, and for one task `backlog task FS-NNN --plain`.
+  STATUS.md summarises it.
+
+## Rules
+
+- **Ask the owner before:**
+  - installing anything;
+  - changing a contract (file formats, the project schema, public APIs);
+  - settling an ADR marked "Needs owner" (scope, tolerances);
+  - changing repository settings, making releases or tags, force-pushing, or deleting
+    anything except merged task branches.
+- **Routine GitHub work needs no question** (owner decision, 2026-12-11). Routine work is:
+  - pushing board commits to main (task files, STATUS.md and the journal; see
+    [workflow.md](docs/process/workflow.md));
+  - pushing task branches, opening pull requests and commenting on them;
+  - posting review verdicts, including a verdict or comment that Claude Code's safety check
+    kept an agent from posting: the orchestrator posts the agent's file unchanged (owner
+    decision, 2026-12-12);
+  - squash-merging after green CI and an approving review;
+  - deleting merged task branches.
+
+  Every other change to main goes through a pull request.
+- **Decide together:** for real choices, explain the options, give a recommendation, and let
+  the owner decide.
+- **No hidden conventions:** never make behaviour depend on file names or spelling. The user
+  selects things explicitly.
+- **The task is the specification.**
+  - Only the orchestrator edits task files.
+  - Reference values come from the task, the theory chapter or the verifier, never from the
+    code's own output.
+  - Never delete or weaken a test, or loosen a tolerance, without an ADR.
+- **Papers:** search open sources first. For a paper you cannot access, add a row
+  `| <citation, DOI> | <why> | FS-NNN | needed |` to `docs/research/papers-needed.md`, so that
+  the owner can fetch it through the JU library. STATUS.md lists the rows marked `needed`.
+- **Windows:** write files with the Edit and Write tools, not with Python or PowerShell (line
+  endings). Run git, gh, cargo and backlog in the Bash tool.
+- **End of session** (the orchestrator and `/take-task` sessions; agents only report): write
+  the journal entry, run `cargo xtask status`, commit and push. On the owner's machine, also
+  update `HANDOFF.md` in the private folder, and tell the owner which session to start next,
+  with its settings and first prompt from `docs/process/starting-sessions.md`. The `handoff`
+  skill lists the steps.
+- Keep the rules few. Add a rule only when experience shows it is needed.
+
+## Superpowers and FormSim's skills
+
+The Superpowers plugin supplies the general practice: test-driven-development,
+systematic-debugging, verification-before-completion and receiving-code-review. Use them.
+Where a skill and FormSim's documents differ, the documents win:
+
+- The task is the specification. Agents do not brainstorm or write plan files: an
+  implementer's plan goes in the pull-request body. Open design questions go to the owner, and
+  brainstorming is for sessions with the owner.
+- The orchestrator protocol replaces subagent-driven-development, and the reviewer protocol
+  replaces its task review.
+- A finished branch always becomes a pull request, and only the orchestrator merges.
+
+FormSim's own skills: `/take-task FS-NNN` (implement one task in an interactive session),
+`handoff` (task notes and the end of a session) and `triage` (GitHub issues into tasks).
 
 ## Commands
 
 - `cargo xtask check`: fmt, clippy (`-D warnings`), tests, docs and cargo-deny. CI runs the
-  same; it must pass before every commit.
-- `cargo xtask doctor`: checks the machine. `cargo xtask setup`: installs the git hooks.
+  same, and it must pass before every commit.
+- `cargo xtask status`: regenerates STATUS.md (`--check` tests that it is current).
+- `cargo xtask doctor`: checks this machine. `cargo xtask setup`: installs the git hooks.
 - `cargo xtask deny-scan --file <path>`: checks a text for private names before you post it.
-- `backlog task list --plain`, `backlog task <id> --plain`, `backlog task edit <id> ...`,
-  `backlog task create ...`: the task board. The owner's view is `backlog browser`.
+- `backlog task list --plain`, `backlog task FS-NNN --plain`: the board. The owner's view is
+  `backlog browser`.
 
-## How the tools fit together (FS-007)
+## Where things are
 
-- **Backlog.md** holds the tasks, in `backlog/`, one markdown file per task. Use the `backlog`
-  CLI with `--plain`; never edit task files by hand.
-  - Statuses: To Do → Ready → In Progress → Review → Done, or Blocked with the reason.
-  - Labels: `tier-a/b/c`; `lane-*`; `needs-owner` (waits for the owner's decision);
-    `contract` (touches a contract); `local` (needs the owner's PC).
-  - Dependencies, acceptance criteria, Definition of Done defaults and milestones M0–M7 are
-    configured.
-  - The handoff log goes into the implementation notes (`--append-notes`).
-- **Superpowers** (plugin) supplies the general practice as skills: test-driven development,
-  systematic debugging, verification before completion, git worktrees, subagent-driven
-  development, and requesting and receiving code review. Use them. Where a skill and this
-  file differ, this file wins:
-  - The task in Backlog.md is the specification. Put an implementation plan in the task
-    (`backlog task edit <id> --plan`), not in separate plan files.
-  - Brainstorming is for open design questions, and those are decided with the owner.
-  - Agent worktrees live in `.claude/worktrees/` (git-ignored).
-  - A finished branch always becomes a pull request. Squash-merge only after review.
-- **pr-review-toolkit** (plugin) gives the reviewer specialised agents next to `/code-review`:
-  `code-reviewer`, `pr-test-analyzer`, `silent-failure-hunter`, `type-design-analyzer`,
-  `comment-analyzer` and `code-simplifier`.
-- **GitHub** holds pull requests for review. Issues hold only bugs and ideas; they become
-  Backlog.md tasks.
-- **The flow in the accepted plan:**
-  1. A Ready task is claimed on main: In Progress.
-  2. An implementer subagent works in its own worktree, test-first, and opens a pull request:
-     Review.
-  3. A reviewer who did not write the code uses pr-review-toolkit and the acceptance
-     criteria, and posts the verdict with `gh pr review`.
-  4. After approval and green CI: squash-merge, then Done.
-- FS-002 writes the full protocols and agent definitions on top of this. Until then, the
-  GitHub steps of the flow follow the "ask the owner" rule below.
-
-## Rules until FS-002
-
-- **Confidentiality**
-  - The private folder is outside the repo. Never commit its content, never copy it into
-    tracked files, and never paste it into issues, pull requests, commit messages or
-    external services.
-  - Private models must never be named or referenced in tracked files. Their names are in
-    the private folder's `deny-list.txt`; in tracked text, call them only "private models".
-    The git hooks block commits that contain them. Never bypass the hooks (`--no-verify`).
-    Pull-request and issue texts do not pass through the hooks: check them with
-    `cargo xtask deny-scan --file` first.
-  - Comparisons with other simulation codes stay private (see the plan).
-- **Ask the owner before** installing anything, creating or changing anything on GitHub, or
-  changing a contract (file formats, project schema, public APIs).
-- **Decide together:** for real choices, explain the options, give a recommendation, and let the
-  owner decide.
-- **No hidden conventions:** never make behaviour depend on file names or spelling. The user
-  selects things explicitly.
-- **Papers:** search open sources first. List any paper you cannot access for the owner, who can
-  get it through the JU library.
-- **End of session:** before you stop, update `HANDOFF.md` in the private folder and tell the
-  owner which session to start next, with its settings and first prompt from
-  `docs/process/starting-sessions.md`.
-- Keep the rules few, and add new ones only when experience shows they are needed.
+| Path | Content |
+|---|---|
+| `docs/process/` | Workflow, protocols, review checklist, templates, journal, session guide, developer setup |
+| `backlog/` | The task board (Backlog.md) |
+| `STATUS.md` | The generated status summary |
+| `docs/decisions/` | ADRs |
+| `docs/theory/` | The implementers' theory manual |
+| `docs/research/` | Public research notes, literature list, papers needed |
+| `.claude/agents/`, `.claude/skills/` | Agent definitions and FormSim's skills |
+| `crates/`, `xtask/` | The Rust workspace and the development tasks |
+| `tools/refcalc/` | The verifier's reference-value scripts |

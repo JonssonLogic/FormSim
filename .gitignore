@@ -10,6 +10,8 @@
 # Claude Code: personal settings and agent worktrees
 /.claude/settings.local.json
 /.claude/worktrees/
+# Superpowers' working files (subagent-driven-development ledgers)
+/.superpowers/
 
 # C# add-in build output
 /addins/**/bin/

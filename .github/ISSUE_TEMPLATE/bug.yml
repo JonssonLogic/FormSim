@@ -1,0 +1,51 @@
+name: Bug report
+description: FormSim does something wrong, crashes or refuses to work.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug. This repository is public: attach only models and files
+        that you are allowed to share publicly.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what FormSim did, and any error message (copy the text).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps from opening FormSim, so that someone else can repeat them.
+      placeholder: |
+        1. Import ...
+        2. Set ...
+        3. Run ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FormSim version
+      description: The output of `formsim --version`.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Windows version, and SolidWorks version if the add-in is involved
+  - type: textarea
+    id: files
+    attributes:
+      label: Project and log
+      description: |
+        If you can, zip the project folder (formsim-project.json, the geometry and the run's
+        log.txt) and drag the zip file here. Only files you may share publicly.

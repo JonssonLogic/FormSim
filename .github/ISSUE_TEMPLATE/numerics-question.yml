@@ -1,0 +1,23 @@
+name: Numerics question
+description: A question or doubt about a formula, an algorithm or a result in FormSim.
+labels: ["question"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The theory chapter and section (docs/theory/...), the result variable, or the code.
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: The question
+      description: What looks wrong or unclear, and why. Give the numbers if you have them.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Papers, books or analytical solutions that support your point, with page or equation numbers.

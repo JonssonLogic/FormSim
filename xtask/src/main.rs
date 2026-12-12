@@ -5,12 +5,14 @@
 //! - `setup`: installs the git hooks that block private names, and creates
 //!   `formsim.local.toml` from its template.
 //! - `deny-scan`: scans staged changes, a file or all tracked files for private names.
+//! - `status`: writes STATUS.md from the task board, the ADRs and the papers list.
 
 mod check;
 mod deny;
 mod doctor;
 mod local;
 mod setup;
+mod status;
 mod util;
 
 use std::process::ExitCode;
@@ -30,6 +32,8 @@ Commands:
   deny-scan --staged    scan the staged changes for private names (the pre-commit hook)
   deny-scan --file <F>  scan one file, such as a commit message or a pull-request body
   deny-scan --tracked   scan every tracked file in the working tree
+  status                write STATUS.md from the task board, the ADRs and the papers list
+  status --check        fail if STATUS.md is not current
   help                  show this text
 
 The developer setup guide is docs/process/dev-setup.md.";
@@ -45,6 +49,7 @@ fn main() -> ExitCode {
         "doctor" => doctor::run(rest),
         "setup" => setup::run(rest),
         "deny-scan" => deny::run(rest),
+        "status" => status::run(rest),
         "help" | "-h" | "--help" => {
             println!("{HELP}");
             Ok(())
