@@ -1,10 +1,10 @@
 ---
 id: FS-010
 title: cargo xtask check --quiet shows only failing steps in full
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-12T06:08:36Z'
-updated_date: '2026-12-12T06:08:39Z'
+updated_date: '2026-12-12T06:22:43Z'
 labels:
   - tier-b
   - lane-process
