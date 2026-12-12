@@ -232,9 +232,9 @@ is the twisted-beam test. Belytschko, Wong and Chiang (1992) add a warping corre
 curvature rates and an improved transverse shear. FormSim has no open source for their
 equations, so the paper is in [papers-needed.md](../research/papers-needed.md).
 
-**M1 (proposed, the owner decides):** FS-105 builds the element without the correction, and
-the correction is added in M2 with the 2×2 mode (FS-211), once the paper is available. A
-blank meshed flat starts with zw = 0, and the M1 dome test bends it only gently.
+**M1 (the owner's decision, 2026-12-13):** FS-105 builds the element without the correction,
+and FS-211 adds the correction in M2 with the 2×2 mode, once the paper is available. A blank
+meshed flat starts with zw = 0, and the M1 dome test bends it only gently.
 
 ## Reference values
 
