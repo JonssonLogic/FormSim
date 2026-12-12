@@ -149,7 +149,9 @@ The orchestrator may resume you with a review verdict. For each finding:
 Commit as `FS-NNN: <what was fixed> (review round R)`, where R is the round of the verdict,
 and push. Add a short comment to the pull request with what you changed and the test evidence:
 write it in `target/FS-NNN-round-R.md`, run `deny-scan` on it, and post it with
-`gh pr comment N --body-file target/FS-NNN-round-R.md`. Then report as in step 8.
+`gh pr comment N --body-file target/FS-NNN-round-R.md`. If Claude Code's safety check blocks
+the comment, do not retry: name the file in your report, and the orchestrator posts it. Then
+report as in step 8.
 
 If you think a finding is wrong, do not ignore it: say why in the comment and in your report,
 with evidence (superpowers:receiving-code-review).

@@ -56,7 +56,9 @@ for you".
   - pushing board commits to main (task files, STATUS.md and the journal; see
     [workflow.md](docs/process/workflow.md));
   - pushing task branches, opening pull requests and commenting on them;
-  - posting review verdicts;
+  - posting review verdicts, including a verdict or comment that Claude Code's safety check
+    kept an agent from posting: the orchestrator posts the agent's file unchanged (owner
+    decision, 2026-12-12);
   - squash-merging after green CI and an approving review;
   - deleting merged task branches.
 

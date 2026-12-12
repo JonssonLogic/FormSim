@@ -118,6 +118,9 @@ gh pr review N --comment --body-file target/FS-NNN-review-R.md
 
 For a `numerics` task, post a verdict on the verifier's pull request #M as well.
 
+If Claude Code's safety check blocks the post, do not retry and do not try another way:
+report the verdict file's path, and the orchestrator posts it (owner decision, 2026-12-12).
+
 GitHub does not let this account approve or request changes on its own pull request, so the
 first line of the comment carries the verdict.
 

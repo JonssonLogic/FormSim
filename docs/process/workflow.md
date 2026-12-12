@@ -194,7 +194,9 @@ Anything that changes a contract, the scope or a tolerance becomes an ADR in `do
 Every agent works through the owner's GitHub account. GitHub does not let an account approve
 or request changes on its own pull request, so a review verdict is a comment review
 (`gh pr review N --comment`) whose first line is `**Review verdict: approve.**` or
-`**Review verdict: changes requested.**`.
+`**Review verdict: changes requested.**`. When Claude Code's safety check blocks an agent's
+verdict or comment, the agent reports the file, and the orchestrator posts it unchanged
+(owner decision, 2026-12-12).
 
 ## Worktrees
 

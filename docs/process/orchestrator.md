@@ -84,6 +84,11 @@ Built-in and pr-review-toolkit agents inherit your model. In a session on Fable,
 - **Verifier DONE:** check that its pull request touches only `tools/refcalc/`
   (`gh pr diff M --name-only`). This check is what keeps the verifier out of the code. The
   reviewer reviews it together with the implementation.
+- **A post the safety check blocked:** when Claude Code's safety check kept an agent from
+  posting its verdict or pull-request comment, read the file it names, check it with
+  `cargo xtask deny-scan --file`, and post it unchanged (`gh pr review N --comment` or
+  `gh pr comment N`, with `--body-file`). Owner decision, 2026-12-12. Anything else that was
+  blocked goes to the owner.
 - **NEEDS_CONTEXT or BLOCKED:** answer from the task, the theory chapter or ARCHITECTURE.md if
   you can, and resume the agent with `SendMessage`. If the owner must decide, or a contract,
   the scope or a tolerance is involved, block the task (step 8).

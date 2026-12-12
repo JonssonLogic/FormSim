@@ -27,14 +27,18 @@ steps.
     project-scope install fixed it; [dev-setup.md](dev-setup.md) now says how.
   - The review found an acceptance criterion that the implementer's tests had missed. The
     reviewer protocol now asks for edge-case tests of every "any input" claim.
-- **For the owner to confirm:** the process kit goes a little beyond the decisions above.
+- **Confirmed by the owner on 2026-12-12:** the process kit goes a little beyond the
+  decisions above.
   - Board commits also cover Review, Blocked, Ready, task creation and "Waiting for the
     owner", and implementers comment on their own pull requests.
   - The verifier starts at the claim, so its values are ready when the review starts.
   - The optional sprint workflow of the plan is left out for now.
   - The agents' models are pinned to the 5.5 versions, so a new model version changes nothing
-    until you decide.
+    until the owner decides.
   - The issue templates use GitHub's existing labels `enhancement` and `question`.
+- **Decided by the owner on 2026-12-12:** when Claude Code's safety check blocks an agent's
+  review verdict or pull-request comment, the agent reports the file and the orchestrator posts
+  it unchanged. (It happened once in FS-002's review.)
 - **Next:** FS-002's dry run (a Sonnet implementer following only these documents), then
   FS-003 to FS-006.
 
