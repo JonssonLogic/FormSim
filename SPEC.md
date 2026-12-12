@@ -177,9 +177,10 @@ own stable step is Δte = L/c, with L its characteristic length and c the wave s
 its mass becomes (Δtms/Δte)² times its own. The solver's step, the time-step factor times the
 smallest Δte, is therefore never below the factor times Δtms (0.9·Δtms by default).
 At the Lecture level, a square 4 mm steel element has Δte ≈ 7.4·10⁻⁷ s, so every element
-gets mass, about 84 % of the blank's mass, and the solver's step is 9.0·10⁻⁷ s. At the
-Standard level, 2 mm elements (Δte ≈ 3.7·10⁻⁷ s) get no mass; only elements refined to about
-1 mm do. FS-232 and FS-406 take this into account.
+gets mass: on the unrefined 4 mm mesh, about 84 % of the blank's mass, and the solver's step
+is 9.0·10⁻⁷ s. Refined elements get far more: about 6.3 times their own mass at 2 mm and 28
+times at 1 mm. At the Standard level, 2 mm elements (Δte ≈ 3.7·10⁻⁷ s) get no mass; only
+elements refined below about 1.4 mm do. FS-232 and FS-406 take this into account.
 
 ## Acceptance of version 1
 

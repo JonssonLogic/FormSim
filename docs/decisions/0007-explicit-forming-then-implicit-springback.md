@@ -74,5 +74,6 @@ Option 3.
 
 Accepted by the owner on 2026-12-12, in FS-003's pull request. The procedure was accepted with
 the plan on 2026-12-11. The owner also decided that the mass-scaling target is a step before
-the time-step factor, which gives about 84 % added mass at the Lecture level instead of about
-127 %, and accepted the performance budget's four numbers to be proposed by FS-253.
+the time-step factor, which gives about 84 % added mass on the unrefined 4 mm mesh of the
+Lecture level instead of about 127 %. The owner accepted the performance budget as
+ARCHITECTURE.md describes it: FS-253 proposes the four numbers, and the owner approves each.
