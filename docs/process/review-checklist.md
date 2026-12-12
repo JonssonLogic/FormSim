@@ -42,7 +42,10 @@ otherwise.
 - [ ] Errors are `Result`s with a cause and a fix. Nothing panics on user input.
 - [ ] Public items are documented, and comments still match the code. A stale comment is a
       Should fix finding.
-- [ ] Tests are independent of the implementation and fail with a clear message.
+- [ ] Tests are independent of the implementation and fail with a clear message. Each test,
+      the implementer's own as well as the scaffold's, fails the likeliest wrong
+      implementation (a sign error, a factor of 2, a swapped order, a loose tolerance), not
+      only a missing one.
 - [ ] A new dependency is named in the task or ARCHITECTURE.md and has an allowed licence;
       cargo-deny passes.
 

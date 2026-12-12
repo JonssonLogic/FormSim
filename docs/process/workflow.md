@@ -180,7 +180,8 @@ Anything that changes a contract, the scope or a tolerance becomes an ADR in `do
   words.
 - **Commit messages:** `FS-NNN: summary`, or `Journal: YYYY-MM-DD` for journal commits. Each
   ends with a trailer naming the model that wrote it, for example
-  `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+  `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Merge commits from
+  origin/main are excepted, as in the review checklist.
 - **Pull requests** use [the template](../../.github/pull_request_template.md). The body ends
   with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. Check it with
   `cargo xtask deny-scan --file <body file>` before posting.

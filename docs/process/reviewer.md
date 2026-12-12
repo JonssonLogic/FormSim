@@ -35,6 +35,16 @@ git fetch origin task/FS-NNN-slug
 git switch --detach origin/task/FS-NNN-slug
 ```
 
+For a `numerics` task, fetch the verifier's branch too, and run its script from that branch
+without switching to it:
+
+```text
+git fetch origin verify/FS-NNN-slug
+mkdir -p target
+git show origin/verify/FS-NNN-slug:tools/refcalc/fs_NNN_<topic>.py > target/fs_NNN_<topic>.py
+python target/fs_NNN_<topic>.py
+```
+
 Run the task's tests, and try the edge cases the acceptance criteria promise. For every claim
 about "any", "every" or "all" inputs, run the code with the extremes: empty input, the largest
 and smallest values, invalid input. Run `cargo xtask check -q` if CI has not finished.
@@ -116,8 +126,10 @@ Leave out sections that are empty. Check the file with
 gh pr review N --comment --body-file target/FS-NNN-review-R.md
 ```
 
-For a `numerics` task, post a verdict on the verifier's pull request #M as well. The verifier
-reads that verdict, so the verdict quotes none of the implementation's code or values.
+For a `numerics` task, post a verdict on the verifier's pull request #M as well, in the same
+format, written to its own file `target/FS-NNN-verifier-review-R.md` and posted with
+`gh pr review M --comment --body-file target/FS-NNN-verifier-review-R.md`. The verifier reads
+that verdict, so the verdict quotes none of the implementation's code or values.
 
 If Claude Code's safety check blocks the post, do not retry and do not try another way:
 report the verdict file's path, and the orchestrator posts it (owner decision, 2026-12-12).

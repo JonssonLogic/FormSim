@@ -67,6 +67,13 @@ Test every claim the criteria make about "any", "every" or "all" inputs at its e
 input, the largest and smallest values, invalid input. Keep each test independent of the
 implementation: it checks behaviour against the specification and does not copy the logic.
 
+For each test you write yourself, think of how the behaviour is most easily got wrong, and
+make sure the test fails that wrong implementation, not only a missing one: a swapped order, a
+failure reported as success, a missing value; in numerics, a sign error, a factor of 2
+(engineering versus tensor shear strain), a transposed matrix, or a tolerance loose enough to
+pass a wrong value. The scaffold's tests follow the same rule (orchestrator.md, "Preparation
+work").
+
 ### 5. Check
 
 ```text
