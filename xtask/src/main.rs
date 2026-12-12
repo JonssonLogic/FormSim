@@ -66,3 +66,14 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::HELP;
+
+    #[test]
+    #[ignore = "FS-010"]
+    fn help_lists_the_quiet_flag() {
+        assert!(HELP.contains("check --quiet"), "{HELP}");
+    }
+}
