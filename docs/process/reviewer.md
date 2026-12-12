@@ -37,7 +37,7 @@ git switch --detach origin/task/FS-NNN-slug
 
 Run the task's tests, and try the edge cases the acceptance criteria promise. For every claim
 about "any", "every" or "all" inputs, run the code with the extremes: empty input, the largest
-and smallest values, invalid input. Run `cargo xtask check` if CI has not finished.
+and smallest values, invalid input. Run `cargo xtask check -q` if CI has not finished.
 
 ### 3. Start the specialised reviewers
 
@@ -116,7 +116,8 @@ Leave out sections that are empty. Check the file with
 gh pr review N --comment --body-file target/FS-NNN-review-R.md
 ```
 
-For a `numerics` task, post a verdict on the verifier's pull request #M as well.
+For a `numerics` task, post a verdict on the verifier's pull request #M as well. The verifier
+reads that verdict, so the verdict quotes none of the implementation's code or values.
 
 If Claude Code's safety check blocks the post, do not retry and do not try another way:
 report the verdict file's path, and the orchestrator posts it (owner decision, 2026-12-12).
@@ -141,6 +142,8 @@ git switch --detach origin/task/FS-NNN-slug
 git diff <previous head> origin/task/FS-NNN-slug
 ```
 
+For the verifier's pull request, use its branch, `verify/FS-NNN-slug`, instead.
+
 For each finding of the previous verdict, check that it is fixed and tested. Report a new
 finding only if the fix introduced it. Run the affected tests yourself. Then write, post and
 report the verdict as in steps 5 and 6.
@@ -155,4 +158,17 @@ with different questions:
 - Every acceptance criterion has a test, marked `#[ignore = "FS-NNN"]`. Run them with
   `cargo test -p <crate> -- --ignored`: each must fail, on a `todo!()` or on its assertion.
 - The tests check behaviour against the task's reference values, not an implementation.
+- Each test fails the likeliest wrong implementation, not only the `todo!()`. For each
+  criterion, think of how it is most easily got wrong and check that a test catches it: a
+  swapped order, a failure reported as success, a missing value; in numerics, a sign error or
+  a factor of 2 (engineering versus tensor shear strain), a transposed matrix, or a tolerance
+  loose enough to pass a wrong value. Try it in a scratch copy, never in your worktree:
+
+  ```text
+  mkdir -p target/scratch && git archive HEAD | tar -x -C target/scratch
+  sed -i 's/<right>/<wrong>/' target/scratch/<file>
+  cargo test --manifest-path target/scratch/Cargo.toml -p <crate> -- --ignored
+  ```
+
+  Do not set `CARGO_TARGET_DIR` for the scratch copy: it builds in its own `target/`.
 - CI is green, and nothing is implemented yet beyond what the tests need to compile.

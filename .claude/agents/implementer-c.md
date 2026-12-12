@@ -17,7 +17,7 @@ Follow `docs/process/implementer.md` exactly. In short:
 1. Read `CLAUDE.md` and the task (`backlog task FS-NNN --plain`).
 2. Switch to the task branch named in the claim note.
 3. Remove the task's `#[ignore]` markers, see the tests fail, and fill in the `todo!()` bodies
-   until they pass. Change only the task's owned paths. Run `cargo xtask check` until it
+   until they pass. Change only the task's owned paths. Run `cargo xtask check -q` until it
    passes.
 4. Open a pull request whose body follows `.github/pull_request_template.md`, including the
    Handoff section.

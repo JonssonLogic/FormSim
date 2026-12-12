@@ -228,6 +228,10 @@ verdict or comment, the agent reports the file, and the orchestrator posts it un
   `Set-Content` write CRLF or the ANSI code page, and `cargo xtask check` then fails on
   formatting.
 - Run git, gh, cargo and backlog in the Bash tool (Git Bash), with POSIX syntax.
+- Tests that run `cmd /C`: cmd keeps every space before `&`, `|` or a redirection in the text
+  of `echo` and `set /p`. Write `>&2 echo text& exit 1` (the redirection first, so that text
+  ending in a digit is safe) and `<nul set /p=text& exit 0` (without `& exit 0` it exits with
+  code 1). `echo` ends its line with `\r\n`; for exact comparisons, use `<nul set /p=`.
 
 ## Superpowers and FormSim
 

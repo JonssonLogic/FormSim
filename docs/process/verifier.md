@@ -10,8 +10,8 @@ docs/process/verifier.md", usually at the same time as the implementer.
 - **Do not read the implementation.** Never open files under `crates/`, the task's pull
   request or its branch. Work only from the task, the theory chapter and the literature it
   cites. That independence is the point of your work.
-- Write only under `tools/refcalc/`. The orchestrator checks that your pull request touches
-  nothing else.
+- Change tracked files only under `tools/refcalc/`; your pull-request body goes in `target/`,
+  which git ignores. The orchestrator checks that your pull request touches nothing else.
 - Never edit task files, never merge and never start subagents.
 
 ## Steps

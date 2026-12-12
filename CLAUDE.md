@@ -65,6 +65,11 @@ for you".
   Every other change to main goes through a pull request.
 - **Decide together:** for real choices, explain the options, give a recommendation, and let
   the owner decide.
+- **Effort level** (the orchestrator and `/take-task` sessions; agents only report): only the
+  owner can change the session's model and effort. Before a stretch of work that needs a
+  higher level, tell the owner to switch, and why; tell them too when the rest of the session
+  can go lower and save usage. The levels are in `docs/process/starting-sessions.md` (owner
+  request, 2026-12-12).
 - **No hidden conventions:** never make behaviour depend on file names or spelling. The user
   selects things explicitly.
 - **The task is the specification.**
@@ -103,7 +108,8 @@ FormSim's own skills: `/take-task FS-NNN` (implement one task in an interactive 
 ## Commands
 
 - `cargo xtask check`: fmt, clippy (`-D warnings`), tests, docs and cargo-deny. CI runs the
-  same, and it must pass before every commit.
+  same, and it must pass before every commit. With `-q`, a passing step prints one line and a
+  failing step its output in full; agents use `cargo xtask check -q`.
 - `cargo xtask status`: regenerates STATUS.md (`--check` tests that it is current).
 - `cargo xtask doctor`: checks this machine. `cargo xtask setup`: installs the git hooks.
 - `cargo xtask deny-scan --file <path>`: checks a text for private names before you post it.

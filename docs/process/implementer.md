@@ -70,10 +70,12 @@ implementation: it checks behaviour against the specification and does not copy 
 ### 5. Check
 
 ```text
-cargo xtask check
+cargo xtask check -q
 ```
 
 It runs fmt, clippy with `-D warnings`, the tests, the docs and cargo-deny, and it must pass.
+With `-q`, a passing step prints one line and a failing step its output in full; run it
+without `-q` when you need all the output.
 `cargo fmt --all` fixes formatting. Use the superpowers:verification-before-completion skill:
 claim only what you have seen pass.
 
@@ -144,14 +146,14 @@ The orchestrator may resume you with a review verdict. For each finding:
 
 1. If it is about behaviour, write or extend a test first and see it fail.
 2. Fix it.
-3. Run `cargo xtask check`.
+3. Run `cargo xtask check -q`.
 
 Commit as `FS-NNN: <what was fixed> (review round R)`, where R is the round of the verdict,
 and push. Add a short comment to the pull request with what you changed and the test evidence:
 write it in `target/FS-NNN-round-R.md`, run `deny-scan` on it, and post it with
 `gh pr comment N --body-file target/FS-NNN-round-R.md`. If Claude Code's safety check blocks
-the comment, do not retry: name the file in your report, and the orchestrator posts it. Then
-report as in step 8.
+the comment, do not retry and do not try another way: name the file in your report, and the
+orchestrator posts it. Then report as in step 8.
 
 If you think a finding is wrong, do not ignore it: say why in the comment and in your report,
 with evidence (superpowers:receiving-code-review).

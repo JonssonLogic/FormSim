@@ -19,6 +19,11 @@ In the commands below, `<model>` is your own model, for example `Opus 5.5`.
    (`gh pr list`), the open issues (`gh issue list`) and main's last CI run
    (`gh run list --branch main --limit 1`).
 4. Turn new issues into tasks with the `triage` skill.
+5. Check the session's effort against the work ahead ([starting-sessions.md](starting-sessions.md)),
+   and tell the owner if it should change. Do so again whenever the work changes kind: for
+   example max before writing task descriptions or theory, and xhigh again for routine cycles.
+   Say which level the work ahead needs and whether you wait for the switch. If you cannot
+   tell the session's current level, ask the owner.
 
 ## One cycle
 
@@ -66,6 +71,12 @@ review: `Compute the reference values for FS-NNN following docs/process/verifier
 
 Built-in and pr-review-toolkit agents inherit your model. In a session on Fable, pass
 `model: opus` when you start one: agents never use Fable.
+
+Agent definitions load when the session starts. If the Agent tool does not know an agent
+type, or runs an old definition, after `.claude/agents/` changed in this session (for example
+through a merge; seen in FS-010), ask the owner to type `/reload-plugins`. If that does not
+help, ask the owner to start a new session (Continue in
+[starting-sessions.md](starting-sessions.md)).
 
 ### 5. On a report
 
@@ -152,8 +163,10 @@ commit it reviewed.
    ```
 
    Never use `--admin`. If GitHub reports a merge conflict (parallel pull requests often meet
-   in CHANGELOG.md), resume the implementer with `Merge origin/main into your branch, resolve
-   the conflicts, run cargo xtask check and push.` Wait for CI, then merge.
+   in CHANGELOG.md), resume the implementer with `Run git fetch origin, merge origin/main into
+   your branch, resolve the conflicts, run cargo xtask check -q, push, and report which files
+   conflicted.` Then go back to item 1 of this step: the head has changed. Wait for CI with
+   `gh pr checks N --watch` in the background, as in step 5.
 4. Clean up. Remove the worktree and branch of each agent you started for this task
    (implementers, reviewers and the verifier; skip those that are already gone), then delete
    the task's branches:
@@ -197,14 +210,25 @@ Anything that touches a contract, the scope or a tolerance becomes an ADR. Do no
 yourself:
 
 1. Write the ADR in `docs/decisions/` ([templates/adr.md](templates/adr.md)) with "Needs
-   owner: yes", in your own worktree on the branch `task/FS-NNN-adr-NNNN`, and open a pull
-   request titled `FS-NNN: ADR-NNNN <title>`.
+   owner: yes", in your own worktree on its own branch, and open a pull request titled
+   `FS-NNN: ADR-NNNN <title>`:
+
+   ```text
+   git worktree add .claude/worktrees/FS-NNN-adr-NNNN -b task/FS-NNN-adr-NNNN main
+   ```
 2. The task waits: `--add-label needs-owner` and the board commit
    `FS-NNN: Waiting for the owner`.
 3. The owner approves in a comment on the pull request, or in a session; the owner's approval
    is the review. Then set the ADR's status to Accepted, fill in its Approval line, push, and
    merge once CI is green.
 4. Record the decision in a task note and remove the label (`--remove-label needs-owner`).
+   Remove the ADR's worktree and delete its branch:
+
+   ```text
+   git worktree remove .claude/worktrees/FS-NNN-adr-NNNN
+   git push origin --delete task/FS-NNN-adr-NNNN
+   git branch -D task/FS-NNN-adr-NNNN
+   ```
 
 ## End of a session
 
@@ -229,8 +253,12 @@ git worktree add .claude/worktrees/FS-NNN -b task/FS-NNN-slug main
   board commit. Write a batch, such as a milestone's tasks, on a task branch, and have a
   reviewer check it through a pull request. Remove the DoD items that do not apply.
 - **Scaffolds** for tier B and C tasks contain the public types and function signatures with
-  `todo!()` bodies, and the acceptance tests, marked `#[ignore = "FS-NNN"]` so that CI stays
-  green. Private items that nothing calls yet get
+  `todo!()` bodies, doc comments that say what each item must do, and the acceptance tests,
+  marked `#[ignore = "FS-NNN"]` so that CI stays green. For each criterion, think of how it is
+  most easily got wrong, and write a test that fails that wrong implementation, not only the
+  `todo!()`: a swapped order, a failure reported as success, a missing value; in numerics, a
+  sign error or a factor of 2 (engineering versus tensor shear strain), a transposed matrix,
+  or a tolerance loose enough to pass a wrong value. Private items that nothing calls yet get
   `#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-NNN"))]`, which the
   compiler flags once the implementer uses them. Write the scaffold on `task/FS-NNN-scaffold`
   and open a pull request titled `FS-NNN: Scaffold`. A reviewer reviews it:
