@@ -1,11 +1,11 @@
 ---
 id: FS-010
 title: cargo xtask check --quiet shows only failing steps in full
-status: In Progress
+status: Review
 assignee:
   - '@implementer-b'
 created_date: '2026-12-12T06:08:36Z'
-updated_date: '2026-12-12T06:22:51Z'
+updated_date: '2026-12-12T06:27:42Z'
 labels:
   - tier-b
   - lane-process
@@ -72,4 +72,6 @@ Wire `parse_args` and `run_step` into `run`. Then remove the scaffold's `#[ignor
 2026-12-12 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-010-check-quiet. Agent: implementer-b.
 
 2026-12-12 · Opus 5.5 (orchestrator) · Notes from the scaffold review (#3) for the implementation: (1) `Outcome::output`'s doc comment should say that each non-empty part ends with a newline, so that an empty standard error adds no blank line; (2) the `ends_with('\n')` check in `quiet_step_that_fails_shows_stdout_then_stderr` cannot catch a missing newline, because `echo` always ends its lines; add a case whose standard output has no final newline if you can; (3) the pull request must show the output of `cargo xtask check -q`, with an excerpt where one step was made to fail, because the `-- <step>` lines and the streaming live in `run` and are not unit-tested; (4) all four `expect(dead_code)` attributes must be gone.
+
+2026-12-12 · Sonnet 5.5 · `--quiet`/`-q` for `cargo xtask check`: `parse_args`, `run_step` and the wiring in `run` (xtask/src/check.rs), one help line in xtask/src/main.rs; in quiet mode the `== ... ==` headers and blank lines are also left out, and a step's output is printed to standard output before its FAILED line, also for "could not start" (it went to standard error before) · all 39 xtask tests pass, cargo xtask check green, scaffold markers and expect attributes removed; the invalid-UTF-8 test runs on unix only · follow-up: recommend `--quiet` in the process documents (out of scope here, for the orchestrator after merge); no CHANGELOG line, since this is a developer tool, not user-visible · none · `cargo test -p xtask check::`, `cargo xtask check -q`
 <!-- SECTION:NOTES:END -->
