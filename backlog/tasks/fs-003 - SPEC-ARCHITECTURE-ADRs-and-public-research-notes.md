@@ -5,12 +5,11 @@ status: Review
 assignee:
   - '@orchestrator'
 created_date: '2026-12-11T20:00:18Z'
-updated_date: '2026-12-12T11:53:19Z'
+updated_date: '2026-12-12T23:16:47Z'
 labels:
   - tier-a
   - lane-process
   - contract
-  - needs-owner
 milestone: m-0
 dependencies:
   - FS-001
@@ -34,4 +33,6 @@ SPEC.md (requirements with IDs, each linked to tests and tasks), ARCHITECTURE.md
 2026-12-12 · Opus 5.5 (orchestrator) · Wrote SPEC.md, ARCHITECTURE.md, ADR-0001 to ADR-0008 and the public research notes (branch task/FS-003-spec-architecture, #6) · Pull request open; waits for the reviewer, then the owner (acceptance criterion 1) · On approval: set the ADRs Accepted with their Approval lines, then merge · Open question for the owner: the points under "For the owner" in #6's body · cargo xtask check -q
 
 2026-12-12 · Opus 5.5 (orchestrator) · Review rounds 1–3 on #6: changes requested, then approve, then approve (head 49553e1). Waits for the owner: approve SPEC.md, ARCHITECTURE.md and ADR-0001 to ADR-0008, and the items under 'For the owner' in #6's body (four new licences in ADR-0003, the Lecture-level added mass, two kinds of run, the performance budget). Follow-up for FS-109 and FS-701: move OFL-1.1, Ubuntu-font-1.0 and CDLA-Permissive-2.0 into [[licenses.exceptions]] for epaint_default_fonts and webpki-roots.
+
+2026-12-12 · Opus 5.5 (orchestrator) · The owner approved SPEC.md, ARCHITECTURE.md and ADR-0001 to ADR-0008 in a 'Your decisions' session: BSL-1.0 for any crate, the three data licences only as exceptions for epaint_default_fonts and webpki-roots; the mass-scaling target is a step before the time-step factor (about 84 % added mass at Lecture); the two kinds of run, the performance budget, ADR-0005's conventions and the smaller items as written. Recorded in 8c532c8 (ADRs Accepted) and in a comment on #6. Round 4 reviews 8c532c8.
 <!-- SECTION:NOTES:END -->
