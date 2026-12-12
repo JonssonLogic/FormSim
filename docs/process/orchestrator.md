@@ -121,8 +121,9 @@ commit it reviewed.
   `Re-review pull request #N for FS-NNN following docs/process/reviewer.md. Round R+1; the previous verdict reviewed head <SHA>.`
   A "changes requested" verdict on the verifier's pull request #M goes to the verifier the
   same way: `Review round R on pull request #M: changes requested. Fix the findings, push and report.`
-  When the verifier reports, resume the reviewer, or start a new one:
-  `Re-review pull request #M, the verifier's reference values for FS-NNN, following docs/process/reviewer.md. Round R+1; the previous verdict reviewed head <SHA>.`
+  When the verifier reports and CI is green, check again that #M touches only
+  `tools/refcalc/`, then resume the reviewer, or start a new one:
+  `Re-review pull request #M, the verifier's reference values for FS-NNN, following docs/process/reviewer.md. Round R+1; the previous verdict on #M reviewed head <SHA>.`
 - **Escalation:** after two consecutive "changes requested" verdicts on one tier's work, the
   next tier up takes over (C → B → A), and the count starts again. Free the branch (below),
   then start the new implementer:

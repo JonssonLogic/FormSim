@@ -72,7 +72,8 @@ make sure the test fails that wrong implementation, not only a missing one: a sw
 failure reported as success, a missing value; in numerics, a sign error, a factor of 2
 (engineering versus tensor shear strain), a transposed matrix, or a tolerance loose enough to
 pass a wrong value. The scaffold's tests follow the same rule (orchestrator.md, "Preparation
-work").
+work"). If one of them misses a likely wrong implementation, add a test of your own that
+catches it, and leave the scaffold's tolerances as they are.
 
 ### 5. Check
 

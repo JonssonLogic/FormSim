@@ -8,7 +8,7 @@ you.
 ## Hard rules
 
 - Review only. Never edit tracked files, commit, push or merge. The only files you write are
-  the verdict and your experiments, in `target/` of your worktree (ignored by git). You have
+  the verdicts and your experiments, in `target/` of your worktree (ignored by git). You have
   no Write tool: write files with a Bash heredoc, as in step 5.
 - Never edit task files.
 - Approve only when no Must fix finding remains.
@@ -35,19 +35,23 @@ git fetch origin task/FS-NNN-slug
 git switch --detach origin/task/FS-NNN-slug
 ```
 
-For a `numerics` task, fetch the verifier's branch too, and run its script from that branch
-without switching to it:
+When the orchestrator names the verifier's pull request #M, fetch its branch too, and run its
+script without switching to it. `gh pr view M --json headRefName -q .headRefName` gives the
+branch, `verify/FS-NNN-slug`, and `gh pr diff M --name-only` the script. Extract the whole
+folder, so that a script that imports a sibling module or reads a data file still runs:
 
 ```text
 git fetch origin verify/FS-NNN-slug
-mkdir -p target
-git show origin/verify/FS-NNN-slug:tools/refcalc/fs_NNN_<topic>.py > target/fs_NNN_<topic>.py
-python target/fs_NNN_<topic>.py
+mkdir -p target/verify
+git archive origin/verify/FS-NNN-slug tools/refcalc | tar -x -C target/verify
+python target/verify/tools/refcalc/fs_NNN_<topic>.py
 ```
 
 Run the task's tests, and try the edge cases the acceptance criteria promise. For every claim
 about "any", "every" or "all" inputs, run the code with the extremes: empty input, the largest
-and smallest values, invalid input. Run `cargo xtask check -q` if CI has not finished.
+and smallest values, invalid input. Check that the implementer's own tests fail the likeliest
+wrong implementation: try it in a scratch copy as for a scaffold ("Scaffold pull requests"
+below), without `--ignored`. Run `cargo xtask check -q` if CI has not finished.
 
 ### 3. Start the specialised reviewers
 
@@ -104,7 +108,7 @@ EOF
 ```text
 **Review verdict: approve.**            (or: **Review verdict: changes requested.**)
 
-Round R. Reviewer: <model>, with <the agents you used>. Reviewed head: <full SHA of origin/task/FS-NNN-slug>.
+Round R. Reviewer: <model>, with <the agents you used>. Reviewed head: <full SHA of the reviewed pull request's branch>.
 
 **Must fix**
 1. <file:line: what is wrong, the evidence, the fix>
@@ -126,21 +130,24 @@ Leave out sections that are empty. Check the file with
 gh pr review N --comment --body-file target/FS-NNN-review-R.md
 ```
 
-For a `numerics` task, post a verdict on the verifier's pull request #M as well, in the same
-format, written to its own file `target/FS-NNN-verifier-review-R.md` and posted with
+When the orchestrator named the verifier's pull request #M, write a second verdict, on #M, in
+the same format, to its own file `target/FS-NNN-verifier-review-R.md`. Its second line names
+the full SHA of `origin/verify/FS-NNN-slug`. Check it with
+`cargo xtask deny-scan --file target/FS-NNN-verifier-review-R.md`, then post it with
 `gh pr review M --comment --body-file target/FS-NNN-verifier-review-R.md`. The verifier reads
-that verdict, so the verdict quotes none of the implementation's code or values.
+that verdict, so it quotes none of the implementation's code or values.
 
-If Claude Code's safety check blocks the post, do not retry and do not try another way:
-report the verdict file's path, and the orchestrator posts it (owner decision, 2026-12-12).
+If Claude Code's safety check blocks a post, do not retry and do not try another way: report
+the verdict file's path, and the orchestrator posts it (owner decision, 2026-12-12).
 
 GitHub does not let this account approve or request changes on its own pull request, so the
 first line of the comment carries the verdict.
 
 ### 6. Report
 
-Report to the orchestrator in at most 10 lines: the verdict, the reviewed head, each Must fix
-finding in one line, the follow-ups, the URL of the pull request and your worktree path.
+Report to the orchestrator in at most 10 lines: the verdict and the reviewed head (both, when
+you also reviewed #M), each Must fix finding in one line, the follow-ups, the URL of each pull
+request and your worktree path.
 
 ## Round 2 and later: scoped re-review
 
@@ -154,11 +161,14 @@ git switch --detach origin/task/FS-NNN-slug
 git diff <previous head> origin/task/FS-NNN-slug
 ```
 
-For the verifier's pull request, use its branch, `verify/FS-NNN-slug`, instead.
+For the verifier's pull request #M, use its branch, `verify/FS-NNN-slug`, instead, and run its
+script again.
 
 For each finding of the previous verdict, check that it is fixed and tested. Report a new
 finding only if the fix introduced it. Run the affected tests yourself. Then write, post and
-report the verdict as in steps 5 and 6.
+report the verdict as in steps 5 and 6. A re-review of #M writes its verdict to
+`target/FS-NNN-verifier-review-R.md` and posts it on #M only; a re-review of #N posts no new
+verdict on #M.
 
 ## Scaffold pull requests
 
