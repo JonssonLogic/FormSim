@@ -16,7 +16,8 @@ steps.
     for the owner.
   - FS-004 (#7): the theory chapters for M1 (material, shell, explicit time loop, geometry
     and mesh), and `tools/refcalc/fs_004_theory_m1.py`, which computes every reference value
-    in them two ways. In review.
+    in them two ways. In review: the weekly usage limit stopped the reviewer's first round,
+    so a new reviewer starts it again after the reset.
 - **Merged:** #8, FS-015, the process follow-ups from #5's review, after two review rounds.
   Round 1 found that the verdict on the verifier's pull request would have named the task
   branch's head. Three follow-ups that need design became FS-016.
@@ -29,6 +30,8 @@ steps.
     direction.
   - FS-105's warping correction (shell.md, "proposed, the owner decides"): in M1, or in M2
     with FS-211.
+- **Decided by the owner:** the session pauses when it is time to change the effort level or
+  to start a new session, and tells the owner the settings and the first prompt to use.
 - **Problems:**
   - `cargo deny` rejected four licences in the planned dependencies: BSL-1.0 (eframe's
     clipboard support), OFL-1.1 and Ubuntu-font-1.0 (egui's default fonts) and
@@ -38,14 +41,16 @@ steps.
     dimension. shell.md derives the transverse-shear constant and marks it to be confirmed
     against Belytschko, Lin and Tsay (1984) once that paper is fetched.
   - The usage limit stopped the session and both reviewers once. They went on after the
-    reset with their context.
+    reset with their context. Later the weekly limit stopped #7's reviewer for good: an agent
+    cannot be resumed from a new session.
 - **Next:**
-  1. The owner's decisions: #6 and the warping correction.
-  2. Then merge #6 with the ADRs Accepted and set FS-005 Ready. #7 merges after #6, once its
-     review and the owner's decision are in; it first adds the two shell papers to
-     papers-needed.md.
-  3. FS-005 in a Work session at xhigh.
-  4. FS-006, the tasks for M1 and M2, in a Preparation session at max, after #6 and #7 merge.
+  1. The owner's decisions on #6 and the warping correction, as comments on #6 and #7 or in
+     a "Your decisions" session.
+  2. Then merge #6 with the ADRs Accepted and set FS-005 Ready.
+  3. A new reviewer for #7. A fix round on the theory or the reference values runs at max.
+     #7 merges after #6; it first adds the two shell papers to papers-needed.md.
+  4. FS-005 in a Work session at xhigh.
+  5. FS-006, the tasks for M1 and M2, in a Preparation session at max, after #6 and #7 merge.
 
 ## 2026-12-12 · M0 documents session, continued (Opus 5.5)
 
