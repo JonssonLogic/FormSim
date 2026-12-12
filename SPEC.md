@@ -171,8 +171,10 @@ FormSim's own defaults; the user can change each of them.
 | Forming limit diagram | safety margin 0.1; thinning limits 0.3 (severe thinning), 0.02 (insufficient stretch) and 0.01 (thickening) |
 | Springback display | deformation ×5 |
 
-**The mass-scaling target** is the time step the solver takes, after the time-step factor:
-an element whose 0.9·Δte is below the target gets the mass that brings 0.9·Δte up to it.
+**The mass-scaling target** is the time step the solver takes, after the time-step factor.
+An element's own stable step is Δte = L/c, with L its characteristic length and c the wave
+speed (ADR-0007); an element whose 0.9·Δte is below the target gets the mass that brings
+0.9·Δte up to it.
 At the Lecture level, a square 4 mm steel element has 0.9·Δte ≈ 6.7·10⁻⁷ s, so every
 element gets mass, about 120 % of the blank's mass; FS-232 and FS-406 take that into account.
 
