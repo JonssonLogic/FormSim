@@ -6,12 +6,13 @@ FormSim is a sheet-metal forming simulation tool, built for teaching and researc
   implicit springback, and shows the results: thinning, strains, forming limit diagram,
   energies, tool forces and deviation from the CAD part.
 - A thin SolidWorks add-in picks the tool faces and sends them to the app. Without
-  SolidWorks, the app imports STEP, IGES and STL files directly.
+  SolidWorks, the app imports STEP, IGES, STL and OBJ files directly.
 - Everything the app does can also be scripted: from the command line with JSON project
   files, and from Python.
 
 **Status:** early development. Nothing is usable yet; the repository holds the project
-foundation (milestone M0). [STATUS.md](STATUS.md) shows the task board, and
+foundation (milestone M0). [SPEC.md](SPEC.md) says what version 1 must do, and
+[ARCHITECTURE.md](ARCHITECTURE.md) how it is built. [STATUS.md](STATUS.md) shows the task board, and
 [docs/process/workflow.md](docs/process/workflow.md) explains how the project is run: AI
 agents implement and review the tasks, and the owner approves contracts and milestones.
 

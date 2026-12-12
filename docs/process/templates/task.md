@@ -10,6 +10,8 @@ the milestone with `-m` and the dependencies with `--dep`.
 ```markdown
 <One paragraph: what the task delivers and why, and where it sits in the architecture.>
 
+**Requirements:** <the SPEC.md requirement IDs the task serves, e.g. R-MAT-02, or "none"; tests that verify one say so in a doc comment: `/// Verifies R-MAT-02.`>
+
 **Owned paths:** <the files and folders this task may change, e.g. crates/formsim-material/src/hill48.rs and crates/formsim-material/tests/hill48.rs>
 
 **Contracts:** <the contracts it touches and their ADR, or "none">
