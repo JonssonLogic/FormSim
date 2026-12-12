@@ -1,10 +1,11 @@
 ---
 id: FS-015
 title: 'Process documents: follow-ups from the review of the dry-run fixes'
-status: To Do
-assignee: []
+status: Review
+assignee:
+  - '@orchestrator'
 created_date: '2026-12-12T07:02:17Z'
-updated_date: '2026-12-12T07:02:31Z'
+updated_date: '2026-12-12T11:56:45Z'
 labels:
   - lane-process
 dependencies: []
@@ -37,3 +38,9 @@ Follow-ups from the review of the FS-002 dry-run fixes (#5, round 1 verdict). Pr
 - [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
 - [ ] #4 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-12 · Opus 5.5 (orchestrator) · Pull request #8: the four process fixes (reviewer.md verifier branch and verdict file, orchestrator.md re-review prompt for #M, implementer.md and checklist own-test rule, take-task step 8, workflow.md merge-commit exception). Waits for the reviewer.
+<!-- SECTION:NOTES:END -->
