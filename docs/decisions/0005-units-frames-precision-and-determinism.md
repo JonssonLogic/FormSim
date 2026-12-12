@@ -35,13 +35,24 @@ carries its unit (R-UX). Added mass is shown in grams.
 **Frames:**
 
 - The **global frame** (X, Y, Z) is the right-handed frame of the project's geometry, in mm.
+- The **shell normal** of the blank is the normal of the blank face that the user selects
+  (in `.fsgeo`, the face's normal; for a blank generated in a plane, the plane's normal as
+  the project states it). The mesher numbers each element's nodes counterclockwise about
+  that normal, by the right-hand rule, so the element's third axis starts along it. The
+  **top** surface is the side the normal points to, the **bottom** the other side; layer
+  results named top and bottom are at +t/2 and −t/2 along the normal. Which surface meets
+  the punch depends on the setup, not on this convention.
 - The **element frame** is the corotational orthonormal frame of a shell element (or of an
   integration point); its third axis is the shell normal.
 - The **material frame** (1, 2, 3): axis 1 is the rolling direction, projected onto the
   shell at t = 0 and then rotated with the in-plane polar rotation of the element; axis 3 is
   the shell normal; axis 2 = axis 3 × axis 1. Constitutive updates and stored stress and
   strain tensors are in the material frame.
-- In-plane angles are measured counterclockwise about the shell normal from axis 1. They are
+- The **rolling direction** is a vector in the global frame (default +X), given in the
+  project. At t = 0 it is projected onto each element's plane; a vector within 10° of an
+  element's normal is a validation error.
+- In-plane angles of material directions (for example the r-values at 0°, 45° and 90°, or an
+  off-axis test) are measured counterclockwise about the shell normal from axis 1. They are
   radians in code and degrees in the UI and project files.
 
 **Voigt notation:**
@@ -49,15 +60,18 @@ carries its unit (R-UX). Added mass is shown in grams.
 - In-plane vectors are ordered (11, 22, 12): stress (σ11, σ22, σ12) and strain
   (ε11, ε22, γ12), where **strains use engineering shear γ12 = 2ε12** and stresses use the
   tensor component σ12. The plane-stress elastic matrix is then
-  E/(1−ν²)·[[1, ν, 0], [ν, 1, 0], [0, 0, (1−ν)/2]], and σ·ε is the work per unit volume.
+  E/(1−ν²)·[[1, ν, 0], [ν, 1, 0], [0, 0, (1−ν)/2]]. With this pairing the Voigt dot
+  product gives the work: the work increment per unit volume is σ·Δε, and the elastic energy
+  per unit volume is ½σ·εᵉ.
 - Transverse shear is ordered (23, 31), with γ23 and γ31 for strains.
 - Full 3-D vectors, where needed, are ordered (11, 22, 33, 12, 23, 31), with the same shear
   rule.
 
 **Signs and measures:** tension is positive. Strains in results are logarithmic (true)
 strains; the in-plane principal strains satisfy ε1 ≥ ε2. ε3 = ln(t/t0), and thinning is
-(t0 − t)/t0, positive when the sheet gets thinner. A contact gap is positive when open and
-negative in penetration.
+(t0 − t)/t0, positive when the sheet gets thinner. The contact normal of a tool points from
+the tool toward the blank, so a contact gap is positive when open and negative in
+penetration (ADR-0008).
 
 **Precision:** all solver state is f64. Stored results are f32, except the `BlankState`
 (`.fsstate`), which is f64 so that it is lossless (ADR-0004).

@@ -40,8 +40,9 @@ Option 2:
   trimming later; both use the same state-mapping code.
 - **Hot loops are pure functions over flat arrays,** with no trait objects inside them, so a
   SIMD or GPU path stays possible.
-- **A results file holds several operations and mesh epochs.** A mesh epoch is a mesh plus the
-  states written on it; refinement starts a new epoch.
+- **The results format can hold several operations and mesh epochs.** A mesh epoch is a mesh
+  plus the states written on it; refinement starts a new epoch. Version 1 writes one results
+  file per operation.
 
 ## Consequences
 
@@ -49,8 +50,8 @@ Option 2:
   `BlankState`, which for the first operation is built from the mesh and the material.
 - Springback reads the formed `BlankState` and needs no state mapping, because it uses the
   same element and integration points (ADR-0006).
-- `.fsstate` (a serialised `BlankState`) and `.fsres` are contracts (ADR-0002). Their first
-  versions are FS-102 and FS-244.
+- `.fsstate` (a serialised `BlankState`) and `.fsres` are contracts (ADR-0002). FS-102 defines
+  the container that both use, and FS-244 the serialised `BlankState`.
 - Adaptivity and, later, trimming share the code that maps integration-point state from old
   elements to new ones.
 

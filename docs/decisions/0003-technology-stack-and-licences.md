@@ -44,13 +44,26 @@ research behind the choices is in `docs/research/03-rust-ecosystem-meshing-forma
   API (SOLIDWORKS 2026 runs on .NET Framework 4.8.1), with no NuGet dependencies.
 - **Open CASCADE** (OCCT 8, LGPL-2.1 with its exception) only inside the separate converter
   executable (ADR-0002), shipped with its licence notice and a source offer.
-- **Licences:** dependencies of the Rust workspace may use only MIT, Apache-2.0, BSD-2-Clause,
-  BSD-3-Clause, ISC, Zlib and Unicode licences. `cargo-deny` enforces the list (`deny.toml`),
-  and `cargo-about` generates the third-party notices for releases. Adding a licence to the
-  list needs an ADR.
-- **Avoid:** GPL code such as Gmsh, Triangle, the HDF5 and netCDF C libraries, nightly-only
-  features such as `std::simd`, MKL as the default solver, packers such as UPX, and
-  `irm | iex` script installers.
+- **Licences:** dependencies of the Rust workspace may use only these licences, given as
+  SPDX identifiers. `deny.toml` holds the same list, and `cargo-deny` enforces it.
+  - Code: `MIT`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-2-Clause`,
+    `BSD-3-Clause`, `ISC`, `Zlib`, `BSL-1.0` and `Unicode-3.0`.
+  - Data shipped inside a crate: `OFL-1.1` and `Ubuntu-font-1.0` (egui's default fonts) and
+    `CDLA-Permissive-2.0` (the root certificates that velopack's updater uses).
+
+  A throwaway `cargo deny check licenses` on the main crates above (2026-12-12) needed exactly
+  these: `BSL-1.0` comes in through eframe's clipboard support (`clipboard-win`,
+  `error-code`), the two font licences through `epaint_default_fonts`, and
+  `CDLA-Permissive-2.0` through `webpki-roots`. All four are permissive. `cargo-about`
+  generates the third-party notices for releases, with the licence texts these require.
+  Adding a licence to the list needs an ADR.
+- **Avoid:**
+  - Gmsh, which is GPL;
+  - Triangle, which forbids commercial use;
+  - the HDF5 and netCDF C libraries, which would break the build that needs only
+    `cargo build`;
+  - nightly-only features such as `std::simd`, MKL as the default solver, packers such as UPX,
+    and `irm | iex` script installers.
 
 ## Consequences
 
@@ -66,4 +79,7 @@ research behind the choices is in `docs/research/03-rust-ecosystem-meshing-forma
 ## Approval
 
 Pending: the owner reviews this ADR in FS-003's pull request. The stack and the licence
-policy were accepted with the plan on 2026-12-11.
+policy were accepted with the plan on 2026-12-11. The four licences `BSL-1.0`, `OFL-1.1`,
+`Ubuntu-font-1.0` and `CDLA-Permissive-2.0` are new and need the owner's decision. The
+alternative is to turn off eframe's `default_fonts` and `clipboard` features, ship fonts
+under a listed licence, and replace velopack's update download.

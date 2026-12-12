@@ -2,7 +2,7 @@
 
 > Written by a research subagent during the FormSim planning session (December 2026).
 > Published by FS-003 with light edits: the section on reading and writing another solver's
-> files was removed, because FormSim does neither (SPEC.md, "Not in scope"). The plan's
+> files was removed, because FormSim does neither (ADR-0001, "Not planned"). The plan's
 > decisions are in SPEC.md, ARCHITECTURE.md and `docs/decisions/`; where they differ from
 > this report, they win. Crate versions are those of December 2026.
 

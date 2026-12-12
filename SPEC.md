@@ -45,7 +45,7 @@ or through the Python package.
 | R-GEO-03 | Import STL and OBJ; the user confirms the unit of an STL file | Import tests | FS-107 (STL); OBJ: – |
 | R-GEO-04 | Import several files into one project at once | Import test with several files | FS-522 |
 | R-GEO-05 | Roles (blank, die, punch 1..n, blankholder 1..n, target part) are assigned only by explicit selection, never inferred from file, body or face names | Renaming every file and body changes no role | FS-101, FS-512, FS-522 |
-| R-GEO-06 | Tool surfaces carry exact CAD normals at their vertices, with vertices duplicated across sharp edges and a weld map | Normals agree with the analytic surface on test geometry | FS-221, FS-513, FS-521 |
+| R-GEO-06 | Tool surfaces from `.fsgeo` carry exact CAD normals at their vertices, with vertices duplicated across sharp edges and a weld map. STL and OBJ tools, which carry no CAD normals, get vertex normals from their facets, with edges sharper than a crease angle kept sharp | Normals agree with the analytic surface on test geometry | FS-221, FS-222, FS-513, FS-521 |
 | R-GEO-07 | The blank outline is read with its holes | A plate with holes keeps its holes through import and meshing | FS-241, FS-513, FS-521 |
 | R-GEO-08 | Tool normals are oriented toward the blank automatically, shown for a visual check, and can be flipped | A model with flipped normals is corrected and flagged | FS-504, FS-522 |
 | R-GEO-09 | Tools may be given in the closed (part) position or the open position; in the closed case, travel and start positions are computed | A synthetic closed model gets the right travel | FS-504 |
@@ -150,7 +150,7 @@ take the STEP/IGES route.
 
 | ID | Requirement | Verified by | Tasks |
 |---|---|---|---|
-| R-QA-01 | Verification follows a ladder: unit tests, material points, single elements, patch tests and the shell obstacle course, contact tests, then forming benchmarks | Each rung's tests in CI; reports in `docs/validation/` | all solver tasks |
+| R-QA-01 | Verification follows a ladder: unit tests, material points, single elements, patch tests and the shell obstacle course, contact tests, forming benchmarks, then physical forming tests when they become available | Each rung's tests in CI; reports in `docs/validation/` | all solver tasks; physical tests: FS-604 |
 | R-QA-02 | Accuracy and runtime are tracked from the start; a slowdown above 5 % or any accuracy drift is flagged | `docs/validation/bench-history.csv` and its check | FS-601 |
 | R-QA-03 | Public validation uses published benchmarks and analytical solutions only | Review of `docs/validation/` | FS-252, FS-307, FS-602 |
 
@@ -165,11 +165,16 @@ FormSim's own defaults; the user can change each of them.
 | Integration points through the thickness | 7 (Gauss) |
 | Contact damping | 20 % of critical |
 | Tool offset | 0 (the CAD face is the tool face) |
-| Adaptive refinement | neighbour-normal angle 5°, at most 2 levels, smallest element about 1 mm |
+| Adaptive refinement | neighbour-normal angle 5°; refinement stops at 2 levels or at an element size of about 1 mm, whichever comes first |
 | Standard level | element size 2.0 mm, mass-scaling target time step 2.5·10⁻⁷ s |
 | Lecture level | element size 4.0 mm, mass-scaling target time step 1.0·10⁻⁶ s |
 | Forming limit diagram | safety margin 0.1; thinning limits 0.3 (severe thinning), 0.02 (insufficient stretch) and 0.01 (thickening) |
 | Springback display | deformation ×5 |
+
+**The mass-scaling target** is the time step the solver takes, after the time-step factor:
+an element whose 0.9·Δte is below the target gets the mass that brings 0.9·Δte up to it.
+At the Lecture level, a square 4 mm steel element has 0.9·Δte ≈ 6.7·10⁻⁷ s, so every
+element gets mass, about 120 % of the blank's mass; FS-232 and FS-406 take that into account.
 
 ## Acceptance of version 1
 

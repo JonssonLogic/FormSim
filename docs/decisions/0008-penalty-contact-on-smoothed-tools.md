@@ -28,10 +28,14 @@ between two tools must work. The research is in `docs/research/01-fe-methods.md`
 - **Tool surfaces:** the CAD tessellation with exact CAD normals at the vertices, smoothed
   with Nagata patches (Nagata 2005), including their crease and degenerate cases (Neto et al.
   2013). The contact normal comes from the patch.
-- **Gap:** g = (x − p)·n − (t_node/2 + tool_offset), with the current shell thickness at the
-  node. The tool offset defaults to 0: the CAD face is the real tool face.
+- **Gap:** g = (x − p)·n − (t_node/2 + tool_offset), where p is the closest point on the
+  tool, n the tool's contact normal at p, pointing from the tool toward the blank (ADR-0005),
+  and t_node the current shell thickness at the node. The tool offset defaults to 0: the
+  CAD face is the real tool face.
 - **Penalty stiffness:** k = 0.1·m/Δt², with the node's mass after mass scaling.
-- **Damping:** 20 % of critical, in compression only.
+- **Damping:** 20 % of critical, c = 0.4·√(k·m), in compression only: while g < 0, the
+  normal force on the node is fn = max(0, −k·g − c·ġ), so damping never makes the total
+  normal force tensile.
 - **Friction:** Coulomb with elastic-slip regularisation (a return mapping), μ = 0.125 by
   default, behind an interface that later allows μ to depend on pressure, velocity and plastic
   strain.

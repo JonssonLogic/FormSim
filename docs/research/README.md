@@ -24,7 +24,7 @@ project's decisions differ, SPEC.md, ARCHITECTURE.md and the ADRs in `docs/decis
 
 ## Literature list
 
-The tags say which report discusses a source: [FE] report 01, [MAT] report 02, [RS] report 03.
+The tags say which report discusses a source: [FE] report 01, [MAT] report 02.
 
 ### Shell elements
 
@@ -40,7 +40,9 @@ The tags say which report discusses a source: [FE] report 01, [MAT] report 02, [
   orthogonal hourglass control. *Int. J. Numer. Methods Eng.* 17:679–706.
 - Oñate, E., Flores, F.G. & Neamtu, L. (2007). Enhanced rotation-free basic shell triangle.
   doi:10.1007/978-1-4020-6577-4_14 [FE]
-- Pagani, M., Reese, S. & Perego, U. (2014). *Comput. Methods Appl. Mech. Eng.* 268:141. [FE]
+- Pagani, M., Reese, S. & Perego, U. (2014). Computationally efficient explicit nonlinear
+  analyses using reduced integration-based solid-shell finite elements. *Comput. Methods
+  Appl. Mech. Eng.* 268:141–159. [FE]
 - Belytschko, T., Liu, W.K., Moran, B. & Elkhodary, K. (2014). *Nonlinear Finite Elements for
   Continua and Structures*, 2nd ed. Wiley. The implementers' textbook. [FE]
 
@@ -49,21 +51,29 @@ The tags say which report discusses a source: [FE] report 01, [MAT] report 02, [
 - Olovsson, L., Simonsson, K. & Unosson, M. (2005). Selective mass scaling for explicit
   finite element analyses. *Int. J. Numer. Methods Eng.* 63:1436. doi:10.1002/nme.1293
   [FE]
-- Tkachuk, A. & Bischoff, M. (2015). *Int. J. Numer. Methods Eng.* 101:435. [FE]
-- Cocchetti, G., Pagani, M. & Perego, U. (2013). *Comput. Struct.* 127:39. [FE]
+- Tkachuk, A. & Bischoff, M. (2015). Direct and sparse construction of consistent inverse
+  mass matrices: general variational formulation and application to selective mass scaling.
+  *Int. J. Numer. Methods Eng.* 101:435–469. [FE]
+- Cocchetti, G., Pagani, M. & Perego, U. (2013). Selective mass scaling and critical
+  time-step estimate for explicit dynamics analyses with solid-shell elements. *Comput.
+  Struct.* 127:39–52. [FE]
 
 ### Contact and tool surfaces
 
 - Nagata, T. (2005). Simple local interpolation of surfaces using normal vectors.
   *Comput. Aided Geom. Des.* 22:327–347. [FE]
-- Neto, D.M. et al. (2013). *Comput.-Aided Des.* 45:639. Nagata patches with CAD normals,
-  and their degenerate cases. [FE]
+- Neto, D.M. et al. (2013). Improving Nagata patch interpolation applied for tool surface
+  description in sheet metal forming simulation. *Comput.-Aided Des.* 45:639–656.
+  doi:10.1016/j.cad.2012.10.046. Nagata patches with CAD normals, and their degenerate
+  cases. [FE]
 - Neto, D.M. et al. (2014). Applying Nagata patches to smooth discretized surfaces used in 3D
   frictional contact problems. *Comput. Methods Appl. Mech. Eng.* 271:296. [FE]
 - Neto, D.M., Oliveira, M.C. & Menezes, L.F. (2017). Surface smoothing procedures in
   computational contact mechanics. *Arch. Comput. Methods Eng.* 24:37. [FE]
-- Hama, T. et al. (2008). *Int. J. Mech. Sci.* 50:175. [FE]
-- Hol, J. et al. (2012). *Wear* 286–287:66. [FE]
+- Hama, T. et al. (2008). Finite-element simulation of springback in sheet metal forming
+  using local interpolation for tool surfaces. *Int. J. Mech. Sci.* 50:175–192. [FE]
+- Hol, J., Cid Alfaro, M.V., de Rooij, M.B. & Meinders, T. (2012). Advanced friction
+  modeling for sheet metal forming. *Wear* 286–287:66–78. [FE]
 
 ### Adaptivity
 
@@ -102,8 +112,11 @@ The tags say which report discusses a source: [FE] report 01, [MAT] report 02, [
   *Acta Mech.* 32:217–232. [MAT]
 - Chaboche, J.-L. (1986). Time-independent constitutive theories for cyclic plasticity.
   *Int. J. Plast.* 2:149–188. [MAT]
-- Yoshida, F. & Uemori, T. (2002). *Int. J. Plast.* 18:661. Yoshida, F., Uemori, T. &
-  Fujiwara, K. (2002). *Int. J. Plast.* 18:633. [MAT]
+- Yoshida, F. & Uemori, T. (2002). A model of large-strain cyclic plasticity describing the
+  Bauschinger effect and workhardening stagnation. *Int. J. Plast.* 18:661–686. [MAT]
+- Yoshida, F., Uemori, T. & Fujiwara, K. (2002). Elastic–plastic behavior of steel sheets
+  under in-plane cyclic tension–compression at large strain. *Int. J. Plast.* 18:633–659.
+  [MAT]
 
 ### Formability
 
@@ -122,7 +135,8 @@ The tags say which report discusses a source: [FE] report 01, [MAT] report 02, [
   *Eng. Comput.* 16:347. [FE]
 - Wagoner, R.H. & Li, M. (2007). Simulation of springback: through-thickness integration.
   *Int. J. Plast.* 23:345. [FE]
-- Burchitz, I.A. & Meinders, T. (2008). *Int. J. Numer. Methods Eng.* 75:533. [FE]
+- Burchitz, I.A. & Meinders, T. (2008). Adaptive through-thickness integration for
+  accurate springback prediction. *Int. J. Numer. Methods Eng.* 75:533–554. [FE]
 
 ### Verification and validation benchmarks
 

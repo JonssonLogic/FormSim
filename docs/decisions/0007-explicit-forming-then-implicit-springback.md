@@ -59,8 +59,9 @@ Option 3.
 - The explicit loop needs energy accounting from the start (kinetic, internal, hourglass,
   contact and sliding, external work), because it is the main check of a run's quality
   (R-EXP, R-RES).
-- Mass scaling changes the dynamics; the checks panel shows the added mass and the energy
-  ratio so that a student can judge a run.
+- Mass scaling changes the dynamics. The checks panel (R-RES-09) shows the three run checks,
+  the motion, the energy balance with the kinetic-to-internal energy ratio, and the added
+  mass, so that a student can judge a run.
 - Springback needs the element's consistent tangent (FS-301), which the explicit solver does
   not; it is tested against finite differences of the internal force.
 - Both procedures use the same element and integration points (ADR-0006), and the formed

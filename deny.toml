@@ -1,5 +1,5 @@
 # cargo-deny configuration: `cargo deny check`, run by `cargo xtask check` and CI.
-# Licence policy (plan, section 4): permissive licences only. Adding a licence to the
+# Licence policy: ADR-0003, which lists the same licences. Adding a licence to the
 # allow-list needs an ADR.
 
 [graph]
@@ -19,7 +19,13 @@ allow = [
     "BSD-3-Clause",
     "ISC",
     "Zlib",
+    "BSL-1.0",
     "Unicode-3.0",
+    # Data shipped inside crates (ADR-0003): egui's default fonts and the root certificates
+    # of velopack's updater.
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+    "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.93
 # The allow-list is policy, so licences that no dependency uses yet are fine.

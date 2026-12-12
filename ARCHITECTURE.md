@@ -4,7 +4,7 @@ How FormSim is built: its components, how data flows between them, the contracts
 them, and the rules every module follows for threads, determinism, errors and performance.
 [SPEC.md](SPEC.md) says what FormSim must do. The ADRs in
 [docs/decisions/](docs/decisions/) record the decisions behind this page, and the theory
-chapters in [docs/theory/](docs/theory/) give the formulas.
+chapters in `docs/theory/` (FS-004) give the formulas.
 
 ## Overview
 
@@ -15,7 +15,7 @@ STL/OBJ, other CAD adapters ───►
 Python (formsim package), CLI + JSON ──► formsim-api (projects, meshing, runs, results; the app uses it too)
                                          │ project folder (formsim-project.json)
                                          ▼
-                                formsim-cli (solver process, can run headless)
+                                formsim (the solver process, headless)
                                 explicit forming → formed.fsstate → implicit springback
                                          │ forming.fsres / springback.fsres
                                          ▼
@@ -25,9 +25,17 @@ Python (formsim package), CLI + JSON ──► formsim-api (projects, meshing, r
 FormSim is a headless engine with thin clients
 ([ADR-0002](docs/decisions/0002-headless-engine-with-thin-clients.md)). The engine is a
 Rust workspace; the desktop app, the command line and the Python package all call its facade,
-`formsim-api`. Runs execute in a separate `formsim-cli` process, so a solver crash cannot
-take down the app. STEP and IGES go through a separate converter process, and the SOLIDWORKS
+`formsim-api`. STEP and IGES go through a separate converter process, and the SOLIDWORKS
 add-in only picks faces.
+
+**Two kinds of run.** `formsim-api` runs a project either in the calling process or in a
+child `formsim` process, the executable of the `formsim-cli` crate. A child run turns the
+child's progress output into the same progress callbacks, so its clients see no difference.
+
+- The command line runs in its own process: it is the solver process.
+- The app uses child runs, so a solver crash cannot take down the app. The app never starts
+  processes itself; the facade does.
+- The Python package runs in-process. FS-410 may add child runs.
 
 ## Components
 
@@ -41,7 +49,7 @@ needs a new edge says so in its description, and the reviewer checks it.
 | `formsim-core` | Math types, IDs, units, errors, deterministic parallel helpers (gather, ordered reduction), test utilities (finite-difference checks, a seeded random generator) | – |
 | `formsim-model` | The project schema (versioned JSON with migrations), operations, validation | core |
 | `formsim-geom` | `.fsgeo` and STL/OBJ input and output, Nagata patches, bounding-volume hierarchy, closest-point and projection queries | core |
-| `formsim-results` | The `.fsres`/`.fsstate` container and its memory-mapped reader, derived variables, exporters | core |
+| `formsim-results` | The `.fsres`/`.fsstate` container and its memory-mapped reader, the derived variables that need only the results (strains, thinning), exporters | core |
 | `formsim-mesh` | Blank mesher, quality metrics, the adaptive quadtree mesh, and the `BlankState` with its state mapping | core, geom, results |
 | `formsim-material` | Yield functions, hardening, return mapping, material axes, the material library, curve fitting | core |
 | `formsim-element` | Shell elements (one-point and 2×2 modes), the C0 triangle, mass, critical time step, tangents | core, material |
@@ -50,11 +58,32 @@ needs a new edge says so in its description, and the reviewer checks it.
 | `formsim-explicit` | The time loop, tool kinematics, blankholder force control, mass scaling, the adaptivity driver, energies | core, model, geom, results, mesh, material, element, contact |
 | `formsim-implicit` | Sparse assembly, the faer solver wrapper, Newton's method, the springback procedure | core, model, results, mesh, material, element |
 | `formsim-render` | The wgpu renderer, independent of eframe, so that it can be embedded in SOLIDWORKS later | core, results |
-| `formsim-api` | The engine facade: projects, meshing, runs with progress callbacks, results | every crate above except render |
+| `formsim-api` | The engine facade: projects, meshing, runs with progress callbacks, results, and the derived variables that need other crates (forming limit zones, deviation from CAD) | every crate above except render |
 | `formsim-cli` | The headless runner: single runs, batches, benchmarks | api |
 | `formsim-app` | The eframe desktop app | api, render |
 | `formsim-py` | PyO3 bindings behind `pip install formsim` | api |
 | `xtask` | Development tasks: `check`, `status`, `doctor`, `setup`, `deny-scan`, later `bench` and `release` | – |
+
+### External dependencies
+
+[ADR-0003](docs/decisions/0003-technology-stack-and-licences.md) chooses the external crates
+and their licence policy. A task may add one of them to the crates named here without
+further approval; any other dependency, or another crate using one of these, is named in the
+task description and checked by the reviewer.
+
+| External crate | Used by |
+|---|---|
+| nalgebra, rayon, serde, thiserror | `formsim-core`, and any crate that depends on it |
+| serde_json | `formsim-model`, `formsim-geom`, `formsim-material` (the material library), `formsim-api` |
+| memmap2, bytemuck, lz4_flex | `formsim-results`, `formsim-geom` |
+| spade, robust | `formsim-mesh` |
+| faer | `formsim-implicit` |
+| tracing | every crate except `formsim-core` |
+| wgpu | `formsim-render`, `formsim-app` |
+| eframe (egui), egui_plot, rfd, the `windows` crate (MP4 export), velopack | `formsim-app` |
+| clap | `formsim-cli`, `xtask` |
+| PyO3 (built with maturin) | `formsim-py` |
+| approx, proptest, criterion | any crate, as dev-dependencies |
 
 ### Outside the workspace
 
@@ -85,6 +114,9 @@ needs a new edge says so in its description, and the reviewer checks it.
 6. **Results.** The viewer, the exporters and the Python package read the `.fsres` files
    through the memory-mapped reader. Derived variables, such as the forming limit zones, are
    computed when the results are read, so changing a parameter needs no rerun.
+   `formsim-results` computes those that need only the results; `formsim-api` computes those
+   that need other crates, such as the zones (`formsim-formability`) and the deviation from
+   CAD (`formsim-geom`).
 
 **The project folder:**
 
@@ -112,8 +144,8 @@ From [ADR-0004](docs/decisions/0004-operations-over-a-lossless-blank-state.md):
 - Tool motion is `Fixed`, `Prescribed(curve, axis)` or `ForceControlled(curve, axis, mass)`.
 - The mesh supports inserting and deleting elements; adaptivity and, later, trimming share
   the state-mapping code.
-- A results file holds several operations and mesh epochs (a mesh plus the states written on
-  it).
+- The results format can hold several operations and mesh epochs (a mesh plus the states
+  written on it). Version 1 writes one file per operation, as in the project folder above.
 
 ## Contracts
 
@@ -129,8 +161,9 @@ when its first version is written.
 | The public API of `formsim-api` | FS-111 (v0) | the app, the CLI, the Python package |
 | The Python package `formsim`, once released | FS-410 | users' scripts and notebooks |
 
-**Versioning:** every file format starts with a magic string and a format version. Readers
-reject versions they do not know with a clear error. Project files are migrated forward
+**Versioning:** every binary format starts with a magic string and a format version, and
+every JSON format carries a version field at its top level. Readers reject versions they do
+not know with a clear error. Project files are migrated forward
 (FS-501); results and states are never rewritten in place.
 
 ## Public APIs
@@ -170,15 +203,19 @@ bit-identical for any number of threads.
 - **Reductions** (energies, total forces) sum fixed-size chunks in order, then the chunk sums
   in order (`formsim_core::par::ordered_sum`). Never `par_iter().sum()`.
 - **No hash order:** nothing that affects results iterates over a `HashMap` or `HashSet`.
-- **Random numbers** (tests, property tests, initial perturbations) come from the seeded
-  generator in `formsim_core::testing`.
+- **Random numbers** (tests, initial perturbations) come from the seeded generator in
+  `formsim_core::testing`. Property tests use proptest's own generator, made repeatable by a
+  fixed seed and proptest's regression files.
 - **Numbering** of nodes and elements is deterministic, including the children made by
   refinement.
 - **Thread count:** the command line's `--threads` option sets the size of rayon's pool. The
-  app never blocks its UI thread: runs are subprocesses, and results load on a background
-  thread.
+  app never blocks its UI thread: its runs are child processes, and results load on a
+  background thread.
+- **The sparse solver:** springback factorises with faer, whose parallel factorisation nobody
+  has yet checked for bit-identical results across thread counts. FS-302 tests it; if it is
+  not bit-identical, FS-302 runs faer with a parallelism that does not depend on `--threads`.
 - **Output** is written by one writer thread with a bounded queue, in the order the states
-  were produced, so writing does not stall the time loop.
+  were produced, so writing rarely stalls the time loop: only when the queue is full.
 - **Tests:** each crate with parallel code has a test that runs with 1 and 16 threads and
   compares bit for bit. FS-005 provides the helpers; FS-235 tests the whole solver.
 
@@ -210,8 +247,9 @@ Accuracy comes first, but every choice weighs speed, and performance is measured
 start (R-QA-02).
 
 - **Hot code** is the loops that run for every element, node or contact pair in each time
-  step or iteration. Hot loops are pure functions over flat arrays, with no trait objects, no
-  heap allocation after the first step, and no panics.
+  step or iteration. Hot loops are pure functions over flat arrays, with no trait objects and
+  no panics. They do not allocate: their buffers are sized before the loop and resized only
+  between steps, when refinement or a candidate-list rebuild changes their size.
 - **Contact search** is amortised: candidate lists are refreshed only when a node's travel
   relative to the tool exceeds half the margin.
 - **Springback:** the sparse factorisation reuses its symbolic phase across Newton
@@ -223,6 +261,20 @@ start (R-QA-02).
   FS-605).
 - **GPU work** is deferred, because consumer GPUs run f64 slowly; the kernels stay portable.
 
+### Performance budget
+
+The budget covers four numbers, measured on the owner's reference laptop and recorded in
+`docs/validation/bench-history.csv`:
+
+- the wall time of the S-rail forming run at the Lecture level and at the Standard level;
+- the peak memory of the Standard-level run;
+- the springback solve time for 300,000 degrees of freedom.
+
+There are no numbers yet. FS-253 proposes them after the first S-rail measurements, and
+FS-605 revisits them. Because a budget acts as a tolerance, the owner approves each number,
+and a change to one needs an ADR. Until the budget exists, the regression rule above (no
+slowdown above 5 %) is the only performance gate.
+
 ## Testing and validation
 
 The verification ladder (R-QA-01), from the bottom:
@@ -233,7 +285,8 @@ The verification ladder (R-QA-01), from the bottom:
 4. patch tests and the shell obstacle course (`formsim-element`, `formsim-implicit`);
 5. contact tests (`formsim-contact`);
 6. forming benchmarks: the U-channel, the S-rail and earing in cup drawing, reported in
-   `docs/validation/`.
+   `docs/validation/`;
+7. physical forming tests, when they become available (FS-604).
 
 - Reference values come from the task, the theory chapter or the verifier's scripts in
   `tools/refcalc/`, never from the code's own output.
