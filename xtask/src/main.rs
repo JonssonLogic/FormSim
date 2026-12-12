@@ -27,6 +27,7 @@ Usage: cargo xtask <command>
 
 Commands:
   check                 fmt, clippy (-D warnings), tests, docs and cargo-deny; CI runs the same
+  check --quiet, -q     only a failing step prints its output; a passing one, one line
   doctor                check that this machine is set up for FormSim development
   setup                 install the private-name git hooks; create formsim.local.toml
   deny-scan --staged    scan the staged changes for private names (the pre-commit hook)
@@ -64,5 +65,15 @@ fn main() -> ExitCode {
             eprintln!("error: {message}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::HELP;
+
+    #[test]
+    fn help_lists_the_quiet_flag() {
+        assert!(HELP.contains("check --quiet"), "{HELP}");
     }
 }
