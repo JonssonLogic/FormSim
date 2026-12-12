@@ -17,7 +17,9 @@ steps.
   - FS-004 (#7): the theory chapters for M1 (material, shell, explicit time loop, geometry
     and mesh), and `tools/refcalc/fs_004_theory_m1.py`, which computes every reference value
     in them two ways. In review.
-  - FS-015 (#8): the process follow-ups from #5's review. In review.
+- **Merged:** #8, FS-015, the process follow-ups from #5's review, after two review rounds.
+  Round 1 found that the verdict on the verifier's pull request would have named the task
+  branch's head. Three follow-ups that need design became FS-016.
 - **Written:** FS-005's task description. It is tier A, so it needs no scaffold. It becomes
   Ready when FS-003 is Done.
 - **Waiting for the owner:**
