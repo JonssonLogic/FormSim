@@ -4,6 +4,7 @@ title: Test the output that cargo xtask check prints
 status: To Do
 assignee: []
 created_date: '2026-12-12T06:42:33Z'
+updated_date: '2026-12-12T07:02:25Z'
 labels:
   - tier-b
   - lane-process
@@ -27,3 +28,9 @@ Follow-up from the review of FS-010 (#4). The `-- <step>: ok/FAILED` lines, the 
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-12 · Opus 5.5 (orchestrator) · Added from the review of #5: `xtask/src/check.rs:273` (test `quiet_step_that_fails_shows_stdout_then_stderr`) still uses `echo err-text 1>&2& …`, the form the Windows note in workflow.md warns against. It passes only because the test searches with `find`, and agents copy existing tests. Rewrite it in the note's form (`>&2 echo err-text& echo out-text& exit 1`) while this task changes the output tests.
+<!-- SECTION:NOTES:END -->

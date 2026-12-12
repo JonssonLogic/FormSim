@@ -1,11 +1,11 @@
 ---
 id: FS-002
 title: Process kit
-status: Review
+status: Done
 assignee:
   - '@orchestrator'
 created_date: '2026-12-11T20:00:17Z'
-updated_date: '2026-12-12T06:08:35Z'
+updated_date: '2026-12-12T07:02:26Z'
 labels:
   - tier-a
   - lane-process
@@ -26,7 +26,7 @@ Keep docs/process/starting-sessions.md in line with the final skills, commands a
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A Sonnet dry run finishes a toy task using only the docs
+- [x] #1 A Sonnet dry run finishes a toy task using only the docs
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -43,4 +43,12 @@ Keep docs/process/starting-sessions.md in line with the final skills, commands a
 2026-12-11 · Opus 5.5 (orchestrator) · Process kit written (documents, agents, skills, permissions, xtask status, templates) · in review as #2 · next: after the merge, check that the project agents load, then run the dry run (a toy task, implementer-b, using only the documents) and fix whatever it shows · open question: whether the project agents load without a session restart · cargo xtask check; cargo xtask status --check
 
 2026-12-12 · Opus 5.5 (orchestrator) · Owner decisions 2026-12-12: (1) when Claude Code's safety check blocks an agent's verdict or pull-request comment, the agent reports the file and the orchestrator posts it unchanged; (2) the process extensions listed in the journal are confirmed: board commits also for Review, Blocked, Ready, Create and "Waiting for the owner", the verifier starts at the claim, no sprint workflow for now, agents pinned to the 5.5 models, issue labels `enhancement` and `question`. · PR #2 merged as 6fc7ea4 after three review rounds. · Left for FS-002: the dry run (FS-010) and the documentation fixes it shows, together with round 3's small points: step 7.3 returns to step 1's head check; "and do not try another way" in implementer.md; the verifier changes tracked files only under `tools/refcalc/`; no implementation values in a verdict on the verifier's pull request; a re-review of the verifier's pull request fetches its `verify/` branch; delete the ADR branch after its merge. Then file the pre-push hook (or a ruleset that binds admins too) as a follow-up task.
+
+2026-12-12 · Opus 5.5 (orchestrator) · The dry run's fixes merged as #5 after two review rounds: agents run `cargo xtask check -q`; scaffold tests must fail the likeliest wrong implementation (the reviewer tries it in a scratch copy); `/reload-plugins` when agent definitions are stale; the Windows `cmd` traps; the effort-level rule (owner request, 2026-12-12); FS-005's task description joins the M0 documents session; round 3's small points from #2. Follow-ups: FS-015 (process documents) and a note on FS-011 (the echo form in check.rs).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as 6fc7ea4 (#2) and 0710ee1 (#5). Process kit in place; the Sonnet dry run (FS-010, #3 and #4) finished a toy task using only the documents.
+<!-- SECTION:FINAL_SUMMARY:END -->
