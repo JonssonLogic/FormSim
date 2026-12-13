@@ -119,6 +119,10 @@ version = "0.0.0"
 [[package]]
 name = "formsim-material"
 version = "0.0.0"
+dependencies = [
+ "formsim-core",
+ "thiserror",
+]
 
 [[package]]
 name = "formsim-mesh"
