@@ -44,6 +44,8 @@ impl Adjacency {
     /// - [`CoreError::IdOverflow`] with `kind` `"slot"` when there are more than 2³² slots,
     ///   since slots are stored as u32.
     pub fn from_slot_nodes(n_nodes: usize, slot_nodes: &[NodeId]) -> Result<Self, CoreError> {
+        check_slot_count(slot_nodes.len())?;
+
         // Each node's slot count, checking the nodes on the way.
         let mut counts = vec![0_usize; n_nodes];
         for (slot, node) in slot_nodes.iter().enumerate() {
@@ -57,14 +59,6 @@ impl Adjacency {
                     });
                 }
             }
-        }
-        if let Some(last) = slot_nodes.len().checked_sub(1)
-            && u32::try_from(last).is_err()
-        {
-            return Err(CoreError::IdOverflow {
-                kind: "slot",
-                index: last,
-            });
         }
 
         let mut offsets = Vec::with_capacity(n_nodes + 1);
@@ -81,7 +75,7 @@ impl Adjacency {
         let mut slots = vec![0_u32; slot_nodes.len()];
         for (slot, node) in slot_nodes.iter().enumerate() {
             let position = &mut next[node.index()];
-            // The check above guarantees that every slot fits in a u32.
+            // check_slot_count guarantees that every slot fits in a u32.
             slots[*position] = slot as u32;
             *position += 1;
         }
@@ -175,6 +169,18 @@ pub fn ordered_sum_n<const D: usize>(len: usize, f: impl Fn(usize) -> [f64; D] +
     sum_in_order(chunk_sums.into_iter())
 }
 
+/// Slots are stored as u32, so an adjacency holds at most 2³² of them, numbered 0 to u32::MAX.
+/// More give [`CoreError::IdOverflow`] with `kind` `"slot"` and the last slot as `index`.
+fn check_slot_count(n_slots: usize) -> Result<(), CoreError> {
+    match n_slots.checked_sub(1) {
+        Some(last) if u32::try_from(last).is_err() => Err(CoreError::IdOverflow {
+            kind: "slot",
+            index: last,
+        }),
+        _ => Ok(()),
+    }
+}
+
 /// The sum of `values` in their order, from +0.0, component by component.
 fn sum_in_order<const D: usize>(values: impl Iterator<Item = [f64; D]>) -> [f64; D] {
     values.fold([0.0; D], |mut sum, value| {
@@ -183,4 +189,41 @@ fn sum_in_order<const D: usize>(values: impl Iterator<Item = [f64; D]>) -> [f64;
         }
         sum
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 2³², the most slots an adjacency can hold: slots 0 to u32::MAX.
+    #[cfg(target_pointer_width = "64")]
+    const MAX_SLOTS: usize = 1 << 32;
+
+    #[test]
+    fn slot_counts_up_to_2_pow_32_fit() {
+        assert_eq!(check_slot_count(0), Ok(()));
+        assert_eq!(check_slot_count(1), Ok(()));
+        #[cfg(target_pointer_width = "64")]
+        assert_eq!(check_slot_count(MAX_SLOTS), Ok(()));
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn more_slots_than_2_pow_32_are_an_overflow_naming_the_last_slot() {
+        // `slot as u32` would wrap slot 2³² to 0 silently.
+        assert_eq!(
+            check_slot_count(MAX_SLOTS + 1),
+            Err(CoreError::IdOverflow {
+                kind: "slot",
+                index: MAX_SLOTS
+            })
+        );
+        assert_eq!(
+            check_slot_count(usize::MAX),
+            Err(CoreError::IdOverflow {
+                kind: "slot",
+                index: usize::MAX - 1
+            })
+        );
+    }
 }

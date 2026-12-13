@@ -168,10 +168,10 @@ fn check_gradient_finds_every_doubled_or_negated_component() {
             );
             assert_eq!(mismatch.analytic, wrong[k]);
             assert!(mismatch.error > mismatch.allowed, "{mismatch:?}");
-            // The finite difference is the true derivative: criterion 10's tolerance, rtol 1e-6
-            // of the largest entry (here at most 2), holds for it.
+            // The finite difference is the true derivative within the allowed error, criterion
+            // 10's tolerance (here 1e-6 of the largest entry, at most 2.0018).
             assert!(
-                (mismatch.finite_difference - gradient[k]).abs() <= 2e-6,
+                (mismatch.finite_difference - gradient[k]).abs() <= mismatch.allowed,
                 "{mismatch:?}"
             );
         }
@@ -185,9 +185,10 @@ fn quadratic(x: &[f64]) -> f64 {
 
 #[test]
 fn check_gradient_passes_at_large_coordinates() {
-    // Criterion 11: at |x| ~ 1e8, f ~ 5e16, whose rounding (ulp 8) swamps the difference of
-    // about 200 that a fixed step of 1e-6 makes (relative error 0.04, computed by the
-    // orchestrator). The relative step 1e-6·|x_j| makes differences of about 2e10.
+    // Criterion 11: at |x| ~ 1e8, f ~ 5e16, rounded in steps of 8. A fixed step of 1e-6 makes
+    // a difference of 200 for x0, of which one such step is 4 % (relative error 0.04, computed
+    // by the orchestrator), far above rtol 1e-6. The relative step 1e-6·|x_j| makes
+    // differences of 2e10 to 1.8e11.
     let x = [1e8, -2e8, 3e8];
     let gradient = [x[0] + x[1], x[0] + x[1], x[2]];
     assert_eq!(
@@ -234,6 +235,28 @@ fn small_entries_are_judged_against_the_largest_entry() {
 }
 
 #[test]
+fn the_scale_takes_both_analytic_and_finite_difference_values() {
+    let x = [0.3, 0.7];
+    // f = 10·x0 + x1 with rtol 0.1: the largest |d| is 10, so 1.0 is allowed and the error
+    // 0.99 at x1 passes. A scale of the |a| alone, 9.5, would allow only 0.95.
+    let f = |x: &[f64]| 10.0 * x[0] + x[1];
+    let rtol_tenth = FdOptions {
+        rtol: 0.1,
+        ..FdOptions::default()
+    };
+    assert_eq!(check_gradient(f, &[9.5, 1.99], &x, rtol_tenth), Ok(()));
+
+    // f = x0 + x1 with rtol 0.5: the largest |a| is 1.9, so 0.95 is allowed and the error 0.9
+    // at x0 passes. A scale of the |d| alone, 1, would allow only 0.5.
+    let g = |x: &[f64]| x[0] + x[1];
+    let rtol_half = FdOptions {
+        rtol: 0.5,
+        ..FdOptions::default()
+    };
+    assert_eq!(check_gradient(g, &[1.9, 1.0], &x, rtol_half), Ok(()));
+}
+
+#[test]
 fn atol_is_added_to_the_allowed_error() {
     let f = |x: &[f64]| x[0];
     let options = FdOptions {
@@ -245,6 +268,15 @@ fn atol_is_added_to_the_allowed_error() {
     let mismatch = check_gradient(f, &[1.0 + 2e-3], &[2.0], options)
         .expect_err("an error of 2e-3 exceeds atol 1e-3");
     assert_eq!(mismatch.allowed, 1e-3);
+
+    // Both at once: 1e-3 + 1e-3·1.0015 ≈ 2e-3 is allowed, so the error 1.5e-3 passes. The
+    // larger of the two alone would allow only about 1e-3.
+    let both = FdOptions {
+        rtol: 1e-3,
+        atol: 1e-3,
+        ..FdOptions::default()
+    };
+    assert_eq!(check_gradient(f, &[1.0 + 1.5e-3], &[2.0], both), Ok(()));
 }
 
 #[test]
@@ -263,6 +295,25 @@ fn check_gradient_reports_the_worst_entry() {
 }
 
 #[test]
+fn a_nan_error_is_worse_than_any_finite_error() {
+    let gradient = ring_gradient(&X10);
+    // NaN first: a later finite error must not take its place.
+    let mut wrong = gradient.clone();
+    wrong[1] = f64::NAN;
+    wrong[3] += 0.5;
+    let mismatch = check_gradient(ring, &wrong, &X10, FdOptions::default())
+        .expect_err("a NaN component passed");
+    assert_eq!(mismatch.col, 1, "{mismatch:?}");
+    // NaN last: it must take the place of the earlier finite error.
+    let mut wrong = gradient.clone();
+    wrong[1] += 0.5;
+    wrong[3] = f64::NAN;
+    let mismatch = check_gradient(ring, &wrong, &X10, FdOptions::default())
+        .expect_err("a NaN component passed");
+    assert_eq!(mismatch.col, 3, "{mismatch:?}");
+}
+
+#[test]
 fn non_finite_values_never_pass() {
     let gradient = ring_gradient(&X10);
     for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
@@ -271,6 +322,8 @@ fn non_finite_values_never_pass() {
         let mismatch = check_gradient(ring, &wrong, &X10, FdOptions::default())
             .expect_err(&format!("{bad} passed"));
         assert_eq!(mismatch.col, 2, "{bad}");
+        // The scale leaves non-finite values out, so the allowed error stays finite.
+        assert!(mismatch.allowed.is_finite(), "{bad}: {mismatch:?}");
     }
     // A function that is NaN where it is evaluated cannot be checked either.
     let mismatch = check_gradient(|_: &[f64]| f64::NAN, &[0.0], &[1.0], FdOptions::default())
@@ -357,11 +410,23 @@ fn check_jacobian_reports_row_and_column_of_a_wrong_entry() {
         check_jacobian(f, &jacobian, &x, FdOptions::default()).expect_err("a wrong entry passed");
     assert_eq!((mismatch.row, mismatch.col), (0, 2));
     assert_eq!(mismatch.analytic, 5.0);
-    // f_0 is linear in x2, so its difference is exact up to rounding (about 1e-10); 1e-6 is
-    // the default rtol at this scale (about 6).
+    // The finite difference is the true derivative 2 within the allowed error, 1e-6 of the
+    // largest entry, 6. (f_0 is linear in x2, so it is exact up to rounding, about 1e-10.)
     assert!(
-        (mismatch.finite_difference - 2.0).abs() <= 1e-6,
+        (mismatch.finite_difference - 2.0).abs() <= mismatch.allowed,
         "{mismatch:?}"
+    );
+}
+
+#[test]
+fn check_jacobian_judges_every_entry_against_the_largest_of_the_matrix() {
+    // F = (1000·x0, x1): the scale is 1000, so 1e-3 is allowed in row 1 as well, and the
+    // error 5e-4 there passes. A scale per row would allow only about 1e-6 in row 1.
+    let f = |x: &[f64]| vec![1000.0 * x[0], x[1]];
+    let jacobian = DMatrix::from_row_slice(2, 2, &[1000.0, 0.0, 0.0, 1.0 + 5e-4]);
+    assert_eq!(
+        check_jacobian(f, &jacobian, &[0.3, 0.7], FdOptions::default()),
+        Ok(())
     );
 }
 
