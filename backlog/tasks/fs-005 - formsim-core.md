@@ -1,10 +1,11 @@
 ---
 id: FS-005
 title: formsim-core
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-a'
 created_date: '2026-12-11T20:00:19Z'
-updated_date: '2026-12-12T23:23:53Z'
+updated_date: '2026-12-13T08:23:54Z'
 labels:
   - tier-a
   - lane-core
@@ -223,4 +224,6 @@ pub mod testing {
 2026-12-12 · Opus 5.5 (orchestrator) · Wrote the task description: owned paths, theory links (ADR-0005, ARCHITECTURE.md) and 14 acceptance criteria · Stays To Do: tier A needs no scaffold, so it becomes Ready when FS-003 is Done · Set Ready in the board commit after #6 merges; then a Work session runs it with implementer-a · none · backlog task FS-005 --plain
 
 2026-12-13 · Opus 5.5 (orchestrator) · Ready: FS-003 is Done (#6), so ADR-0005 and ADR-0003 are Accepted. A Work session runs it with implementer-a.
+
+2026-12-13 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-005-formsim-core. Agent: implementer-a.
 <!-- SECTION:NOTES:END -->
