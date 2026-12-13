@@ -29,23 +29,37 @@
 /// assert!(FaceId::try_from_index(u32::MAX as usize + 1).is_err());
 /// # Ok::<(), formsim_core::error::CoreError>(())
 /// ```
+///
+/// The expansion names everything by its full path (`::core::…`, `$crate::…`), so the names
+/// in scope where it expands, such as another `Debug` derive or a `Result` alias, do not
+/// change it.
 #[macro_export]
 macro_rules! define_id {
     ($name:ident, $doc:literal $(,)?) => {
         #[doc = $doc]
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+        #[derive(
+            ::core::clone::Clone,
+            ::core::marker::Copy,
+            ::core::fmt::Debug,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::core::cmp::PartialOrd,
+            ::core::cmp::Ord,
+            ::core::hash::Hash,
+            ::core::default::Default,
+        )]
         #[repr(transparent)]
-        pub struct $name(pub u32);
+        pub struct $name(pub ::core::primitive::u32);
 
         impl $name {
             /// The ID with the number `raw`.
-            pub const fn new(raw: u32) -> Self {
+            pub const fn new(raw: ::core::primitive::u32) -> Self {
                 Self(raw)
             }
 
             /// The ID's number, as an index into a slice.
-            pub const fn index(self) -> usize {
-                self.0 as usize
+            pub const fn index(self) -> ::core::primitive::usize {
+                self.0 as ::core::primitive::usize
             }
 
             /// The ID for `index`.
@@ -55,9 +69,12 @@ macro_rules! define_id {
             /// `CoreError::IdOverflow` when `index` is larger than `u32::MAX`; `kind` names
             /// this ID type.
             pub fn try_from_index(
-                index: usize,
+                index: ::core::primitive::usize,
             ) -> ::core::result::Result<Self, $crate::error::CoreError> {
-                match <u32 as ::core::convert::TryFrom<usize>>::try_from(index) {
+                match <::core::primitive::u32 as ::core::convert::TryFrom<
+                    ::core::primitive::usize,
+                >>::try_from(index)
+                {
                     ::core::result::Result::Ok(raw) => ::core::result::Result::Ok(Self(raw)),
                     ::core::result::Result::Err(_) => {
                         ::core::result::Result::Err($crate::error::CoreError::IdOverflow {
@@ -83,8 +100,10 @@ macro_rules! define_id {
             where
                 D: $crate::__private::serde::Deserializer<'de>,
             {
-                <u32 as $crate::__private::serde::Deserialize<'de>>::deserialize(deserializer)
-                    .map(Self)
+                <::core::primitive::u32 as $crate::__private::serde::Deserialize<'de>>::deserialize(
+                    deserializer,
+                )
+                .map(Self)
             }
         }
     };

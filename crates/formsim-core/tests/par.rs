@@ -146,6 +146,9 @@ fn a_slot_node_out_of_range_is_an_error_naming_the_first_such_slot() {
         message.contains("slot 2") && message.contains("node 4"),
         "{message}"
     );
+    // The message names a fix as well as the cause.
+    assert!(message.contains("re-mesh the blank"), "{message}");
+    assert!(message.contains("report this as a bug"), "{message}");
 }
 
 #[test]

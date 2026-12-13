@@ -4,10 +4,11 @@
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum CoreError {
-    /// An index does not fit in a u32 ID; `kind` names the ID type.
+    /// An index does not fit in a u32 ID; `kind` names the ID type, or is `"slot"` for a slot
+    /// of an [`Adjacency`](crate::par::Adjacency).
     #[error(
-        "{kind} index {index} does not fit in 32 bits (the largest is 4294967295): the model \
-         is too large, or this is a bug in FormSim"
+        "{kind} index {index} does not fit in 32 bits (the largest is 4294967295): use a \
+         coarser mesh; if the model is not that large, report this as a bug in FormSim"
     )]
     IdOverflow {
         /// The ID type, for example `"NodeId"`, or `"slot"` for a slot of an adjacency.
@@ -18,8 +19,8 @@ pub enum CoreError {
 
     /// Slot `slot` names node `node`, but the adjacency has `n_nodes` nodes.
     #[error(
-        "slot {slot} names node {node}, but the adjacency has {n_nodes} nodes: every slot must \
-         name a node below the node count, so the mesh's connectivity is broken"
+        "slot {slot} names node {node}, but the adjacency has {n_nodes} nodes: re-mesh the \
+         blank; if FormSim made the mesh, report this as a bug in FormSim"
     )]
     NodeOutOfRange {
         /// The slot that names the node.

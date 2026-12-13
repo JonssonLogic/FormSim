@@ -12,8 +12,11 @@ const TWO_POW_M53: f64 = 1.0 / 9_007_199_254_740_992.0;
 // SplitMix64 (criterion 13)
 
 #[test]
-fn splitmix64_seed_0_gives_the_published_stream() {
-    // Steele, Lea & Flood (2014); values computed independently by the orchestrator.
+fn splitmix64_seed_0_gives_the_reference_stream() {
+    // The SplitMix64 of JDK 8's SplittableRandom and splitmix64.c: the GOLDEN_GAMMA of Steele,
+    // Lea & Flood (2014) with Stafford's Mix13 as the output mix. (The MurmurHash3 mix64 of
+    // the paper's Figure 16 would give 0x9CA066F1A4AB2EEA first.) Values computed
+    // independently by the orchestrator.
     let mut rng = SplitMix64::new(0);
     assert_eq!(rng.next_u64(), 0xE220_A839_7B1D_CDAF);
     assert_eq!(rng.next_u64(), 0x6E78_9E6A_A1B9_65F4);
@@ -28,7 +31,7 @@ fn first_next_f64_after_seed_0() {
 
 #[test]
 fn next_f64_takes_the_top_53_bits_of_one_draw() {
-    // The documented formula applied to the published stream of seed 0.
+    // The documented formula applied to the reference stream of seed 0.
     let stream = [
         0xE220_A839_7B1D_CDAF_u64,
         0x6E78_9E6A_A1B9_65F4,
@@ -60,6 +63,8 @@ fn uniform_scales_next_f64() {
     // lo + (hi − lo)·next_f64() with the first next_f64 of seed 0.
     assert_eq!(rng.uniform(-8.0, 8.0), -8.0 + 16.0 * 0.8833108082136426);
 
+    // In general the result is in [lo, hi], but for these bounds it stays below hi: 16·u is at
+    // most 16 − 2⁻⁴⁹, and −8 plus that is exactly 8 − 2⁻⁴⁹.
     let mut rng = SplitMix64::new(1);
     for _ in 0..10_000 {
         let x = rng.uniform(-8.0, 8.0);
@@ -349,6 +354,18 @@ fn mismatch_message_names_the_entry() {
     };
     let message = mismatch.to_string();
     assert!(message.contains("(2, 5)"), "{message}");
+    assert!(message.contains("error 5e-1"), "{message}");
+    assert!(message.contains("allowed 1e-6"), "{message}");
+
+    // A NaN error is not greater than anything, so the message must not claim it is.
+    let nan = FdMismatch {
+        analytic: f64::NAN,
+        error: f64::NAN,
+        ..mismatch
+    };
+    let message = nan.to_string();
+    assert!(message.contains("error NaN"), "{message}");
+    assert!(!message.contains('>'), "{message}");
 }
 
 // ---------------------------------------------------------------------------------------------

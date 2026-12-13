@@ -1,8 +1,9 @@
 //! FormSim's unit system (ADR-0005): mm, tonne, s, N, MPa.
 //!
 //! The set is consistent: 1 N = 1 t·mm/s², 1 MPa = 1 N/mm², density is in t/mm³ and energy
-//! in N·mm (= mJ). Values from outside FormSim are converted at the boundary with the
-//! functions below.
+//! in N·mm (= mJ). The functions below convert values from outside FormSim into these units
+//! at the boundary ([`m_to_mm`], [`density_kg_m3_to_t_mm3`]), and values shown to the user
+//! out of them ([`tonne_to_gram`], for added mass).
 
 /// Millimetres per metre.
 pub const MM_PER_M: f64 = 1.0e3;

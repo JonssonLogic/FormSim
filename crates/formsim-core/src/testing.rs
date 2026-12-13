@@ -10,9 +10,15 @@ use nalgebra::DMatrix;
 
 /// SplitMix64 (Steele, Lea & Flood 2014): a seeded generator whose stream never changes.
 ///
-/// Each draw adds the constant 0x9E3779B97F4A7C15 to a 64-bit state and mixes the result with
-/// the finaliser of the paper (Stafford's variant 13). The stream for a seed is fixed: tests
-/// may rely on it, and it does not depend on the platform.
+/// Each draw adds the paper's GOLDEN_GAMMA, 0x9E3779B97F4A7C15, to a 64-bit state and mixes
+/// the result with David Stafford's Mix13 finaliser (shifts 30, 27 and 31), as JDK 8's
+/// `SplittableRandom` and Vigna's `splitmix64.c` do. The paper's own `mix64` (its Figure 16)
+/// is MurmurHash3's finaliser instead, which gives another stream; the paper uses Mix13 only
+/// in `mixGamma`. FormSim's seeded tests rely on the Mix13 stream (FS-005), so do not change
+/// the mix to the paper's. [`next_f64`](Self::next_f64) is the paper's `nextDouble`.
+///
+/// The stream for a seed is fixed: tests may rely on it, and it does not depend on the
+/// platform.
 #[derive(Clone, Debug)]
 pub struct SplitMix64 {
     state: u64,
@@ -22,7 +28,7 @@ pub struct SplitMix64 {
 const TWO_POW_M53: f64 = 1.0 / 9_007_199_254_740_992.0;
 
 impl SplitMix64 {
-    /// The increment of the state, the odd integer closest to 2⁶⁴/φ.
+    /// The increment of the state, the paper's GOLDEN_GAMMA: the odd integer closest to 2⁶⁴/φ.
     const GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
 
     /// A generator that starts from `seed`.
@@ -33,6 +39,7 @@ impl SplitMix64 {
     /// The next 64 bits of the stream.
     pub fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(Self::GAMMA);
+        // Stafford's Mix13, the paper's `mix64variant13`.
         let mut z = self.state;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
@@ -46,6 +53,9 @@ impl SplitMix64 {
     }
 
     /// lo + (hi − lo)·next_f64().
+    ///
+    /// The result is in [lo, hi]: the product stays below hi − lo, but the sum can round up to
+    /// hi.
     pub fn uniform(&mut self, lo: f64, hi: f64) -> f64 {
         lo + (hi - lo) * self.next_f64()
     }
@@ -150,12 +160,13 @@ pub fn fd_jacobian(f: impl Fn(&[f64]) -> Vec<f64>, x: &[f64], rel_step: f64) -> 
 /// and d the finite-difference value, and scale is the largest |a| or |d| of all entries.
 ///
 /// The finite differences are those of [`fd_gradient`] with `options.rel_step`. An entry where
-/// a or d is not finite never passes, and the scale leaves such entries out.
+/// a or d is not finite never passes, and the scale leaves out every value that is not finite
+/// (the finite value of such an entry still counts).
 ///
 /// # Errors
 ///
 /// [`FdMismatch`] for the worst entry, the one with the largest error, when an entry does not
-/// pass; `row` is 0. Of equal errors, the first is reported.
+/// pass; `row` is 0. A NaN error counts as infinite, and of equal errors the first is reported.
 ///
 /// # Panics
 ///
@@ -194,7 +205,8 @@ pub fn check_gradient(
 ///
 /// # Panics
 ///
-/// If `jacobian` does not have one column per variable and one row per value of f.
+/// If `jacobian` does not have one column per variable and one row per value of f, or if f
+/// returns values of different lengths (as in [`fd_jacobian`]).
 pub fn check_jacobian(
     f: impl Fn(&[f64]) -> Vec<f64>,
     jacobian: &DMatrix<f64>,
@@ -237,7 +249,8 @@ fn compare(
         .fold(0.0_f64, |scale, value| scale.max(value.abs()));
     let allowed = options.atol + options.rtol * scale;
 
-    // A NaN error ranks above every number, so that it is the one reported.
+    // A NaN error counts as infinite: it ranks above every finite error and ties with an
+    // infinite one. Of equal ranks, the first entry is kept.
     let rank = |error: f64| if error.is_nan() { f64::INFINITY } else { error };
     let mut worst: Option<FdMismatch> = None;
     for (row, col, analytic, finite_difference) in entries {
@@ -262,7 +275,7 @@ fn compare(
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 #[error(
     "entry ({row}, {col}): analytic {analytic:e}, finite difference {finite_difference:e}, \
-     error {error:e} > allowed {allowed:e}"
+     error {error:e}, allowed {allowed:e}"
 )]
 pub struct FdMismatch {
     /// The row of the entry; 0 for a gradient.

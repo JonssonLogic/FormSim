@@ -135,10 +135,12 @@ fn default_is_zero_and_an_id_is_a_bare_u32() {
 }
 
 #[test]
-fn overflow_message_names_the_type_and_the_index() {
+fn overflow_message_names_the_type_the_index_and_a_fix() {
     let message = NodeId::try_from_index(TOO_LARGE).unwrap_err().to_string();
     assert!(message.contains("NodeId"), "{message}");
     assert!(message.contains("4294967296"), "{message}");
+    assert!(message.contains("use a coarser mesh"), "{message}");
+    assert!(message.contains("report this as a bug"), "{message}");
 }
 
 /// A module that defines its own ID the way a crate without a serde dependency would.
@@ -148,11 +150,24 @@ fn overflow_message_names_the_type_and_the_index() {
 /// whose own NodeId, ElemId and ToolId would stop it from compiling.
 mod elsewhere {
     // Shadow the names a careless expansion would use. If `define_id!` reached serde through
-    // the relative path `serde::…`, or used the prelude's `Result`, the expansion below would
-    // resolve them to these items and fail to compile.
+    // the relative path `serde::…`, or used the prelude's `Result` or the bare primitive names
+    // `u32` and `usize`, the expansion below would resolve them to these items and fail to
+    // compile. (The derive names cannot be shadowed here without a proc-macro crate.)
     mod serde {}
     #[expect(dead_code, reason = "only here to shadow the prelude's Result")]
     type Result<T> = core::result::Result<T, ()>;
+    #[expect(
+        dead_code,
+        non_camel_case_types,
+        reason = "only here to shadow the primitive u32"
+    )]
+    type u32 = i64;
+    #[expect(
+        dead_code,
+        non_camel_case_types,
+        reason = "only here to shadow the primitive usize"
+    )]
+    type usize = i8;
 
     formsim_core::define_id!(FaceId, "A face of a tool.");
 }
