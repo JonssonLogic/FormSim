@@ -8,5 +8,15 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+nalgebra.workspace = true
+rayon.workspace = true
+# serde, renamed so that `define_id!` cannot reach it as `::serde` (see the workspace table).
+serde_renamed.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true
