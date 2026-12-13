@@ -1,10 +1,11 @@
 ---
 id: FS-006
 title: Backlog.md tasks for M1 and M2
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@orchestrator'
 created_date: '2026-12-11T20:00:20Z'
-updated_date: '2026-12-13T12:39:09Z'
+updated_date: '2026-12-13T14:54:40Z'
 labels:
   - tier-a
   - lane-process
@@ -37,4 +38,6 @@ Backlog.md gives a new task the highest existing ID + 1. To keep the plan's IDs 
 2026-12-13 · Opus 5.5 (orchestrator) · From FS-004's rounds 2 and 3 (#7, merged as 06fa15a): (6) Belytschko-Leviathan 1994 is now fetched (private folder); FS-211 writes shell.md's section on its physical stabilization before it starts. (7) FS-104's criteria use material.md's normwise tolerance (stress normwise to 1e-12, the scalars relative, case D's zeros exact), not per-component. (8) M1's hourglass control uses the elastic E and G (owner decision, ADR-0006). When FS-211 writes its section, it states that Belytschko and Leviathan's remark on the moduli (§6.3.4) concerns their own physical stabilization, so it supports the M1 choice only indirectly (round 3's optional point). (9) explicit.md: the contact search radius t0 can miss a node at a knife edge (adjacent face normals more than 120° apart); FS-106 or FS-107 may warn on such tool features.
 
 2026-12-13 · Opus 5.5 (orchestrator) · From FS-005 (#9, merged as c9bb535), for the M1 and M2 tasks: (10) FS-104 needs conversions between Stress2/Strain2 and a Vec3 in Voigt order (11, 22, 12); its task says where they go (formsim-core, or FS-104's own crate) and names them. (11) serde 1 is declared in `[workspace.dependencies]` as `serde_renamed` (formsim-core renames it so that a `::serde::` path in `define_id!` fails to build). The first task whose crate uses serde directly adds a plain `serde = "1"` entry to its owned paths. (12) The tangent checks of FS-104, FS-105, FS-207 and FS-302 must not rely on `check_jacobian` alone while FS-017 is open: its single scale (the largest entry of the whole matrix) lets a wrong small entry pass. (13) FS-235's baseline covers `ordered_sum_n`, which allocates one Vec of len/1024 chunk sums per call.
+
+2026-12-13 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-006-m1-m2-tasks. Owner decisions in the Preparation session: M1's tasks in full; M2's outlined (scope, crate, dependencies, known reference values) with one theory task per lane, each lane detailed just before it starts; the contract tasks FS-101, FS-102 and FS-111 are designed by their implementers, who write the ADRs, and the owner approves at merge.
 <!-- SECTION:NOTES:END -->
