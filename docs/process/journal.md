@@ -7,6 +7,47 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-13 · Work session (Opus 5.5)
+
+- **Started:** FS-005 (formsim-core) with implementer-a on `task/FS-005-formsim-core`, as
+  pull request #9. FS-005 was the only Ready task.
+- **Merged:** #9, FS-005 (c9bb535), after two review rounds. formsim-core now holds
+  ADR-0005's Voigt and shear types, typed IDs, units, `CoreError`, the deterministic `gather`
+  and ordered sums (bit-identical for 1 to 16 threads), SplitMix64 and the finite-difference
+  checks, with 75 tests.
+  - Round 1 requested changes. The Must fix was that a `::serde::` path in `define_id!` still
+    passed the whole suite, because the crate's own tests can see serde. The fix renames
+    serde inside formsim-core, so such a path no longer compiles. The eight Should fix
+    points pinned the comparison rule of `check_gradient` and `check_jacobian` with tests
+    against six surviving mutants, and fixed messages, docs and macro hygiene.
+  - Round 2 approved.
+- **Decided (the reviewer accepted the implementer's choices within the interface):**
+  - Criterion 1's round trip is measured relative to the largest component of the state.
+  - The finite differences divide by the stored distance (x + h) − (x − h), not by 2h.
+  - `check_gradient` and `check_jacobian` fail any non-finite entry.
+  - serde 1 is declared in `[workspace.dependencies]` as `serde_renamed`. The first crate
+    that uses serde directly adds a plain `serde = "1"` entry.
+- **Corrected:** criterion 13's values are SplitMix64 with Stafford's Mix13 finaliser, as in
+  JDK 8 and splitmix64.c. Figure 16 of Steele, Lea and Flood (2014) prints MurmurHash3's
+  finaliser instead. The values stand; the doc comment and a task note say so.
+- **Filed:**
+  - FS-017 (To Do, lane-core, M1):
+    - `check_jacobian`'s single whole-matrix scale lets a wrong small entry pass, which
+      matters for the tangent checks of FS-104, FS-105, FS-207 and FS-302;
+    - a helper that runs a closure in pools of 1 to 16 threads.
+  - FS-006's notes 10 to 13: Voigt conversions for FS-104, the serde entry, the tangent
+    checks and `ordered_sum_n`'s per-call allocation for FS-235.
+- **Problems:**
+  - The five-hour usage limit stopped the round 1 reviewer at its start. After the reset,
+    SendMessage resumed it with its context.
+  - Pushing the Done board commit cancelled main's CI run on the merge commit. The next run
+    covers the same code and passed.
+- **Next:**
+  1. FS-006, the tasks for M1 and M2, in a Preparation session at max. Its notes 1 to 13
+     list what FS-004 and FS-005 added. The same session details FS-017 and writes the
+     scaffolds that FS-011, FS-012 and FS-013 need.
+  2. No task is Ready until that preparation work is done.
+
 ## 2026-12-13 · Your decisions session (Opus 5.5)
 
 - **Decided by the owner,** one at a time with the options and a recommendation:
