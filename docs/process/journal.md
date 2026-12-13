@@ -7,6 +7,61 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-13 · Your decisions session (Opus 5.5)
+
+- **Decided by the owner,** one at a time with the options and a recommendation:
+  - #6 (FS-003): SPEC.md, ARCHITECTURE.md and ADR-0001 to ADR-0008 approved.
+    - BSL-1.0 is allowed for any crate. The three data licences are allowed only as exceptions
+      for `epaint_default_fonts` and `webpki-roots`.
+    - The mass-scaling target is a step before the time-step factor.
+    - The rest is accepted as written.
+  - FS-105 builds the plain Belytschko–Tsay element in M1. FS-211 adds the
+    Belytschko–Wong–Chiang correction in M2.
+  - FS-012: quiet mode writes each step's output to files as it arrives. Tier C; it needs a
+    scaffold.
+  - FS-014: a second ruleset on main without bypass, "main: no force push or deletion"; no
+    pre-push hook. Done. FS-016 gets a criterion for workflow.md's Git section.
+  - #7's round 1, each noted in an ADR:
+    - A: M1's hourglass control is that of Belytschko, Lin and Tsay (1984), with their rate
+      correction for warped elements. Belytschko and Leviathan's (1994) physical
+      stabilization replaces it in M2 (FS-211). ADR-0006.
+    - B: FS-106 searches through FS-107's bounding-volume hierarchy, with t0/2 and no
+      damping or friction in M1. ADR-0008.
+    - C: the element frame serves as the material frame in M1, and FS-207 brings M2's frame.
+      ADR-0005.
+  - #7's round 2: elastic moduli in M1's hourglass control. ADR-0006 also records the
+    conjugate moments that equilibrium needs, which the 1984 paper lacks.
+  - Lists the owner asks for go in full in the final reply, never only between tool calls.
+- **Merged:**
+  - #6, FS-003, with the ADRs Accepted, after rounds 4 and 5 reviewed the owner's decisions
+    (both approve). FS-005 is Ready.
+  - #7, FS-004, the M1 theory chapters (06fa15a), after three review rounds.
+    - Round 1 requested changes: the O-grid counts were rounded half to even, the stability
+      claim failed for a single free element, explicit.md had no reference values, and three
+      points needed the owner (A to C above).
+    - The fix round confirmed the w-mode hourglass constant against the 1984 paper (t³, no
+      A). It also found a sign error in that paper's equation B.10 and added the conjugate
+      moments.
+    - Rounds 2 and 3 approved. The reference script now fails on the old rounding, and it
+      checks material.md's tolerance at the edges of the convergence criterion.
+- **Papers:** the owner fetched Belytschko, Lin and Tsay (1984), Belytschko, Wong and Chiang
+  (1992) and Belytschko and Leviathan (1994). Belytschko and Leviathan say that the choice of
+  moduli for their stabilizing forces has not been studied completely, and that in their
+  plastic test the elastic modulus made little difference.
+- **Written:** FS-006's notes for the M1 tasks. They cover FS-105's hourglass details and
+  verifier values, FS-106's contact rules and the single-element time-step factor of 0.79,
+  the material frame, the SPEC defaults for FS-101, FS-104's tolerance and FS-211.
+- **Problems:**
+  - The paper list was first given only between tool calls, where the owner could not see it.
+  - The reference script's precision changes inside `mp.diff` made the derivative zero. The
+    precision is now set once.
+- **Next:**
+  1. FS-005 in a Work session at xhigh.
+  2. FS-006, the tasks for M1 and M2, in a Preparation session at max. Its notes list what
+     the chapters' review rounds added.
+  3. Papers still to fetch: NUMISHEET'96, NUMISHEET'93 and ISO 12004-2:2021, none of them
+     needed before M2.
+
 ## 2026-12-12 · M0 documents session, part 3 (Opus 5.5)
 
 - **Started,** each through a pull request and a reviewer:
