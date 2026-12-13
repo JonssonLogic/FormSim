@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-12
 - Needs owner: yes (architecture)
-- Tasks: FS-003, FS-106, FS-222, FS-223, FS-224
+- Tasks: FS-003, FS-106, FS-107, FS-222, FS-223, FS-224
 
 ## Context
 
@@ -47,8 +47,11 @@ between two tools must work. The research is in `docs/research/01-fe-methods.md`
 - **Force-controlled blankholders** are 1-DOF rigid bodies in the same time loop.
 - **Output:** forces and energies per tool, including the sliding (friction) energy.
 
-M1's explicit solver (FS-106) uses brute-force search against flat triangles; M2 replaces it
-with the patches, the hierarchy and friction (FS-222 to FS-224).
+M1's explicit solver (FS-106) searches flat triangles through FS-107's bounding-volume
+hierarchy, which returns the same closest point as a brute-force search (FS-107 tests that).
+M1's gap uses the initial thickness, t0/2, and M1 has no damping and no friction. M2 adds the
+Nagata patches, the candidate lists, the Newton projection, the current thickness, damping
+and friction (FS-222 to FS-224).
 
 ## Consequences
 
@@ -64,4 +67,6 @@ with the patches, the hierarchy and friction (FS-222 to FS-224).
 ## Approval
 
 Accepted by the owner on 2026-12-12, in FS-003's pull request. The contact scheme was accepted
-with the plan on 2026-12-11.
+with the plan on 2026-12-11. On 2026-12-13, in FS-004's pull request, the owner amended the
+milestone sentence: M1 searches through FS-107's hierarchy instead of brute force, and its
+contact uses t0/2 with no damping and no friction.

@@ -42,8 +42,10 @@ Option 1:
   mapping is needed between forming and springback.
 - The element interface leaves room for solid-shells later (ADR-0001).
 
-M1 builds the fast mode (FS-105, element v0); M2 adds the accurate mode, the triangle and the
-mass and time-step rules for all element types (FS-211 to FS-213).
+M1 builds the fast mode (FS-105, element v0) with two simplifications: no
+Belytschko–Wong–Chiang correction, and the hourglass control of Belytschko, Lin and Tsay
+(1984) in place of physical stabilization. M2 adds both, and the accurate mode, the triangle
+and the mass and time-step rules for all element types (FS-211 to FS-213).
 
 ## Consequences
 
@@ -59,4 +61,8 @@ mass and time-step rules for all element types (FS-211 to FS-213).
 Accepted by the owner on 2026-12-12, in FS-003's pull request. The element choice was accepted
 with the plan on 2026-12-11. On 2026-12-13 the owner decided the order of work: FS-105 builds
 the fast mode without the Belytschko–Wong–Chiang correction in M1, and FS-211 adds the
-correction in M2 together with the accurate mode, once the paper is available.
+correction in M2 together with the accurate mode, once the paper is available. Also on
+2026-12-13, in FS-004's pull request, the owner decided that M1's fast mode uses the
+hourglass control of Belytschko, Lin and Tsay (1984), with their correction of the membrane
+hourglass rates of warped elements, and that FS-211 brings the physical stabilization of
+Belytschko and Leviathan (1994) in M2, together with the Belytschko–Wong–Chiang correction.
