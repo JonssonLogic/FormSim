@@ -1,0 +1,280 @@
+//! Test utilities: a seeded random generator and finite-difference checks of gradients and
+//! Jacobians.
+//!
+//! Tests across FormSim draw their random inputs from [`SplitMix64`], so that a failure can be
+//! reproduced from its seed (ADR-0005), and check tangents and gradients against central
+//! differences with [`check_gradient`] and [`check_jacobian`] (ARCHITECTURE.md, "Testing and
+//! validation").
+
+use nalgebra::DMatrix;
+
+/// SplitMix64 (Steele, Lea & Flood 2014): a seeded generator whose stream never changes.
+///
+/// Each draw adds the constant 0x9E3779B97F4A7C15 to a 64-bit state and mixes the result with
+/// the finaliser of the paper (Stafford's variant 13). The stream for a seed is fixed: tests
+/// may rely on it, and it does not depend on the platform.
+#[derive(Clone, Debug)]
+pub struct SplitMix64 {
+    state: u64,
+}
+
+/// 2⁻⁵³: next_f64 scales a 53-bit integer by it.
+const TWO_POW_M53: f64 = 1.0 / 9_007_199_254_740_992.0;
+
+impl SplitMix64 {
+    /// The increment of the state, the odd integer closest to 2⁶⁴/φ.
+    const GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
+
+    /// A generator that starts from `seed`.
+    pub fn new(seed: u64) -> Self {
+        Self { state: seed }
+    }
+
+    /// The next 64 bits of the stream.
+    pub fn next_u64(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(Self::GAMMA);
+        let mut z = self.state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    /// (next_u64() >> 11) as f64 · 2⁻⁵³, in [0, 1).
+    pub fn next_f64(&mut self) -> f64 {
+        // The top 53 bits convert to f64 exactly, and the scaling by a power of 2 is exact.
+        (self.next_u64() >> 11) as f64 * TWO_POW_M53
+    }
+
+    /// lo + (hi − lo)·next_f64().
+    pub fn uniform(&mut self, lo: f64, hi: f64) -> f64 {
+        lo + (hi - lo) * self.next_f64()
+    }
+}
+
+/// Options of [`check_gradient`] and [`check_jacobian`].
+///
+/// Default: rel_step 1e-6, rtol 1e-6, atol 0.
+#[derive(Clone, Copy, Debug)]
+pub struct FdOptions {
+    /// The relative step: variable j is perturbed by ±rel_step · max(|x_j|, 1).
+    pub rel_step: f64,
+    /// The relative tolerance, a fraction of the largest entry.
+    pub rtol: f64,
+    /// The absolute tolerance.
+    pub atol: f64,
+}
+
+impl Default for FdOptions {
+    fn default() -> Self {
+        Self {
+            rel_step: 1e-6,
+            rtol: 1e-6,
+            atol: 0.0,
+        }
+    }
+}
+
+/// Calls `visit(j, f(x + h_j·e_j), f(x − h_j·e_j), step)` for every variable j, where
+/// h_j = rel_step · max(|x_j|, 1) and `step` is the distance between the two points as stored,
+/// (x_j + h_j) − (x_j − h_j). Dividing by it rather than by 2h_j removes the rounding of
+/// x_j ± h_j from the result.
+fn central_differences<T>(
+    f: impl Fn(&[f64]) -> T,
+    x: &[f64],
+    rel_step: f64,
+    mut visit: impl FnMut(usize, T, T, f64),
+) {
+    let mut point = x.to_vec();
+    for (j, &x_j) in x.iter().enumerate() {
+        let h = rel_step * x_j.abs().max(1.0);
+        let (above, below) = (x_j + h, x_j - h);
+        point[j] = above;
+        let f_above = f(&point);
+        point[j] = below;
+        let f_below = f(&point);
+        point[j] = x_j;
+        visit(j, f_above, f_below, above - below);
+    }
+}
+
+/// Central differences with the step h_j = rel_step · max(|x_j|, 1).
+///
+/// Entry j is (f(x + h_j·e_j) − f(x − h_j·e_j)) / ((x_j + h_j) − (x_j − h_j)): the divisor is
+/// the distance between the two points as stored, which is 2h_j up to the rounding of
+/// x_j ± h_j. The step grows with |x_j|, so that the difference of f stays well above its
+/// rounding for large coordinates, and has the floor rel_step for |x_j| < 1, so that it is
+/// never 0.
+pub fn fd_gradient(f: impl Fn(&[f64]) -> f64, x: &[f64], rel_step: f64) -> Vec<f64> {
+    let mut gradient = vec![0.0; x.len()];
+    central_differences(f, x, rel_step, |j, above, below, step| {
+        gradient[j] = (above - below) / step;
+    });
+    gradient
+}
+
+/// J[(i, j)] = ∂f_i/∂x_j by central differences, with the same step rule.
+///
+/// The number of rows is the length of f's value. With no variables, f is evaluated once at
+/// `x` to find it, and the result has no columns.
+///
+/// # Panics
+///
+/// If f returns values of different lengths.
+pub fn fd_jacobian(f: impl Fn(&[f64]) -> Vec<f64>, x: &[f64], rel_step: f64) -> DMatrix<f64> {
+    if x.is_empty() {
+        return DMatrix::zeros(f(x).len(), 0);
+    }
+    let mut jacobian = DMatrix::zeros(0, x.len());
+    central_differences(f, x, rel_step, |j, above, below, step| {
+        assert_eq!(
+            above.len(),
+            below.len(),
+            "fd_jacobian: f returned values of different lengths"
+        );
+        if j == 0 {
+            jacobian = DMatrix::zeros(above.len(), x.len());
+        }
+        assert_eq!(
+            above.len(),
+            jacobian.nrows(),
+            "fd_jacobian: f returned values of different lengths"
+        );
+        for (i, (a, b)) in above.iter().zip(&below).enumerate() {
+            jacobian[(i, j)] = (a - b) / step;
+        }
+    });
+    jacobian
+}
+
+/// Passes when |a − d| <= atol + rtol·scale for every entry, where a is the analytic
+/// and d the finite-difference value, and scale is the largest |a| or |d| of all entries.
+///
+/// The finite differences are those of [`fd_gradient`] with `options.rel_step`. An entry where
+/// a or d is not finite never passes, and the scale leaves such entries out.
+///
+/// # Errors
+///
+/// [`FdMismatch`] for the worst entry, the one with the largest error, when an entry does not
+/// pass; `row` is 0. Of equal errors, the first is reported.
+///
+/// # Panics
+///
+/// If `gradient` and `x` differ in length.
+pub fn check_gradient(
+    f: impl Fn(&[f64]) -> f64,
+    gradient: &[f64],
+    x: &[f64],
+    options: FdOptions,
+) -> Result<(), FdMismatch> {
+    assert_eq!(
+        gradient.len(),
+        x.len(),
+        "check_gradient: the gradient has {} entries but x has {}",
+        gradient.len(),
+        x.len()
+    );
+    let finite_difference = fd_gradient(f, x, options.rel_step);
+    compare(
+        gradient
+            .iter()
+            .zip(&finite_difference)
+            .enumerate()
+            .map(|(col, (&a, &d))| (0, col, a, d)),
+        options,
+    )
+}
+
+/// [`check_gradient`] for a Jacobian: the same test for every entry, with the scale taken over
+/// the whole matrix and the finite differences of [`fd_jacobian`].
+///
+/// # Errors
+///
+/// [`FdMismatch`] for the worst entry, as for [`check_gradient`]; of equal errors, the first in
+/// row-major order is reported.
+///
+/// # Panics
+///
+/// If `jacobian` does not have one column per variable and one row per value of f.
+pub fn check_jacobian(
+    f: impl Fn(&[f64]) -> Vec<f64>,
+    jacobian: &DMatrix<f64>,
+    x: &[f64],
+    options: FdOptions,
+) -> Result<(), FdMismatch> {
+    let finite_difference = fd_jacobian(f, x, options.rel_step);
+    assert_eq!(
+        jacobian.shape(),
+        finite_difference.shape(),
+        "check_jacobian: the Jacobian is {:?} but f and x need {:?}",
+        jacobian.shape(),
+        finite_difference.shape()
+    );
+    let (rows, cols) = jacobian.shape();
+    compare(
+        (0..rows)
+            .flat_map(|row| (0..cols).map(move |col| (row, col)))
+            .map(|(row, col)| {
+                (
+                    row,
+                    col,
+                    jacobian[(row, col)],
+                    finite_difference[(row, col)],
+                )
+            }),
+        options,
+    )
+}
+
+/// Compares (row, col, analytic, finite difference) entries by the rule of [`check_gradient`].
+fn compare(
+    entries: impl Iterator<Item = (usize, usize, f64, f64)> + Clone,
+    options: FdOptions,
+) -> Result<(), FdMismatch> {
+    let scale = entries
+        .clone()
+        .flat_map(|(_, _, a, d)| [a, d])
+        .filter(|value| value.is_finite())
+        .fold(0.0_f64, |scale, value| scale.max(value.abs()));
+    let allowed = options.atol + options.rtol * scale;
+
+    // A NaN error ranks above every number, so that it is the one reported.
+    let rank = |error: f64| if error.is_nan() { f64::INFINITY } else { error };
+    let mut worst: Option<FdMismatch> = None;
+    for (row, col, analytic, finite_difference) in entries {
+        let error = (analytic - finite_difference).abs();
+        let passes = analytic.is_finite() && finite_difference.is_finite() && error <= allowed;
+        if passes || worst.as_ref().is_some_and(|w| rank(error) <= rank(w.error)) {
+            continue;
+        }
+        worst = Some(FdMismatch {
+            row,
+            col,
+            analytic,
+            finite_difference,
+            error,
+            allowed,
+        });
+    }
+    worst.map_or(Ok(()), Err)
+}
+
+/// The worst entry (largest error / allowed); row is 0 for a gradient.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+#[error(
+    "entry ({row}, {col}): analytic {analytic:e}, finite difference {finite_difference:e}, \
+     error {error:e} > allowed {allowed:e}"
+)]
+pub struct FdMismatch {
+    /// The row of the entry; 0 for a gradient.
+    pub row: usize,
+    /// The column of the entry: the variable.
+    pub col: usize,
+    /// The analytic value.
+    pub analytic: f64,
+    /// The finite-difference value.
+    pub finite_difference: f64,
+    /// |analytic − finite_difference|.
+    pub error: f64,
+    /// atol + rtol·scale, the same for every entry.
+    pub allowed: f64,
+}

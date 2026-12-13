@@ -14,7 +14,12 @@ publish = false
 
 [workspace.dependencies]
 # Versions are kept here, and crates refer to them with `workspace = true`.
+nalgebra = "0.35"
+rayon = "1.12"
 regex = "1.13"
+serde = "1"
+serde_json = "1"
+thiserror = "2"
 toml = "1.2"
 
 [workspace.lints.rust]
