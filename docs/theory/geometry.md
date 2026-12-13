@@ -31,22 +31,22 @@ one, so that triangles share vertices and edges:
 2. Sort the corners by their coordinates (`f32::total_cmp` on x, then y, then z), and merge
    runs of equal coordinates. Equality is exact: exporters write a shared vertex with the same
    bits each time.
-3. Number the welded vertices in order of first appearance in the file (triangle order, then
-   corner order), so the numbering does not depend on the sort.
-4. Remove degenerate triangles: two corners welded into one vertex, or zero area after
-   conversion to f64. Triangles keep their file order, and are numbered after the removal.
+3. Remove degenerate triangles: two corners welded into one vertex, or zero area after
+   conversion to f64. The remaining triangles keep their file order and are numbered in it.
+4. Number the welded vertices in order of first appearance in the remaining triangles
+   (triangle order, then corner order). The numbering does not depend on the sort, and every
+   vertex belongs to a triangle, so none is left without a normal.
 5. Build the edge list by sorting the triangles' undirected edges, again with no hash order.
 
-No welding within a tolerance is done in M1. The import report counts what welding leaves
-behind:
+No welding within a tolerance is done in M1.
 
-- triangles, vertices, and removed degenerate triangles;
-- boundary edges (used by one triangle);
-- non-manifold edges (used by three or more);
-- inconsistently oriented edges (two triangles that run along the edge in the same
-  direction).
-
-A file that needed tolerance welding shows up as many boundary edges.
+- **Errors:** a non-manifold edge (used by three or more triangles) or an inconsistently
+  oriented edge (two triangles that run along it in the same direction) stops the import
+  with an error that lists the edges, because the contact normals are not defined there
+  ([below](#normals)).
+- **The import report** counts the triangles, the vertices, the removed degenerate triangles
+  and the boundary edges (used by one triangle). A file that needed tolerance welding shows
+  up as many boundary edges.
 
 ## Normals
 
@@ -67,7 +67,11 @@ nf = (v1 − v0) × (v2 − v0) / |(v1 − v0) × (v2 − v0)|,    Af = |(v1 −
 **The contact normal** of a closest point p is the normal of the feature p lies on: the face
 normal in a triangle's interior, otherwise the pseudo-normal of the edge or vertex. With these
 normals, the sign of (x − p) · n tells the side of the surface correctly also at edges and
-vertices (Bærentzen and Aanæs 2005).
+vertices (Bærentzen and Aanæs 2005), provided that the surface around the feature is a
+consistently oriented manifold. Welding makes non-manifold and inconsistently oriented edges
+errors, so every interior feature meets that condition. Tool surfaces are open, though: for
+a boundary edge, or a vertex on one, the side of a point beside the surface is not defined,
+and contact treats such a feature as no contact ([explicit.md](explicit.md#contact-in-m1)).
 
 **Orientation:** a tool's contact side is the side its normals point to. The project can flip
 a tool; that is the user's explicit choice (CLAUDE.md, "No hidden conventions"). Automatic
@@ -82,26 +86,40 @@ instead of the tree ([explicit.md](explicit.md#contact-in-m1)).
 
 **Build,** top down, deterministic:
 
-- A node's box is the union of its triangles' boxes.
-- Split a node along the longest axis of its triangles' centroid box: sort its triangles by
-  the centroid coordinate on that axis, ties broken by triangle index, and give the first
-  ⌊n/2⌋ to the left child and the rest to the right.
+- A node's box is the union of its triangles' boxes, enlarged by η = 10⁻⁹ L on every side,
+  where L is the diagonal of the tool's bounding box (the reason is below).
+- Split a node along the longest axis of its triangles' centroid box, and when two axes are
+  equally long, along the lower one (x before y before z). Sort its triangles by the centroid
+  coordinate on that axis, ties broken by triangle index, and give the first ⌊n/2⌋ to the
+  left child and the rest to the right.
 - A leaf holds at most 4 triangles.
 - Store the nodes in a flat array in depth-first order, with child indices, not pointers.
 
 **Closest-point query** for a point x within a radius r (r may be infinite):
 
-- Start with the best squared distance d² = r².
+- A triangle is a candidate when its squared distance from x is at most r², so a triangle
+  at exactly r is accepted. The result is the candidate with the smallest squared distance
+  and, on an exact tie, the lowest triangle index; with no candidate, the query returns none.
 - Visit nodes depth first, the nearer child first, by the squared distance from x to the
   child's box: Σ over the axes of max(lo − x, 0, x − hi)².
-- Skip a box whose squared distance is greater than d². A box at exactly d² is still visited,
-  so that the tie rule below sees every candidate.
-- In a leaf, compute the closest point on each triangle (below). Keep the result with the
-  smaller squared distance; on an exact tie, keep the lower triangle index.
+- Skip a box whose squared distance is greater than the best squared distance so far (r²
+  before the first candidate). A box at exactly that distance is still visited, so that the
+  tie rule sees every candidate.
+- In a leaf, compute the closest point on each triangle ([below](#closest-point-on-a-triangle))
+  and update the result by the rule above.
+
+**Why the boxes are enlarged.** The computed closest point on a triangle can lie a rounding
+error outside the triangle's box, so its computed distance can be smaller than the box's.
+Without a margin, the hierarchy could then skip a triangle that a search over all triangles
+picks. The rounding errors are about 10⁻¹⁶ times the coordinates, so η stays far above them
+unless the tool lies more than a million times its own size from the origin, and far below
+any length in the model. With it, a box's distance is a lower bound of the computed distance
+of every triangle in the box.
 
 **Brute force gives the same answer.** The same closest-point function over all triangles,
-with the same tie rule, returns the same triangle, point and distance bit for bit; FS-107's
-acceptance test checks that.
+with the same candidate rule, returns the same triangle, point and distance bit for bit: the
+hierarchy computes every triangle that could win or tie, and the result rule is a total
+order. FS-107's acceptance test checks that.
 
 ## Closest point on a triangle
 
@@ -137,9 +155,31 @@ The triangle a = (0, 0, 0), b = (1, 0, 0), c = (0, 1, 0), whose face normal is (
 | (0.25, 0.25, 1) | face | (0.25, 0.25, 0) | 1 |
 | (−1, −1, 0) | vertex a | (0, 0, 0) | 2 |
 | (2, −0.5, 0) | vertex b | (1, 0, 0) | 1.25 |
+| (−0.5, 2, 0) | vertex c | (0, 1, 0) | 1.25 |
 | (0.5, −1, 0.5) | edge ab | (0.5, 0, 0) | 1.25 |
 | (1, 1, 0) | edge bc | (0.5, 0.5, 0) | 0.5 |
 | (−0.5, 0.5, 0) | edge ac | (0, 0.5, 0) | 0.25 |
+
+This triangle is symmetric and its edge points are midpoints, so a swapped t ↔ 1 − t or
+v ↔ w passes it. The scalene triangle a = (0, 0, 1), b = (4, 0, 0), c = (1, 3, 2), with the
+face normal (3, −5, 12)/√178 and no edge points at midpoints, catches those:
+
+| x | Feature | p | Squared distance |
+|---|---|---|---|
+| (2, 1, 1) | face | (1.98314606741573, 1.02808988764045, 0.932584269662921) | 0.00561797752808988 |
+| (−1, 0, 1) | vertex a | (0, 0, 1) | 1 |
+| (5, −1, 0) | vertex b | (4, 0, 0) | 2 |
+| (1, 3, 3) | vertex c | (1, 3, 2) | 1 |
+| (3, 0, 0) | edge ab | (3.05882352941176, 0, 0.235294117647059) | 0.0588235294117647 |
+| (3, 1, 1) | edge bc | (2.90909090909091, 1.09090909090909, 0.727272727272727) | 0.0909090909090909 |
+| (0, 1, 1) | edge ac | (0.272727272727273, 0.818181818181818, 1.27272727272727) | 0.181818181818182 |
+
+Exactly: the face point is (353, 183, 166)/178 at the squared distance 1/178, and the edge
+points are (52, 0, 4)/17 at 1/17, (32, 12, 8)/11 at 1/11 and (3, 9, 14)/11 at 2/11.
+
+The values come from `tools/refcalc/fs_004_theory_m1.py`, which runs the region test above
+against an enumeration of the face, the three edges and the three vertices, on these cases
+and on 20 000 random triangles and points.
 
 ## Pitfalls
 
@@ -147,8 +187,11 @@ The triangle a = (0, 0, 0), b = (1, 0, 0), c = (0, 1, 0), whose face normal is (
 - **−0.0 and +0.0** are different bit patterns; normalise before welding.
 - **Weld on the f32 values,** before the unit conversion to f64.
 - **Degenerate triangles** give NaN normals; remove them before computing normals.
-- **The pruning test is "greater than", not "greater than or equal":** otherwise a tie can
-  be missed and the BVH and brute force disagree.
+- **The pruning test is "greater than", not "greater than or equal", and the boxes are
+  enlarged by η:** otherwise a tie, or a triangle a rounding error outside its box, can be
+  missed, and the BVH and brute force disagree.
+- **Non-manifold and inconsistently oriented edges are errors,** not counts in the report.
+- **Open boundaries:** a closest feature on the boundary of a tool surface means no contact.
 - **A query near an edge** must use the edge's pseudo-normal, not the face normal of
   whichever triangle won.
 

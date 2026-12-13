@@ -11,7 +11,7 @@ reviewer checks the code against them, and the verifier computes reference value
 |---|---|---|---|
 | [material.md](material.md) | Plane-stress elastoplasticity at an integration point: elasticity, von Mises, hardening, the return mapping | M1 | FS-104; M2: FS-201 to FS-207 |
 | [shell.md](shell.md) | The one-point Belytschko–Tsay shell: frame, strain rates, through-thickness integration, forces, hourglass control, mass, time step | M1 | FS-105; M2: FS-211 to FS-213 |
-| [explicit.md](explicit.md) | Central differences, the time step, tool motion, penalty contact, energies, output | M1 | FS-106; M2: FS-223, FS-224, FS-231 to FS-235 |
+| [explicit.md](explicit.md) | Central differences, the time step, tool motion, penalty contact, energies, output | M1 | FS-106; M2: FS-223, FS-224, FS-231 to FS-235, FS-243 |
 | [geometry.md](geometry.md) | STL import, welding, normals, the bounding-volume hierarchy, the closest point | M1 | FS-107; M2: FS-221 to FS-223 |
 | [mesh.md](mesh.md) | Structured blank meshes and their quality metrics | M1 | FS-103; M2: FS-241 to FS-244 |
 
@@ -49,7 +49,10 @@ hold in every chapter:
 - **Every chapter ends with reference values, pitfalls and references.** Reference values
   come from a script in `tools/refcalc/`, computed in two independent ways where possible;
   the script names the chapter sections it follows.
-- **Defaults and tolerances** belong in SPEC.md or an ADR; a chapter refers to them.
+- **Defaults the user can change, and acceptance tolerances,** belong in SPEC.md or an ADR;
+  a chapter refers to them. An algorithm's own constants, which the user does not set (an
+  iteration tolerance, a safeguard, a threshold for an error), belong in the chapter, with
+  their reason.
 - **A paper that is not openly available** goes in
   [papers-needed.md](../research/papers-needed.md), and the chapter says what waits for it.
 - **When a formula changes,** the pull request that changes the code updates the chapter too

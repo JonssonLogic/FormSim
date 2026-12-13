@@ -14,8 +14,13 @@ material once per integration point and time step.
 - **Stress** σ = (σ11, σ22, σ12) in MPa, with tensor shear. **Strain increments**
   Δε = (Δε11, Δε22, Δγ12), with engineering shear γ12 = 2ε12 (ADR-0005).
 - **Frame:** components are in the material frame. In M1 the material frame is the element
-  frame of [shell.md](shell.md); for an isotropic material the choice does not change the
-  result. FS-207 (M2) introduces material axes that differ from the element frame.
+  frame of [shell.md](shell.md), whose axis 1 follows the element's side 1–2 (the owner's
+  decision of 2026-12-13, noted in ADR-0005). That is an M1 simplification: under in-plane
+  shear, side 1–2 rotates differently from the material, so the stresses carried in its frame
+  turn with the wrong spin. Belytschko, Lin and Tsay (1984, Appendix A) find the side frame
+  accurate while the shear strains stay below about 10 %. FS-207 (M2) introduces ADR-0005's
+  material frame, which follows the in-plane polar rotation, and M1 results can change with
+  it.
 - **Plane stress:** σ33 = 0 in the material law. The transverse shear stresses σ23 and σ31 are
   elastic and belong to the element (shell.md); they do not enter the yield function.
 - **State** at an integration point: σ and the equivalent plastic strain ε̄p ≥ 0, which never
@@ -67,7 +72,7 @@ engineering plastic shear strain, Δγ12ᵖ = 2Δγ σ12. Plastic flow keeps the
 
 Isotropic hardening σy(ε̄p), in two forms in M1:
 
-- **Table** (ε̄pₖ, σyₖ), k = 0..K, K ≥ 1: ε̄p₀ = 0, ε̄pₖ strictly increasing, σyₖ > 0 and
+- **Table** (ε̄pₖ, σyₖ), k = 0..m, m ≥ 1: ε̄p₀ = 0, ε̄pₖ strictly increasing, σyₖ > 0 and
   non-decreasing. Validation rejects a table that breaks these rules. Between points, linear
   interpolation; the slope H = dσy/dε̄p at a table point is the slope of the segment that
   starts there.
@@ -142,8 +147,9 @@ derives it with the general return mapping in M2.
 ## Uniaxial check
 
 Under uniaxial stress (σ22 = σ12 = 0), σ̄ = |σ11|, so a uniaxial material-point test
-reproduces the hardening curve: at every plastic step σ11 = σy(ε̄p), and ε̄p equals the
-accumulated plastic strain ε11ᵖ. The plastic strain ratio is Δε22ᵖ/Δε11ᵖ = −1/2 (r = 1).
+reproduces the hardening curve: at every plastic step |σ11| = σy(ε̄p), and ε̄p equals
+Σ|Δε11ᵖ|, which is |ε11ᵖ| when the load does not reverse, in tension or in compression. The
+plastic strain ratio is Δε22ᵖ/Δε11ᵖ = −1/2 (r = 1).
 
 The driver prescribes Δε11 in each step and finds Δε22 such that σ22 = 0, for example with a
 secant iteration to |σ22| ≤ 10⁻⁹ σy, and with Δγ12 = 0.
@@ -157,25 +163,41 @@ illustrative, not a real material:
 |---|---|---|---|---|
 | σy (MPa) | 300 | 340 | 400 | 480 |
 
+Case F uses Swift hardening instead, with K = 550 MPa, ε0 = 0.01 and n = 0.22, also
+illustrative.
+
 Each case applies Δε in one step from the state (σn, ε̄pn). The values come from
-`tools/refcalc/fs_004_theory_m1.py`, which computes them in two independent ways: the scalar
-equation above, solved by bisection to machine precision, and Newton's method on the full
-closest-point residual in (σ, Δλ) with the von Mises gradient. The two agree to 4·10⁻¹⁶
-relative. An implementation should match to 10⁻¹² relative.
+`tools/refcalc/fs_004_theory_m1.py`, which computes the plastic cases in two independent
+ways: the scalar equation above, solved by bisection to machine precision, and Newton's
+method on the full closest-point residual in (σ, Δλ) with the von Mises gradient. The two
+agree to 10⁻¹⁵ relative, and their plastic multipliers satisfy Δγ = 3Δλ/(2σ̄). The elastic
+case D is checked by applying C⁻¹ to the stress change. An implementation should match to
+10⁻¹² relative.
 
 | Case | σn (MPa) | ε̄pn | Δε |
 |---|---|---|---|
 | A: first yield, within one segment | (0, 0, 0) | 0 | (0.004, −0.001, 0.003) |
 | B: crosses the table point at 0.01 | (0, 0, 0) | 0 | (0.02, −0.005, 0.01) |
 | C: from a prestrained state | (250, 120, 60) | 0.03 | (−0.002, 0.006, −0.004) |
+| D: elastic, from a prestrained state | (250, 120, 60) | 0.03 | (0.0005, 0, 0) |
+| E: beyond the last table point | (470, 0, 0) | 0.19 | (0.03, −0.015, 0) |
+| F: Swift hardening | (0, 0, 0) | 0 | (0.01, 0.002, 0.004) |
 
 | Case | σn+1 (MPa) | Δε̄p | Δε33 | Δγ (1/MPa) |
 |---|---|---|---|---|
 | A | (308.893558792542, 60.3891265382656, 74.5513296762829) | 0.00289494821886064 | −0.00221505129688137 | 1.39367905993406·10⁻⁵ |
 | B | (379.958458956891, 100.404076072150, 55.9108765769482) | 0.0196740566463229 | −0.0139789395390687 | 8.32444632077573·10⁻⁵ |
 | C | (125.240419357341, 406.740559202060, −63.7230445459446) | 0.00487486174061892 | −0.00365569260596069 | 1.93799480009748·10⁻⁵ |
+| D | (362.3046875, 151.4453125, 60) | 0 | −1.94444444444444·10⁻⁴ | 0 |
+| E | (490.396298933587, −0.434727011618081, 0) | 0.0299008879221518 | −0.0149575696055765 | 9.14188130321370·10⁻⁵ |
+| F | (265.707503375435, 164.892292653872, 25.2038026803907) | 0.0115312663181042 | −0.0110847154094063 | 7.31695301010805·10⁻⁵ |
 
-In every case σ̄(σn+1) = σy(ε̄pn + Δε̄p) to 10⁻¹⁵ relative.
+In every plastic case σ̄(σn+1) = σy(ε̄pn + Δε̄p) to 10⁻¹⁵ relative.
+
+- **D** is elastic because σ̄(σ*) = 331.859944319954 MPa lies below σy(0.03) = 370 MPa. It
+  lies above σy(0) = 300 MPa, so a yield check against σy(0) instead of σy(ε̄pn) fails it.
+- **E** ends at ε̄pn+1 = 0.219900887922152, beyond the table, on the continued last segment
+  (slope 1600/3 MPa).
 
 ## Pitfalls
 
@@ -194,6 +216,9 @@ In every case σ̄(σn+1) = σy(ε̄pn + Δε̄p) to 10⁻¹⁵ relative.
 
 ## References
 
+- Belytschko, T., Lin, J.I. & Tsay, C.-S. (1984). Explicit algorithms for the nonlinear
+  dynamics of shells. *Comput. Methods Appl. Mech. Eng.* 42:225–251. Appendix A, the element
+  frame.
 - Simo, J.C. & Taylor, R.L. (1986). A return mapping algorithm for plane stress
   elastoplasticity. *Int. J. Numer. Methods Eng.* 22:649–670.
 - Simo, J.C. & Hughes, T.J.R. (1998). *Computational Inelasticity*. Springer.
