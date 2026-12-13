@@ -1,11 +1,11 @@
 ---
 id: FS-005
 title: formsim-core
-status: In Progress
+status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-11T20:00:19Z'
-updated_date: '2026-12-13T08:23:54Z'
+updated_date: '2026-12-13T08:49:12Z'
 labels:
   - tier-a
   - lane-core
@@ -226,4 +226,6 @@ pub mod testing {
 2026-12-13 · Opus 5.5 (orchestrator) · Ready: FS-003 is Done (#6), so ADR-0005 and ADR-0003 are Accepted. A Work session runs it with implementer-a.
 
 2026-12-13 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-005-formsim-core. Agent: implementer-a.
+
+2026-12-13 · Opus 5.5 · formsim-core filled: `math` (Stress2, Strain2), `id` (define_id!, NodeId, ElemId, ToolId), `units`, `error` (CoreError), `par` (Adjacency, gather, ordered_sum, ordered_sum_n) and `testing` (SplitMix64, fd_gradient, fd_jacobian, check_gradient, check_jacobian); nalgebra, rayon, serde, thiserror and serde_json (dev) in the workspace dependencies · all 14 criteria met; 70 tests pass in tests/math.rs, id.rs, units.rs, par.rs, testing.rs and 1 doctest; cargo xtask check green · follow-up: (1) for FS-235: ordered_sum_n allocates one Vec of len/1024 chunk sums per call, a candidate if the benchmarks show it; (2) a helper in `testing` that runs a closure in pools of 1 and 16 threads would shorten each crate's determinism test (ADR-0005), a new task if wanted · open questions: none · `cargo test -p formsim-core`; `cargo xtask check -q`
 <!-- SECTION:NOTES:END -->
