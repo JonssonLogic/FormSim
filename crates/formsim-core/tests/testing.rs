@@ -228,6 +228,8 @@ fn small_entries_are_judged_against_the_largest_entry() {
     let mismatch = check_gradient(f, &[1000.0, 1.0 + 2e-3], &x, FdOptions::default())
         .expect_err("an error of 2e-3 exceeds 1e-3");
     assert_eq!(mismatch.col, 1);
+    // The scale is 1000 up to the rounding of the finite difference (about 3e-8), so the
+    // allowed error is 1e-3 within 1e-13; 1e-12 leaves room for that and nothing more.
     assert!((mismatch.allowed - 1e-3).abs() <= 1e-12, "{mismatch:?}");
 }
 
@@ -255,6 +257,8 @@ fn check_gradient_reports_the_worst_entry() {
     let mismatch = check_gradient(ring, &wrong, &X10, FdOptions::default())
         .expect_err("three wrong components passed");
     assert_eq!(mismatch.col, 3);
+    // Criterion 10's tolerance, 1e-6 of the largest entry (about 1); the finite differences
+    // at this point are within about 3e-11 of the derivatives.
     assert!((mismatch.error - 0.5).abs() <= 1e-6, "{mismatch:?}");
 }
 
@@ -353,6 +357,8 @@ fn check_jacobian_reports_row_and_column_of_a_wrong_entry() {
         check_jacobian(f, &jacobian, &x, FdOptions::default()).expect_err("a wrong entry passed");
     assert_eq!((mismatch.row, mismatch.col), (0, 2));
     assert_eq!(mismatch.analytic, 5.0);
+    // f_0 is linear in x2, so its difference is exact up to rounding (about 1e-10); 1e-6 is
+    // the default rtol at this scale (about 6).
     assert!(
         (mismatch.finite_difference - 2.0).abs() <= 1e-6,
         "{mismatch:?}"
