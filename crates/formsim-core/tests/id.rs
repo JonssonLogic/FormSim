@@ -142,6 +142,10 @@ fn overflow_message_names_the_type_and_the_index() {
 }
 
 /// A module that defines its own ID the way a crate without a serde dependency would.
+///
+/// The absolute path `::serde::…` needs no test here: formsim-core takes serde under another
+/// name (Cargo.toml), so `::serde` resolves neither in this test crate nor in formsim-core,
+/// whose own NodeId, ElemId and ToolId would stop it from compiling.
 mod elsewhere {
     // Shadow the names a careless expansion would use. If `define_id!` reached serde through
     // the relative path `serde::…`, or used the prelude's `Result`, the expansion below would

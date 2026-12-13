@@ -11,7 +11,8 @@ publish.workspace = true
 [dependencies]
 nalgebra.workspace = true
 rayon.workspace = true
-serde.workspace = true
+# serde, renamed so that `define_id!` cannot reach it as `::serde` (see the workspace table).
+serde_renamed.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
