@@ -9,7 +9,7 @@ FormSim's fast element mode (ADR-0006) builds on it.
 |---|---|---|
 | [Nodal variables](#nodal-variables-and-element-state) to [Reference values](#reference-values) | M1 | FS-105 |
 | The warping correction of Belytschko, Wong and Chiang (1992) ([below](#warping-and-the-bwc-correction)) | M2, written before FS-211 starts | FS-211 |
-| The physical hourglass stabilization of Belytschko and Leviathan (1994), which replaces the [hourglass control](#hourglass-control) of M1 | M2, once the paper is available | FS-211 |
+| The physical hourglass stabilization of Belytschko and Leviathan (1994), which replaces the [hourglass control](#hourglass-control) of M1 | M2, written before FS-211 starts | FS-211 |
 | The 2×2 mode with assumed transverse shear, the Lobatto option, the C0 triangle, mass and time step for every element type | M2, written before FS-211 starts | FS-211 to FS-213 |
 
 ## Nodal variables and element state
@@ -200,11 +200,15 @@ is not Q · q̇. With them, the forces are self-equilibrated and
 their defaults go into SPEC.md with the project schema (FS-101). The reference values below
 use 0.05.
 
-**Moduli:** M1 uses the elastic E and G. For elastic-plastic materials BLT use E = ½ Ĉαα, the
-mean of the in-plane tangent moduli, which needs the tangent that M1 does not compute
+**Moduli:** M1 uses the elastic E and G (the owner's decision of 2026-12-13, noted in
+ADR-0006). For elastic-plastic materials BLT use E = ½ Ĉαα, the mean of the in-plane tangent
+moduli, which needs the tangent that M1 does not compute
 ([material.md](material.md#return-mapping)). In plastic regions the elastic moduli resist
 hourglass modes more than BLT's tangent does; the hourglass energy
-([explicit.md](explicit.md#energies)) shows how much that matters.
+([explicit.md](explicit.md#energies)) shows how much that matters. Belytschko and Leviathan
+(1994, §6.3.4) note that the choice of moduli for the stabilizing forces has not been
+studied completely. They use the tangent, and in their elastic, perfectly plastic
+cylindrical panel the elastic modulus instead made little difference.
 
 **Hourglass energy** of the step: ΔEhg = Δt Σ Q̄ q̇ over the five modes, with
 Q̄ = (Qn + Qn+1)/2. The time loop reports it ([explicit.md](explicit.md#energies)).

@@ -6,6 +6,8 @@ way where one exists, and the script exits with status 1 if any pair disagrees:
 
 - material: the Simo-Taylor scalar equation solved by bisection, against Newton's method on
   the full closest-point residual in (sigma, dlambda); an elastic step through C and C^-1;
+  the tolerance of material.md against the step solved in 30 digits at the edges of the
+  convergence criterion;
 - element: the identities of B and tau; the frame of a rotated and translated copy against
   the rotated frame; the membrane hourglass rates of a rigid rotation against their closed
   form, and with the correction of Belytschko, Lin and Tsay (1984), eq. (B.11), against zero;
@@ -20,7 +22,8 @@ way where one exists, and the script exits with status 1 if any pair disagrees:
   discrete solution; the two forms of the variable-step update; the penalty bounce against
   its continuous limit;
 - O-grid: the node and element counts against the unique node positions and Euler's
-  formula, and the area against the exact inscribed polygon;
+  formula, the area against the exact inscribed polygon, and the rounding of N and M
+  against decimal rounding;
 - closest point: the region test of geometry.md against enumeration of the face, the edges
   and the vertices.
 
@@ -30,6 +33,7 @@ Run: python tools/refcalc/fs_004_theory_m1.py
 import math
 import random
 import sys
+from decimal import ROUND_HALF_UP, Decimal
 
 import numpy as np
 
@@ -179,6 +183,54 @@ def closest_point_newton(sn, epn, de, sy):
     return tuple(float(v) for v in s), dl, float(de33)
 
 
+def criterion_spread(sn, epn, de, sy):
+    """How far a return map that stops at material.md's criterion, |F| <= 1e-12 sy^2/3, can
+    lie from the root. The step is solved in 30 digits for F = 0 and for F = +-1e-12 sy^2/3.
+    Returns the largest relative change of sigma (normwise, then per nonzero component),
+    d ep, d eps33 and d gamma."""
+    e, nu = mp.mpf(E), mp.mpf(NU)
+    g = e / (2 * (1 + nu))
+    sn = [mp.mpf(x) for x in sn]
+    c = e / (1 - nu * nu)
+    st = (sn[0] + c * (de[0] + nu * de[1]), sn[1] + c * (nu * de[0] + de[1]), sn[2] + g * de[2])
+    a1t = (st[0] + st[1]) / mp.sqrt(2)
+    a2t = (st[1] - st[0]) / mp.sqrt(2)
+    c1, c2 = e / (3 * (1 - nu)), 2 * g
+
+    def state(dg):
+        a1, a2, a3 = a1t / (1 + c1 * dg), a2t / (1 + c2 * dg), st[2] / (1 + c2 * dg)
+        xi = a1 * a1 / 3 + a2 * a2 + 2 * a3 * a3
+        sig = ((a1 - a2) / mp.sqrt(2), (a1 + a2) / mp.sqrt(2), a3)
+        de33 = -(nu / e) * (sig[0] - sn[0] + sig[1] - sn[1]) - dg * (sig[0] + sig[1]) / 3
+        return sig, dg * mp.sqrt(2 * xi / 3), de33, xi
+
+    def root(shift):
+        def f(dg):
+            _, dep, _, xi = state(dg)
+            third = sy(epn + dep) ** 2 / 3
+            return xi / 2 - third - shift * mp.mpf("1e-12") * third
+
+        lo, hi = mp.mpf(0), mp.mpf("1e-6")
+        while f(hi) > 0:
+            hi *= 2
+        for _ in range(120):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if f(mid) > 0 else (lo, mid)
+        return (lo + hi) / 2
+
+    g0 = root(0)
+    s0, p0, t0, _ = state(g0)
+    spread = [mp.mpf(0)] * 5
+    for shift in (1, -1):
+        g1 = root(shift)
+        s1, p1, t1, _ = state(g1)
+        norm = mp.sqrt(sum((a - b) ** 2 for a, b in zip(s1, s0)) / sum(b * b for b in s0))
+        comp = max(abs(a - b) / abs(b) for a, b in zip(s1, s0) if b != 0)
+        new = (norm, comp, abs(p1 - p0) / p0, abs(t1 - t0) / abs(t0), abs(g1 - g0) / g0)
+        spread = [max(a, b) for a, b in zip(spread, new)]
+    return [float(x) for x in spread]
+
+
 def material():
     print("== material.md: plane-stress von Mises steps (E = 207000 MPa, nu = 0.28)")
     cases = [
@@ -220,6 +272,16 @@ def material():
         check(f"case {name} yield condition", yield_dev <= 1e-15)
         print(f"  method 2 differs by {max(devs):.1e} relative; yield condition {yield_dev:.1e}")
         worst = max(worst, *devs)
+        # material.md's tolerance: what an implementation stopping at the criterion may differ
+        sp = criterion_spread(sn, epn, de, sy)
+        check(f"case {name}: stopping at the criterion stays within 1e-12 (normwise sigma,"
+              f" relative d ep, d eps33, d gamma)", max(sp[0], sp[2], sp[3], sp[4]) <= 1e-12)
+        print(f"  stopping at |F| = 1e-12 sy^2/3 moves sigma {sp[0]:.1e} normwise"
+              f" ({sp[1]:.1e} per component), d ep {sp[2]:.1e}, d eps33 {sp[3]:.1e},"
+              f" d gamma {sp[4]:.1e}")
+        if name == "E":
+            check("case E: per component, stopping at the criterion moves sigma beyond 1e-12",
+                  sp[1] > 1e-12)
         if name == "E":
             check("case E ends beyond the table", epn + dep1 > TABLE_EP[-1])
             print(f"  ep_n+1 = {epn + dep1:.15g}, beyond the last table point 0.2")
@@ -637,6 +699,11 @@ def round_half_away(x):
     return math.floor(x + 0.5) if x >= 0 else -math.floor(-x + 0.5)
 
 
+def round_half_up_decimal(x):
+    """The same rule by a second method: the exact decimal value of x, ROUND_HALF_UP."""
+    return int(Decimal(x).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
 def ogrid(radius, h):
     """The O-grid of mesh.md, "Circle", with its node and element numbering."""
     s = radius / 2
@@ -711,9 +778,12 @@ def mesh():
         check(f"R {radius}: Euler's formula for a disc", len(pts) - len(edges) + len(elems) == 1)
         check(f"R {radius}: every corner Jacobian positive", jr > 0)
         close(f"R {radius}: area against the inscribed polygon", area, exact, rel=1e-12)
+        nx = (2 * radius / 2 + math.pi * radius / 2) / (2 * h)
+        mx = (radius - radius / 2) / h
+        check(f"R {radius}: N and M rounded half away from zero (decimal ROUND_HALF_UP)",
+              n == max(2, round_half_up_decimal(nx)) and m == max(1, round_half_up_decimal(mx)))
         ties = []
-        for name, x in (("N", (2 * radius / 2 + math.pi * radius / 2) / (2 * h)),
-                        ("M", (radius - radius / 2) / h)):
+        for name, x in (("N", nx), ("M", mx)):
             if x - math.floor(x) == 0.5:
                 ties.append(f"{name}: {x} rounds to {round_half_away(x)}")
         print(f"  R = {radius}, h = {h}: N = {n}, M = {m}, {len(pts)} nodes, {len(elems)} elements"

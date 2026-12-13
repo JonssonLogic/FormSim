@@ -66,3 +66,10 @@ correction in M2 together with the accurate mode, once the paper is available. A
 hourglass control of Belytschko, Lin and Tsay (1984), with their correction of the membrane
 hourglass rates of warped elements, and that FS-211 brings the physical stabilization of
 Belytschko and Leviathan (1994) in M2, together with the Belytschko–Wong–Chiang correction.
+In the same pull request the owner accepted the two places where `docs/theory/shell.md`
+departs from that paper's printed scheme:
+- **Conjugate moments.** The membrane hourglass forces get the moments zw Qᴹy and −zw Qᴹx,
+  which make the hourglass forces self-equilibrated. BLT do not have them.
+- **Elastic moduli.** M1 uses the elastic E and G in plastic regions, where BLT use the tangent
+  ½Ĉαα, which M1 does not compute. Belytschko and Leviathan (1994, §6.3.4) found that the
+  elastic modulus made little difference in their plastic test.

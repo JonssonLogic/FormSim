@@ -171,8 +171,15 @@ Each case applies Δε in one step from the state (σn, ε̄pn). The values come
 ways: the scalar equation above, solved by bisection to machine precision, and Newton's
 method on the full closest-point residual in (σ, Δλ) with the von Mises gradient. The two
 agree to 10⁻¹⁵ relative, and their plastic multipliers satisfy Δγ = 3Δλ/(2σ̄). The elastic
-case D is checked by applying C⁻¹ to the stress change. An implementation should match to
-10⁻¹² relative.
+case D is checked by applying C⁻¹ to the stress change.
+
+**Tolerance.** An implementation should match to 10⁻¹²: the stress normwise,
+|σ − σref| ≤ 10⁻¹² |σref| with the Euclidean norm of (σ11, σ22, σ12), and Δε̄p, Δε33 and Δγ
+each relative. Case D's zeros are exact. The script checks that this holds for a return map
+that stops anywhere within the convergence criterion: it moves the stress at most 4.9·10⁻¹³
+normwise and the scalars at most 7.5·10⁻¹³. Component by component the stress cannot be held
+to 10⁻¹²: E's σ22 = −0.43 MPa is a near-cancellation, which stopping within the criterion
+moves by up to 1.2·10⁻¹¹ relative.
 
 | Case | σn (MPa) | ε̄pn | Δε |
 |---|---|---|---|

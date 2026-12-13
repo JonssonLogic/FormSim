@@ -75,7 +75,8 @@ equation.
 - **Small meshes and distorted elements** raise ωmax Ls/c a few per cent above 2
   ([Reference values](#reference-values)). At the factor 0.9, ωmax Δt is 1.83 for a free
   2 × 2 mesh of squares and 1.90 for a 2 × 2 mesh of 45° parallelograms, still below 2.
-- **A single free element is the exception.** Its dilatation mode has ω = 2√(1 + ν) c/Ls,
+- **A single free element is the exception.** A single free square's dilatation mode has
+  ω = 2√(1 + ν) c/Ls,
   so at the factor 0.9 and ν = 0.28, ωΔt = 2.04, and the amplitude grows by a factor of 1.46
   per step ([Pitfalls](#pitfalls)).
 
@@ -127,9 +128,14 @@ For each blank node a and each tool T:
    ([geometry.md](geometry.md#bounding-volume-hierarchy)). The query returns the closest
    point p, its feature (a vertex, an edge or the face of a triangle) and the contact
    normal n of the feature ([geometry.md](geometry.md#normals)), oriented from the tool
-   toward the blank. The query radius is t0: a node farther away on the contact side has
-   g > t0/2, and a node cannot get that far behind the surface without step 3 stopping the
-   run first, because it moves far less than t0 in a step.
+   toward the blank. The query radius is t0:
+   - A node farther away on the contact side has g > 0 whenever x − p lies within 60° of n.
+     At a face, x − p is parallel to n, so g > t0/2. At an edge, the angle is at most half
+     the angle between the two face normals, so the condition holds when they differ by less
+     than 120°. At a sharper feature, such as a knife edge or a sharp vertex, a node between
+     t0 and 2t0 away can have g < 0 and go unseen; tool meshes rarely have one.
+   - A node cannot get that far behind the surface without step 3 stopping the run first,
+     because it moves far less than t0 in a step.
 2. **Open boundary:** if the feature lies on the tool surface's boundary (a boundary edge, or
    a vertex on one), the node has no contact with T. The surface ends there, and the side of
    a point beside it is not defined ([geometry.md](geometry.md#normals)).
