@@ -1,0 +1,112 @@
+---
+id: FS-102
+title: Results container v0 and its memory-mapped reader
+status: To Do
+assignee: []
+created_date: '2026-12-13T18:07:49Z'
+updated_date: '2026-12-13T18:09:26Z'
+labels:
+  - tier-a
+  - lane-results
+  - contract
+milestone: m-1
+dependencies:
+  - FS-005
+ordinal: 102000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The binary container behind `.fsres` (results) and `.fsstate` (blank states), in `formsim-results`: a writer that appends records while a run goes on, on its own thread, and a memory-mapped reader that reads them without copying, also from a file that a crash cut short (R-EXP-03). It also defines the M1 forming content (the mesh, the states and the histories that the explicit solver writes) and the derived thinning and thickness strain. The container is a contract: the implementer designs the layout within the requirements below, writes ADR-0010 with "Needs owner: yes" and a byte-level format reference, and the merge waits for the owner's approval. FS-106 writes through it, FS-109 and FS-113 display what it reads, and FS-244 adds the `BlankState` content of `.fsstate` in M2.
+
+**Requirements:** R-EXP-03 (readable up to the last state before a crash), R-EXP-02 (the same run writes the same bytes), R-RES-03 (thinning and thickness, derived).
+
+**Owned paths:** `crates/formsim-results/` (all of it); `docs/decisions/0010-results-container-v0.md` and its row in `docs/decisions/README.md`; `docs/formats/results.md` (new); `CHANGELOG.md`, one line; in the root `Cargo.toml`, `[workspace.dependencies]` only (memmap2, bytemuck and, if used, lz4_flex, which ADR-0003 allows for this crate); `Cargo.lock`.
+
+**Contracts:** the `.fsres`/`.fsstate` container, version 0, new, recorded in ADR-0010 (Needs owner: yes). The pull request carries the `contract` label.
+
+**Theory:**
+- ARCHITECTURE.md: "Contracts" (magic string and format version), "The process model" (several operations and mesh epochs), "Threads and determinism" (one writer thread with a bounded queue), "Precision and units" (f32 results, f64 states), "Error handling" (solver failures keep every state written).
+- ADR-0005: f32 stored results, f64 `.fsstate`, the derived variables thinning (t0 − t)/t0 and ε3 = ln(t/t0).
+- `docs/theory/explicit.md#output` and `#energies`: what M1 writes.
+
+**Interface:** the implementer designs the API, and ADR-0010 fixes the file layout. FS-106 and FS-111 need this shape; names may change:
+
+```rust
+/// Appends records on a background thread with a bounded queue.
+pub struct ResultsWriter { /* ... */ }
+impl ResultsWriter {
+    pub fn create(path: &Path, header: Header) -> Result<Self, ResultsError>;
+    /// Blocks only while the queue is full. An error of the writer thread comes back from
+    /// this call or a later one, or from finish(); it is never lost.
+    pub fn write_state(&mut self, state: StateRecord) -> Result<(), ResultsError>;
+    pub fn write_history(&mut self, rows: HistoryRecord) -> Result<(), ResultsError>;
+    pub fn finish(self) -> Result<WriteSummary, ResultsError>;
+}
+
+/// A memory-mapped results file; arrays are borrowed from the map, not copied.
+pub struct Results { /* ... */ }
+impl Results {
+    pub fn open(path: &Path) -> Result<Self, ResultsError>;
+    pub fn n_states(&self) -> usize;
+    pub fn state(&self, index: usize) -> StateView<'_>;   // &[f32] slices into the map
+    /// Bytes after the last complete, valid record (0 for a file closed normally).
+    pub fn ignored_bytes(&self) -> u64;
+}
+
+pub fn thinning(t0: &[f32], t: &[f32], out: &mut [f32]);           // (t0 − t)/t0
+pub fn thickness_strain(t0: &[f32], t: &[f32], out: &mut [f32]);   // ln(t/t0)
+/// The area-weighted mean of the adjacent elements' values, per node.
+pub fn nodal_mean(elements: &[[NodeId; 4]], areas: &[f32], values: &[f32], out: &mut [f32]);
+```
+
+The container:
+- starts with a magic string and a format version; a reader rejects versions it does not know;
+- is a sequence of records, each with its type, its length and a checksum of its payload (CRC-32 written in the crate, or another check the ADR names; no new dependency without the owner);
+- aligns every array so that the reader can view it as `&[f32]` or `&[f64]` with bytemuck, without copying;
+- holds several operations and mesh epochs (a mesh and the states written on it); version 1 of FormSim writes one operation and one epoch per file;
+- holds f32 arrays (results) and f64 arrays (`.fsstate`);
+- contains no timestamp, no path and nothing else that differs between two runs of the same model, so the same run gives the same bytes;
+- may compress arrays with lz4_flex; if it does, the layout says so per array.
+
+The M1 forming content, defined in `docs/formats/results.md` (explicit.md#output):
+- **Mesh:** the node coordinates at t = 0, the elements (four node IDs each), the initial thickness t0, the number of integration points.
+- **States:** the time, the node coordinates, the element thickness, the in-plane stress (σ11, σ22, σ12) and ε̄p at every integration point, the transverse shear stresses (σ23, σ31) per element, and each tool's position.
+- **Histories:** the time, the time step, Ekin, Eint, Ehg, Ec, Wtool, Wext and the balance error (explicit.md#energies), and each tool's force and stroke.
+
+**Pitfalls:**
+- A record is complete only when all its bytes and its checksum are on disk: the reader checks the length and the checksum before it hands out a view, and stops at the first record that fails either.
+- memmap2's `Mmap::map` is unsafe because another process may change the file; the writer never rewrites written bytes (append only), and the `unsafe` block says so in a `// SAFETY:` comment.
+- The writer thread must not swallow I/O errors: keep the first error and return it from the next call and from `finish()`. Dropping a writer without `finish()` must not panic.
+- A bounded queue (for example `std::sync::mpsc::sync_channel`) makes the time loop wait only when the disk falls behind; an unbounded one hides that and grows memory.
+- f32 has 24 bits of mantissa: store results as f32 only after the solver's f64 work, never feed them back into the solver.
+- Byte order: little-endian, stated in the format reference.
+
+**Out of scope:** the `BlankState` content of `.fsstate` (FS-244); the derived variables of FS-402 (strains at the surfaces, major and minor strain); exporters (FS-407); the forming limit zones (FS-405).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A file with a mesh, 5 states and 100 history rows, filled with values from SplitMix64 (seed 1), reads back bit for bit, f32 and f64 arrays alike, and every array the reader returns is a slice into the memory map
+- [ ] #2 Truncation (R-EXP-03): the round-trip file cut at every byte offset from 0 to its full length never panics; a cut inside the header gives an error that says the file is incomplete, and every later cut opens, gives exactly the complete records and reports the remaining bytes as ignored
+- [ ] #3 A flipped bit in the payload of state 3 makes the reader stop before state 3 and report the ignored bytes; states 0 to 2 still read bit for bit
+- [ ] #4 A file with a wrong magic string or an unknown format version is rejected with an error that names what was found and what is supported
+- [ ] #5 Writing the same records twice gives byte-identical files, and the file contains no timestamp or path
+- [ ] #6 Every array starts at an offset aligned for its type (4 bytes for f32, 8 for f64, or more as the ADR states), checked over every array of the round-trip file
+- [ ] #7 The writer's errors reach the caller: with a destination that fails after N bytes (a test sink), the error comes back from a later write or from finish(), never as a panic and never dropped; with a sink that blocks, the producer blocks once the queue holds its capacity
+- [ ] #8 The M1 forming content of docs/formats/results.md (mesh, states, histories) is written and read back field by field, for a mesh of 3 elements with 7 integration points and 2 tools
+- [ ] #9 thinning and thickness_strain give 0.2 and ln 0.8 = -0.2231435513 for t0 = 1, t = 0.8, within 1e-7 relative (f32); nodal_mean on two elements with areas 1 and 3 and values 0.125 and 0.375 gives the shared nodes 0.3125 exactly and the other nodes their element's value
+- [ ] #10 ADR-0010 (Needs owner: yes) records the layout, the checksum and the options weighed (for example a custom container, a zip of npy arrays, HDF5); docs/formats/results.md specifies the layout byte by byte, enough to write a reader in another language
+- [ ] #11 cargo xtask check passes
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Acceptance tests pass, with the evidence in the pull request
+- [ ] #2 cargo xtask check is green
+- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [ ] #4 Public items documented; the theory chapter updated if a formula changed
+- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+<!-- DOD:END -->

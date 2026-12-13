@@ -1,0 +1,141 @@
+---
+id: FS-107
+title: STL import, triangle mesh and bounding-volume hierarchy
+status: To Do
+assignee: []
+created_date: '2026-12-13T18:08:09Z'
+updated_date: '2026-12-13T18:09:32Z'
+labels:
+  - tier-b
+  - lane-geometry
+milestone: m-1
+dependencies:
+  - FS-005
+ordinal: 107000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Rigid tools as triangle meshes in `formsim-geom`: reading binary and ASCII STL files with the unit the user states, welding equal vertices, the face normals and the pseudo-normals of edges and vertices, the bounding-volume hierarchy, and the closest-point query that contact uses (`docs/theory/geometry.md`). FS-112's contact pass queries it for every blank node and tool in every time step, so the query is hot code. The scaffold (`FS-107: Scaffold`) holds the types, the signatures and the acceptance tests; the work is the function bodies and a benchmark.
+
+**Requirements:** R-GEO-03 (STL import; the user states the unit), R-GEO-06 (STL tools get their vertex normals from the facets; the crease angle comes with FS-222).
+
+**Owned paths:** `crates/formsim-geom/src/stl.rs`, `trimesh.rs`, `closest.rs` and `bvh.rs` (the function bodies, and private helpers in these files); `crates/formsim-geom/benches/` (new) with its `[[bench]]` entry and the criterion dev-dependency in `crates/formsim-geom/Cargo.toml`; in the root `Cargo.toml`, a criterion entry under `[workspace.dependencies]` if FS-104 has not added it; `Cargo.lock`; `CHANGELOG.md`, one line. `crates/formsim-geom/tests/` may gain tests, but the scaffold's tests are only un-ignored, never changed.
+
+**Contracts:** none (`.fsgeo` comes with FS-221).
+
+**Theory:** `docs/theory/geometry.md`, every section from "STL import" to "Pitfalls"; `docs/theory/explicit.md#contact-in-m1` for how contact uses the query (the radius, the open boundary, the knife-edge limit of FS-006's note 9).
+
+**Interface:** the scaffold, merged before this task is Ready (names as merged):
+
+```rust
+// stl.rs
+pub enum LengthUnit { Millimetre, Metre, Inch }
+impl LengthUnit { pub fn to_mm(self) -> f64; }  // 1, 1000, 25.4
+pub struct ImportReport {
+    pub binary: bool,
+    pub triangles_read: usize,
+    pub degenerate_removed: usize,
+    pub triangles: usize,
+    pub vertices: usize,
+    pub boundary_edges: usize,
+    /// Facets whose stored normal points against the right-hand-rule normal.
+    pub flipped_facet_normals: usize,
+    /// Edges whose two face normals are more than 120° apart, where contact can miss a node.
+    pub sharp_edges: usize,
+}
+pub struct StlImport { pub mesh: TriMesh, pub report: ImportReport }
+/// No default unit: the caller states it (R-GEO-03).
+pub fn read_stl(bytes: &[u8], unit: LengthUnit) -> Result<StlImport, GeomError>;
+
+// trimesh.rs
+formsim_core::define_id!(VertexId, "A vertex of a triangle mesh.");
+formsim_core::define_id!(TriId, "A triangle of a triangle mesh.");
+/// What welding did: the triangles read and the degenerate ones removed.
+pub struct WeldReport { pub triangles_read: usize, pub degenerate_removed: usize }
+pub struct TriMesh { /* vertices, triangles, normals, edges: private */ }
+impl TriMesh {
+    /// Welds the f32 corners as geometry.md#welding says, then scales by `scale` to mm.
+    pub fn from_f32_corners(corners: &[[[f32; 3]; 3]], scale: f64) -> Result<(TriMesh, WeldReport), GeomError>;
+    /// Checks the edges (manifold, consistently oriented) and computes the normals.
+    pub fn new(vertices: Vec<Vec3>, triangles: Vec<[VertexId; 3]>) -> Result<TriMesh, GeomError>;
+    pub fn vertices(&self) -> &[Vec3];
+    pub fn triangles(&self) -> &[[VertexId; 3]];
+    pub fn face_normal(&self, t: TriId) -> Vec3;
+    /// The contact normal of a feature of triangle t (geometry.md#normals).
+    pub fn feature_normal(&self, t: TriId, feature: Feature) -> Vec3;
+    /// A boundary edge, or a vertex on one.
+    pub fn on_boundary(&self, t: TriId, feature: Feature) -> bool;
+    pub fn boundary_edges(&self) -> usize;
+    /// L of geometry.md: the diagonal of the bounding box.
+    pub fn bbox_diagonal(&self) -> f64;
+    /// Every triangle reversed and every normal negated (the project's flip).
+    pub fn flipped(&self) -> TriMesh;
+}
+
+// closest.rs
+/// Edge k runs from corner k to corner (k + 1) mod 3; vertex k is corner k.
+pub enum Feature { Face, Edge(u8), Vertex(u8) }
+pub struct ClosestPoint { pub triangle: TriId, pub point: Vec3, pub distance_squared: f64, pub feature: Feature }
+/// Ericson's region test (geometry.md#closest-point-on-a-triangle).
+pub fn closest_on_triangle(x: Vec3, a: Vec3, b: Vec3, c: Vec3) -> (Vec3, f64, Feature);
+/// Over all triangles, with geometry.md's candidate and tie rules; None without a candidate.
+pub fn closest_brute_force(mesh: &TriMesh, x: Vec3, radius: f64) -> Option<ClosestPoint>;
+
+// bvh.rs
+pub struct Bvh { /* flat node array in depth-first order */ }
+impl Bvh {
+    pub fn build(mesh: &TriMesh) -> Bvh;
+    /// The same result as closest_brute_force, bit for bit.
+    pub fn closest(&self, mesh: &TriMesh, x: Vec3, radius: f64) -> Option<ClosestPoint>;
+}
+
+// error.rs
+pub enum GeomError {
+    Parse { line: usize, message: String },
+    NotFinite { triangle: usize },
+    Empty,
+    NonManifoldEdges { edges: Vec<(VertexId, VertexId)> },
+    InconsistentEdges { edges: Vec<(VertexId, VertexId)> },
+}
+```
+
+**Benchmark:** `benches/closest.rs` with criterion: queries at radius t0 against a tessellated sphere of about 20 000 triangles; the pull request records the numbers as the baseline (FS-235).
+
+**Pitfalls:** those of `docs/theory/geometry.md#pitfalls`, and:
+- Parse ASCII numbers as f32 (`str::parse::<f32>` rounds correctly), so that ASCII and binary files weld the same way.
+- Welding sorts with `f32::total_cmp` after −0.0 became +0.0; never a hash map, whose order is not fixed.
+- The edge list comes from sorting the undirected edges; the same sort finds non-manifold and inconsistent edges.
+- Box distances use squared distances throughout; compare squared distances with r², and r may be infinite.
+- The query allocates nothing: an explicit stack of fixed size (the tree depth is at most about 2 log2 of the triangle count) instead of a `Vec` per call.
+
+**Out of scope:** OBJ and `.fsgeo` (FS-221), Nagata patches and creases (FS-222), candidate lists and the tool-frame search with Newton projection (FS-223), automatic orientation toward the blank (R-GEO-08, FS-504).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Format by size (geometry.md#stl-import): a binary file whose header starts with "solid" reads as binary; ASCII files read as ASCII; a file whose size is not 84 + 50n is parsed as ASCII, and text that is not STL gives GeomError::Parse with its line number
+- [ ] #2 A cube of 12 triangles (36 corners), as binary and as ASCII: 8 vertices, 12 triangles, 0 boundary edges, the same mesh from both, vertex IDs in the order of first appearance (triangle order, then corner order), and vertex normals (±1, ±1, ±1)/√3 within 1e-15 relative
+- [ ] #3 Units: the same file read in mm, m and inch gives each coordinate as (x as f64)·1, ·1000 and ·25.4 of the f32 value, bit for bit; read_stl has no default unit (R-GEO-03)
+- [ ] #4 Welding: -0.0 and +0.0 weld into one vertex; corners that differ in the last bit of their f32 do not weld; triangles with two corners welded into one, or with zero area in f64, are removed and counted, and the remaining triangles keep their file order
+- [ ] #5 Errors: a NaN or infinite coordinate gives NotFinite naming the triangle in file order; an edge of three triangles gives NonManifoldEdges and two triangles running along an edge in the same direction give InconsistentEdges, each listing the edge; a file with no triangles left gives Empty
+- [ ] #6 Report: an open square of two triangles has 4 boundary edges; facets whose stored normal points against the right-hand-rule normal count as flipped; an edge whose face normals are more than 120° apart counts as sharp, and one at 119° does not
+- [ ] #7 Normals (geometry.md#normals): face normals by the right-hand rule; an interior edge gets the normalised sum of its two face normals and a boundary edge its face normal; at (0, 0, 0), where triangles to (2, 0, 0), (0, 1, 0) and (-1, -1, 1) meet with angles 90°, 125.26° and 125.26°, the vertex normal is the angle-weighted (0.300193840300891, 0.300193840300891, 0.9054100267231451) (computed by the orchestrator), within 1e-14 relative, not the area-weighted or unweighted mean
+- [ ] #8 closest_on_triangle gives the feature, the point and the squared distance of all 14 cases of geometry.md#reference-values (the symmetric and the scalene triangle) within 1e-14 relative, or 1e-15 absolute where the value is 0
+- [ ] #9 Bvh::closest equals closest_brute_force bit for bit (triangle, point, squared distance, feature) for 10 000 random points (SplitMix64 seed 1) around a tessellated sphere and a random open surface with radii 0.05 L, 0.5 L and infinite; a point at squared distance exactly 1 is found with radius 1 and not with radius 1 - 1e-12; a point above the shared edge of two triangles gets the lower triangle index
+- [ ] #10 Bvh::build follows geometry.md#bounding-volume-hierarchy: leaves of at most 4 triangles, boxes enlarged by η = 1e-9 L, the split along the longest axis of the centroid box (x before y before z on ties), triangles sorted by centroid and then index with ⌊n/2⌋ to the left; building twice gives identical node arrays
+- [ ] #11 feature_normal returns the face normal for Feature::Face and the pseudo-normal for edges and vertices; on_boundary is true for a boundary edge and for a vertex on one, and false for faces and interior features
+- [ ] #12 flipped() reverses every triangle and negates every face, edge and vertex normal; flipping twice gives back the original mesh
+- [ ] #13 cargo xtask check passes
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Acceptance tests pass, with the evidence in the pull request
+- [ ] #2 cargo xtask check is green
+- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [ ] #4 Public items documented; the theory chapter updated if a formula changed
+- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+<!-- DOD:END -->

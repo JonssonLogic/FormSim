@@ -45,7 +45,7 @@ or through the Python package.
 | R-GEO-03 | Import STL and OBJ; the user confirms the unit of an STL file | Import tests | FS-107 (STL); OBJ: – |
 | R-GEO-04 | Import several files into one project at once | Import test with several files | FS-522 |
 | R-GEO-05 | Roles (blank, die, punch 1..n, blankholder 1..n, target part) are assigned only by explicit selection, never inferred from file, body or face names | Renaming every file and body changes no role | FS-101, FS-512, FS-522 |
-| R-GEO-06 | Tool surfaces from `.fsgeo` carry exact CAD normals at their vertices, with vertices duplicated across sharp edges and a weld map. STL and OBJ tools, which carry no CAD normals, get vertex normals from their facets, with edges sharper than a crease angle kept sharp | Normals agree with the analytic surface on test geometry | FS-221, FS-222, FS-513, FS-521 |
+| R-GEO-06 | Tool surfaces from `.fsgeo` carry exact CAD normals at their vertices, with vertices duplicated across sharp edges and a weld map. STL and OBJ tools, which carry no CAD normals, get vertex normals from their facets, with edges sharper than a crease angle kept sharp | Normals agree with the analytic surface on test geometry | FS-107 (STL), FS-221, FS-222, FS-513, FS-521 |
 | R-GEO-07 | The blank outline is read with its holes | A plate with holes keeps its holes through import and meshing | FS-241, FS-513, FS-521 |
 | R-GEO-08 | Tool normals are oriented toward the blank automatically, shown for a visual check, and can be flipped | A model with flipped normals is corrected and flagged | FS-504, FS-522 |
 | R-GEO-09 | Tools may be given in the closed (part) position or the open position; in the closed case, travel and start positions are computed | A synthetic closed model gets the right travel | FS-504 |
@@ -61,7 +61,7 @@ or through the Python package.
 
 | ID | Requirement | Verified by | Tasks |
 |---|---|---|---|
-| R-MAT-01 | Plane-stress elastoplasticity, integrated in the corotational material frame | Material-point tests; single-element tests | FS-104, FS-203 |
+| R-MAT-01 | Plane-stress elastoplasticity, integrated in the corotational material frame | Material-point tests; single-element tests | FS-104, FS-105, FS-203, FS-207 |
 | R-MAT-02 | Yield criteria: von Mises, Hill48 (from r-values or from yield stresses) and Barlat Yld89 | Reference values of yield stresses, r-values and gradients from the material theory chapter | FS-104, FS-201, FS-202 |
 | R-MAT-03 | Isotropic hardening: tabulated, Swift, Voce, Hockett–Sherby and Swift–Voce, with a stated rule for strains beyond a table | Reference values of each law; uniaxial tension reproduces the BH250 curve | FS-104, FS-204 |
 | R-MAT-04 | A rolling direction: material axes set at the start and rotated with the in-plane polar rotation | Off-axis single-element tests | FS-207 |
@@ -96,9 +96,9 @@ or through the Python package.
 
 | ID | Requirement | Verified by | Tasks |
 |---|---|---|---|
-| R-RES-01 | Displacement magnitude and X, Y, Z for all states, with animation | Viewer and derived-variable tests | FS-109, FS-402, FS-403 |
+| R-RES-01 | Displacement magnitude and X, Y, Z for all states, with animation | Viewer and derived-variable tests | FS-109, FS-113, FS-402, FS-403 |
 | R-RES-02 | Major and minor strain at the mid, top and bottom surfaces, and the larger of top and bottom | Unit tests; ε1 + ε2 + ε3 ≈ 0 | FS-402 |
-| R-RES-03 | Thinning in %, thickness, von Mises stress and plastic strain | Unit tests of the derived variables | FS-109, FS-402 |
+| R-RES-03 | Thinning in %, thickness, von Mises stress and plastic strain | Unit tests of the derived variables | FS-109, FS-113, FS-402 |
 | R-RES-04 | A forming limit diagram: the Keeler forming limit curve; the zones Crack, Risk of crack, Severe thinning, Safe, Wrinkle tendency, Wrinkle, Severe wrinkle and Insufficient stretch; the area per zone in %; a zone fringe on the part. Its parameters (n, K or t, R, the safety margin and the thinning limits) can be changed in the viewer without a rerun | Zone probe points from the formability theory chapter | FS-405 |
 | R-RES-05 | Energy curves: kinetic, internal, sliding and total, and their sum as an energy-balance check | Curves match the solver's histories | FS-234, FS-404 |
 | R-RES-06 | Added mass in grams and as a percentage of the blank's mass | A hand calculation | FS-232, FS-404 |
@@ -128,7 +128,7 @@ take the STEP/IGES route.
 | R-UX-01 | Every refusal is a dialog that gives the cause and the fix | Review of every user-facing error (definition of done, item 7) | every UI task |
 | R-UX-02 | Decimal input accepts both a comma and a point | Input tests | FS-502 |
 | R-UX-03 | Units are always shown, in mm, tonne, s, N and MPa | Review of every displayed value | FS-401, FS-404, FS-502 |
-| R-UX-04 | The UI is in English, and every UI string is in one table, so that a translation can be added | No UI string outside the table | FS-109, FS-502 |
+| R-UX-04 | The UI is in English, and every UI string is in one table, so that a translation can be added | No UI string outside the table | FS-111, FS-113, FS-502 |
 
 ### R-API: Scripting
 

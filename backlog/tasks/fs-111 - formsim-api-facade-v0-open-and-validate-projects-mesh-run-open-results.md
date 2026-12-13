@@ -1,0 +1,85 @@
+---
+id: FS-111
+title: 'formsim-api facade v0: open and validate projects, mesh, run, open results'
+status: To Do
+assignee: []
+created_date: '2026-12-13T18:08:17Z'
+updated_date: '2026-12-13T18:09:37Z'
+labels:
+  - tier-a
+  - lane-api
+  - contract
+milestone: m-1
+dependencies:
+  - FS-101
+  - FS-102
+  - FS-103
+  - FS-106
+  - FS-107
+ordinal: 111000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The first version of `formsim-api`, the engine facade that the command line, the app and later the Python package call, and nothing else (R-API-01, ADR-0002): open a project folder and validate it, with diagnostics that give a message ID, the cause and the fix; mesh the blank with its quality report and time-step estimate; run the forming operation in its own thread pool with progress and cancel, writing `runs/<timestamp>/forming.fsres`; and open results with the derived thinning. It holds the string table, the one place for every user-facing string (R-UX-04). Its public API is a contract: the implementer designs it, writes ADR-0011 with "Needs owner: yes", and the merge waits for the owner's approval. The dependencies go beyond the plan's FS-101 and FS-102, because meshing and running need FS-103, FS-106 and FS-107.
+
+**Requirements:** R-API-01 (everything through the facade), R-UX-01 (every refusal gives the cause and the fix), R-UX-04 (every UI string in one table), R-GEO-03 (the STL unit comes from the project), R-EXP-02 (the run is bit-identical for any thread count).
+
+**Owned paths:** `crates/formsim-api/` (all of it); `docs/decisions/0011-formsim-api-v0.md` and its row in `docs/decisions/README.md`; `CHANGELOG.md`, one line; in the root `Cargo.toml`, new entries under `[workspace.dependencies]` only (tracing, which ARCHITECTURE.md allows); `Cargo.lock`.
+
+**Contracts:** the public API of `formsim-api`, version 0, new, recorded in ADR-0011 (Needs owner: yes). The pull request carries the `contract` label. It reads `formsim-project.json` v0 (ADR-0009) and writes the results container v0 (ADR-0010) without changing them.
+
+**Theory:** ARCHITECTURE.md: "Public APIs" (the sketch this task makes real), "Data flow" (the project folder), "Threads and determinism" (the run's own pool), "Error handling" (diagnostics; solver failures keep the states written); ADR-0002; SPEC.md's Defaults.
+
+**Interface:** the implementer designs it, within ARCHITECTURE.md's sketch:
+
+```rust
+// Illustration; ADR-0011 fixes the real API.
+let project = Project::open(path)?;          // formsim-project.json (FS-101), STL files (FS-107)
+let report = project.validate();             // diagnostics: message ID, cause, fix, location
+let preview = project.mesh()?;               // mesh (FS-103), quality report, Δt estimate, counts
+let run = project.run(&options, |progress| Control::Continue)?;  // FS-106 into FS-102's writer
+let results = Results::open(run.forming_results())?;             // memory-mapped (FS-102)
+```
+
+- **Diagnostics:** each has a message ID from the string table, the English cause and fix, and where it applies (a project field's JSON path, a file, a node or element, a step). FS-101's problem kinds, FS-107's import errors and FS-106's run failures all map to one; nothing reaches a user without a message ID.
+- **The string table:** one module holding every user-facing string of FormSim with its ID; the CLI (FS-108) and the app (FS-113) take their strings from it, and the app adds its own UI strings to it. A translation can later replace the table (R-UX-04).
+- **Files:** `Project::open` reads the STL files the project names, relative to the project folder, with their stated units, and reports a missing or unreadable file as a diagnostic.
+- **Mesh preview:** the element and node counts, FS-103's quality report, and the time-step estimate 0.9·min Δte from FS-105's element time step.
+- **Run:** creates `runs/<timestamp>/` next to the project file (never reusing an existing folder), maps the project to FS-106's setup with the clamp of the boundary nodes, runs in a rayon pool of `options.threads` threads (never the global pool), and writes `forming.fsres`. The caller can install a log subscriber for the run folder before the run starts (the CLI writes `log.txt`).
+- **Results:** `Results::open` and the derived variables that need only the results (FS-102), re-exported, plus nodal thinning in % for the viewer.
+
+**Pitfalls:**
+- The facade owns no numerics: it maps and orchestrates. A formula here is a sign that something belongs in a lower crate.
+- The run's thread pool is built per run with `ThreadPoolBuilder` and `install`; configuring the global pool breaks tests that run in parallel in one process.
+- Timestamps in folder names only, never inside the results (FS-102: the same run gives the same bytes).
+- Every public item is part of the contract: keep the surface small, and keep internal types (solver setups, writers) out of it.
+- No string literal that a user can see outside the string table; a test enumerates the table and checks that every ID is used and every diagnostic has one.
+
+**Out of scope:** running in a child process and the run manager (FS-505); project schema v1 and migrations (FS-501); springback (M3); the Python package (FS-410); derived variables that need other crates, such as forming limit zones (FS-405).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Project::open and validate() on the dome example project (FS-101) give no diagnostics; a project with a missing STL file, an STL file that does not parse and one problem of each FS-101 rule gives one diagnostic each, with a message ID, a cause and a fix, in document order
+- [ ] #2 Every diagnostic that FS-101's problem kinds, FS-107's import errors and FS-106's run failures can produce has a message ID in the string table, and every ID in the table is used; a test enumerates both
+- [ ] #3 mesh() on the dome project gives the element and node counts, the quality report and the time-step estimate that FS-103's and FS-105's functions give when called directly, exactly
+- [ ] #4 run() on a small project runs to the end and writes runs/<timestamp>/forming.fsres, which Results::open reads with every state; runs in pools of 1 and 4 threads give byte-identical files
+- [ ] #5 Returning Cancel from the progress callback ends the run after the current step; the results written so far open with Results::open
+- [ ] #6 A solver failure (an inverted element in a test project) comes back as a diagnostic naming the element and the step, and the results written before it stay readable
+- [ ] #7 Two runs of the same project in the same second get two different run folders; no run overwrites another
+- [ ] #8 ADR-0011 (Needs owner: yes) records the API and the options weighed; every public item has a doc comment
+- [ ] #9 cargo xtask check passes
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Acceptance tests pass, with the evidence in the pull request
+- [ ] #2 cargo xtask check is green
+- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [ ] #4 Public items documented; the theory chapter updated if a formula changed
+- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+- [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
+<!-- DOD:END -->
