@@ -1,11 +1,11 @@
 ---
 id: FS-005
 title: formsim-core
-status: Review
+status: Done
 assignee:
   - '@implementer-a'
 created_date: '2026-12-11T20:00:19Z'
-updated_date: '2026-12-13T08:49:12Z'
+updated_date: '2026-12-13T12:39:10Z'
 labels:
   - tier-a
   - lane-core
@@ -193,29 +193,29 @@ pub mod testing {
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Stress2::rotated(π/4) maps (1, 0, 0) to (0.5, 0.5, −0.5) and (0, 0, 1) to (1, −1, 0); Strain2::rotated(π/4) maps (1, 0, 0) to (0.5, 0.5, −1) and (0, 0, 1) to (0.5, −0.5, 0) (ADR-0005; computed by the orchestrator), within 1e-15 absolute; rotating by θ and then −θ returns the input within 1e-14 relative for 100 random states and angles (SplitMix64 seed 1)
-- [ ] #2 Strain2::from_tensor of a tensor with ε12 = 0.3 gives g12 = 0.6 and to_tensor gives back ε12 = 0.3; Stress2 keeps s12 = σ12; both round trips are exact for 100 random symmetric tensors (seed 1)
-- [ ] #3 principal(): Strain2 (0, 0, 0.2) gives (0.1, −0.1) and Stress2 (0, 0, 0.2) gives (0.2, −0.2), within 1e-15 absolute; major >= minor for 100 random states (seed 1), including states with e11 < e22
-- [ ] #4 Stress2::von_mises gives σ for (σ, 0, 0), √3·τ for (0, 0, τ) and σ for (σ, σ, 0), within 1e-14 relative; work of (1, 2, 3) on (4, 5, 6) is exactly 32
-- [ ] #5 NodeId, ElemId and ToolId: try_from_index(u32::MAX as usize + 1) returns CoreError::IdOverflow; try_from_index(7) gives index() 7; IDs order by their number; serde_json writes NodeId(7) as 7 and reads it back; define_id! works in a test crate module without its own serde import
-- [ ] #6 units: m_to_mm(1.0) = 1000, density_kg_m3_to_t_mm3(7850.0) = 7.85e-9 and tonne_to_gram(2.5e-6) = 2.5, each within 1e-15 relative (ADR-0005)
-- [ ] #7 gather overwrites out[n] with the sum of node n's contributions in ascending slot order from +0.0, bit for bit against a sequential reference written in the test, on a 3 × 3 quad mesh with contributions ±10^u (u uniform in [−8, 8], seed 1); a node without slots gets +0.0 even if out held NaN before; a slot node >= n_nodes gives CoreError::NodeOutOfRange
-- [ ] #8 ordered_sum and ordered_sum_n equal, bit for bit, a sequential reference written in the test (chunks of 1024 indices summed in order from +0.0, then the chunk sums in order from +0.0) for len 0, 1, 1023, 1024, 1025 and 100 000, with values ±10^u (u uniform in [−8, 8], seed 1)
-- [ ] #9 1 thread and 16 threads give bit-identical results: gather on a 316 × 316 quad mesh, ordered_sum and ordered_sum_n run in rayon pools of 1, 2, 3, 7 and 16 threads (ThreadPoolBuilder::install, never the global pool) and agree bit for bit with each other and with the sequential reference
-- [ ] #10 check_gradient with the default options passes for f(x) = Σ sin(x_i)·x_((i+1) mod 6) with its analytic gradient at x = (0.3, −1.1, 0.7, 1.9, −0.4, 0.05), and fails, reporting col k, when component k is doubled or negated, for every k
-- [ ] #11 check_gradient with the default options passes for f(x) = ½Σx_i² + x0·x1 at x = (1e8, −2e8, 3e8), where a fixed step of 1e-6 would fail (relative error 0.04; computed by the orchestrator)
-- [ ] #12 check_jacobian passes for F(x) = (x0·x1, sin x2 + x0², e^x1·x2) at x = (0.5, −0.3, 1.2) with its analytic Jacobian, and fails for the transposed Jacobian
-- [ ] #13 SplitMix64::new(0) yields 0xE220A8397B1DCDAF, 0x6E789E6AA1B965F4 and 0x06C45D188009454F (Steele, Lea & Flood 2014; computed independently by the orchestrator), and its first next_f64 after new(0) is 0.8833108082136426
-- [ ] #14 cargo xtask check passes
+- [x] #1 Stress2::rotated(π/4) maps (1, 0, 0) to (0.5, 0.5, −0.5) and (0, 0, 1) to (1, −1, 0); Strain2::rotated(π/4) maps (1, 0, 0) to (0.5, 0.5, −1) and (0, 0, 1) to (0.5, −0.5, 0) (ADR-0005; computed by the orchestrator), within 1e-15 absolute; rotating by θ and then −θ returns the input within 1e-14 relative for 100 random states and angles (SplitMix64 seed 1)
+- [x] #2 Strain2::from_tensor of a tensor with ε12 = 0.3 gives g12 = 0.6 and to_tensor gives back ε12 = 0.3; Stress2 keeps s12 = σ12; both round trips are exact for 100 random symmetric tensors (seed 1)
+- [x] #3 principal(): Strain2 (0, 0, 0.2) gives (0.1, −0.1) and Stress2 (0, 0, 0.2) gives (0.2, −0.2), within 1e-15 absolute; major >= minor for 100 random states (seed 1), including states with e11 < e22
+- [x] #4 Stress2::von_mises gives σ for (σ, 0, 0), √3·τ for (0, 0, τ) and σ for (σ, σ, 0), within 1e-14 relative; work of (1, 2, 3) on (4, 5, 6) is exactly 32
+- [x] #5 NodeId, ElemId and ToolId: try_from_index(u32::MAX as usize + 1) returns CoreError::IdOverflow; try_from_index(7) gives index() 7; IDs order by their number; serde_json writes NodeId(7) as 7 and reads it back; define_id! works in a test crate module without its own serde import
+- [x] #6 units: m_to_mm(1.0) = 1000, density_kg_m3_to_t_mm3(7850.0) = 7.85e-9 and tonne_to_gram(2.5e-6) = 2.5, each within 1e-15 relative (ADR-0005)
+- [x] #7 gather overwrites out[n] with the sum of node n's contributions in ascending slot order from +0.0, bit for bit against a sequential reference written in the test, on a 3 × 3 quad mesh with contributions ±10^u (u uniform in [−8, 8], seed 1); a node without slots gets +0.0 even if out held NaN before; a slot node >= n_nodes gives CoreError::NodeOutOfRange
+- [x] #8 ordered_sum and ordered_sum_n equal, bit for bit, a sequential reference written in the test (chunks of 1024 indices summed in order from +0.0, then the chunk sums in order from +0.0) for len 0, 1, 1023, 1024, 1025 and 100 000, with values ±10^u (u uniform in [−8, 8], seed 1)
+- [x] #9 1 thread and 16 threads give bit-identical results: gather on a 316 × 316 quad mesh, ordered_sum and ordered_sum_n run in rayon pools of 1, 2, 3, 7 and 16 threads (ThreadPoolBuilder::install, never the global pool) and agree bit for bit with each other and with the sequential reference
+- [x] #10 check_gradient with the default options passes for f(x) = Σ sin(x_i)·x_((i+1) mod 6) with its analytic gradient at x = (0.3, −1.1, 0.7, 1.9, −0.4, 0.05), and fails, reporting col k, when component k is doubled or negated, for every k
+- [x] #11 check_gradient with the default options passes for f(x) = ½Σx_i² + x0·x1 at x = (1e8, −2e8, 3e8), where a fixed step of 1e-6 would fail (relative error 0.04; computed by the orchestrator)
+- [x] #12 check_jacobian passes for F(x) = (x0·x1, sin x2 + x0², e^x1·x2) at x = (0.5, −0.3, 1.2) with its analytic Jacobian, and fails for the transposed Jacobian
+- [x] #13 SplitMix64::new(0) yields 0xE220A8397B1DCDAF, 0x6E789E6AA1B965F4 and 0x06C45D188009454F (Steele, Lea & Flood 2014; computed independently by the orchestrator), and its first next_f64 after new(0) is 0.8833108082136426
+- [x] #14 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -228,4 +228,14 @@ pub mod testing {
 2026-12-13 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-005-formsim-core. Agent: implementer-a.
 
 2026-12-13 · Opus 5.5 · formsim-core filled: `math` (Stress2, Strain2), `id` (define_id!, NodeId, ElemId, ToolId), `units`, `error` (CoreError), `par` (Adjacency, gather, ordered_sum, ordered_sum_n) and `testing` (SplitMix64, fd_gradient, fd_jacobian, check_gradient, check_jacobian); nalgebra, rayon, serde, thiserror and serde_json (dev) in the workspace dependencies · all 14 criteria met; 70 tests pass in tests/math.rs, id.rs, units.rs, par.rs, testing.rs and 1 doctest; cargo xtask check green · follow-up: (1) for FS-235: ordered_sum_n allocates one Vec of len/1024 chunk sums per call, a candidate if the benchmarks show it; (2) a helper in `testing` that runs a closure in pools of 1 and 16 threads would shorten each crate's determinism test (ADR-0005), a new task if wanted · open questions: none · `cargo test -p formsim-core`; `cargo xtask check -q`
+
+2026-12-13 · Opus 5.5 (orchestrator) · Review round 1 on #9 (head f8f4957): changes requested, one Must fix (criterion 5's guard: a `::serde::` path in `define_id!` still passed the suite) and eight Should fix points; the implementer fixes them. The reviewer accepted the implementer's choices within the interface: (1) criterion 1's round trip is relative to the largest component of the state; (2) `fd_gradient` and `fd_jacobian` keep the step rule and divide by the stored distance (x_j + h_j) − (x_j − h_j) instead of 2·h_j, and `check_gradient` and `check_jacobian` fail any non-finite entry and leave such entries out of the scale; (3) `Adjacency::from_slot_nodes` returns `IdOverflow { kind: "slot" }` beyond 2³² slots; (4) two versions of syn, a cargo-deny warning only. Criterion 13's source, corrected: its values are SplitMix64 with Stafford's Mix13 finaliser, as in JDK 8's SplittableRandom and Vigna's splitmix64.c; the reviewer found that Figure 16 of Steele, Lea & Flood (2014) prints MurmurHash3's finaliser instead. The values stand.
+
+2026-12-13 · Opus 5.5 (orchestrator) · Review round 2 on #9 (head cc86c2e): approve; merged as c9bb535. The fix round renamed serde inside formsim-core: serde 1 is declared in `[workspace.dependencies]` as `serde_renamed`, and the plain `serde = "1"` entry was dropped because an unused workspace entry makes cargo warn on every build (the reviewer accepted this: a workspace key is not a contract, and main never had the plain entry). The first task whose crate uses serde directly adds a plain `serde = "1"` entry to its owned paths (FS-006, note 11). Follow-ups: FS-017 (the comparison rule's single scale, and a determinism helper); FS-006 notes 10 to 13 (Voigt conversions for FS-104, the serde entry, tangent checks, FS-235's allocation).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as c9bb535 (#9). formsim-core: ADR-0005's Voigt and shear types, typed IDs, units, CoreError, deterministic gather and ordered sums (bit-identical for 1 to 16 threads), SplitMix64 and finite-difference checks; 75 tests, two review rounds.
+<!-- SECTION:FINAL_SUMMARY:END -->
