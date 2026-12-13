@@ -47,7 +47,8 @@ carries its unit (R-UX). Added mass is shown in grams.
 - The **material frame** (1, 2, 3): axis 1 is the rolling direction, projected onto the
   shell at t = 0 and then rotated with the in-plane polar rotation of the element; axis 3 is
   the shell normal; axis 2 = axis 3 × axis 1. Constitutive updates and stored stress and
-  strain tensors are in the material frame.
+  strain tensors are in the material frame. In M1 the element frame serves as the material
+  frame (FS-104, FS-105); FS-207 (M2) introduces the frame described here.
 - The **rolling direction** is a vector in the global frame (default +X), given in the
   project. At t = 0 it is projected onto each element's plane; a vector within 10° of an
   element's normal is a validation error.
@@ -111,4 +112,8 @@ runs of the same build on the same platform.
 Accepted by the owner on 2026-12-12, in FS-003's pull request. The units, the precision and
 the determinism rule were accepted with the plan on 2026-12-11; the owner also accepted what
 is new here: the Voigt order, the three frames, the rolling direction as a global vector and
-the top and bottom surfaces defined by the shell normal.
+the top and bottom surfaces defined by the shell normal. On 2026-12-13, in FS-004's pull
+request, the owner decided that M1 uses the element frame as the material frame. That frame
+follows the element's side 1–2, which Belytschko, Lin and Tsay (1984, Appendix A) find
+accurate while the in-plane shear strains stay below about 10 %. FS-207 introduces the
+material frame above in M2, and M1 results can change with it.
