@@ -1,11 +1,11 @@
 ---
 id: FS-006
 title: Backlog.md tasks for M1 and M2
-status: Review
+status: Done
 assignee:
   - '@orchestrator'
 created_date: '2026-12-11T20:00:20Z'
-updated_date: '2026-12-13T18:13:04Z'
+updated_date: '2026-12-15T10:11:31Z'
 labels:
   - tier-a
   - lane-process
@@ -27,7 +27,7 @@ Backlog.md gives a new task the highest existing ID + 1. To keep the plan's IDs 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The board shows a ready queue
+- [x] #1 The board shows a ready queue
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -43,3 +43,9 @@ Backlog.md gives a new task the highest existing ID + 1. To keep the plan's IDs 
 
 2026-12-13 · Opus 5.5 (orchestrator) · Pull request #10 (head 4efaa70): the M1 tasks in full (FS-101 to FS-113, with FS-112 and FS-113 split from the plan's FS-106 and FS-109), the M2 tasks as outlines (FS-201 to FS-255) with the theory tasks FS-200, FS-210, FS-220, FS-230 and FS-240, the labels lane-api and lane-validation, and SPEC.md's Tasks column. The reviewer checks it; FS-017 is detailed on main meanwhile.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as 5370c78 (#10). 46 task files: the 13 M1 tasks in full and 33 M2 tasks (28 outlines, 5 theory tasks); three review rounds.
+<!-- SECTION:FINAL_SUMMARY:END -->
