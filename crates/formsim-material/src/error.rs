@@ -27,7 +27,7 @@ pub enum MaterialError {
     },
 
     /// Point `index` of a hardening table breaks `rule` (material.md, "Hardening").
-    #[error("point {index} of the hardening table breaks a rule: {rule}; correct the table")]
+    #[error("{}", invalid_table_message(*.index, *.rule))]
     InvalidTable {
         /// The first point, counted from 0, that breaks a rule. For
         /// [`TableRule::TooFewPoints`], the number of points given.
@@ -63,7 +63,8 @@ pub enum MaterialError {
         d_eps: Strain2,
     },
 
-    /// The plastic corrector did not converge in 50 iterations.
+    /// The plastic corrector did not converge in 50 iterations, the doubling that finds its
+    /// bracket included ([`VonMises::update`](crate::VonMises::update), step 3).
     #[error(
         "the return mapping did not converge in 50 iterations (state {state:?}, strain \
          increment {d_eps:?}): reduce the time step, and report it as a bug in FormSim if it \
@@ -77,13 +78,26 @@ pub enum MaterialError {
     },
 }
 
+/// The message of [`MaterialError::InvalidTable`]: for too few points, `index` is the number
+/// of points, not a point.
+fn invalid_table_message(index: usize, rule: TableRule) -> String {
+    match rule {
+        TableRule::TooFewPoints => {
+            format!("the hardening table has {index} point(s) and needs at least two; add points")
+        }
+        _ => {
+            format!("point {index} of the hardening table breaks a rule: {rule}; correct the table")
+        }
+    }
+}
+
 /// A rule of a hardening table (material.md, "Hardening").
 ///
 /// [`HardeningTable::new`](crate::HardeningTable::new) checks the number of points first,
 /// then each point in order against the rules in this order: [`NotFinite`](Self::NotFinite),
 /// [`FirstStrainNotZero`](Self::FirstStrainNotZero) (point 0 only),
 /// [`StrainNotIncreasing`](Self::StrainNotIncreasing) (from point 1),
-/// [`StressNotPositive`](Self::StressNotPositive) and
+/// [`StressNotPositive`](Self::StressNotPositive) (every point), and
 /// [`StressDecreasing`](Self::StressDecreasing) (from point 1). It reports the first rule
 /// that the first such point breaks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

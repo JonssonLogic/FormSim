@@ -79,6 +79,8 @@ struct Case {
     d_eps_p: f64,
     d_eps33: f64,
     d_gamma: f64,
+    /// Only case E ends past the table's last point.
+    beyond_table: bool,
 }
 
 /// Cases A to F of material.md, "Reference values" (tools/refcalc/fs_004_theory_m1.py).
@@ -93,6 +95,7 @@ const CASES: [Case; 6] = [
         d_eps_p: 0.00289494821886064,
         d_eps33: -0.00221505129688137,
         d_gamma: 1.39367905993406e-5,
+        beyond_table: false,
     },
     Case {
         name: "B: crosses the table point at 0.01",
@@ -104,6 +107,7 @@ const CASES: [Case; 6] = [
         d_eps_p: 0.0196740566463229,
         d_eps33: -0.0139789395390687,
         d_gamma: 8.32444632077573e-5,
+        beyond_table: false,
     },
     Case {
         name: "C: from a prestrained state",
@@ -115,6 +119,7 @@ const CASES: [Case; 6] = [
         d_eps_p: 0.00487486174061892,
         d_eps33: -0.00365569260596069,
         d_gamma: 1.93799480009748e-5,
+        beyond_table: false,
     },
     Case {
         name: "D: elastic, from a prestrained state",
@@ -126,6 +131,7 @@ const CASES: [Case; 6] = [
         d_eps_p: 0.0,
         d_eps33: -1.94444444444444e-4,
         d_gamma: 0.0,
+        beyond_table: false,
     },
     Case {
         name: "E: beyond the last table point",
@@ -137,6 +143,7 @@ const CASES: [Case; 6] = [
         d_eps_p: 0.0299008879221518,
         d_eps33: -0.0149575696055765,
         d_gamma: 9.14188130321370e-5,
+        beyond_table: true,
     },
     Case {
         name: "F: Swift hardening",
@@ -148,6 +155,7 @@ const CASES: [Case; 6] = [
         d_eps_p: 0.0115312663181042,
         d_eps33: -0.0110847154094063,
         d_gamma: 7.31695301010805e-5,
+        beyond_table: false,
     },
 ];
 
@@ -222,10 +230,9 @@ fn plastic_cases_end_on_the_yield_surface_of_the_new_plastic_strain() {
         );
     }
     for case in &CASES {
-        let beyond = case.name.starts_with('E');
         assert_eq!(
             run(case).beyond_table,
-            beyond,
+            case.beyond_table,
             "{}: beyond_table",
             case.name
         );
@@ -252,20 +259,56 @@ fn the_yield_check_uses_the_hardening_at_the_start_of_the_step() {
     assert_stress(&update.state.stress, case.stress_ref, 1e-12, "D: σ* itself");
 }
 
-/// A step that exceeds σy(0) = 300 MPa by about 1.9e-7 MPa (6.4e-10 relative) is plastic: the
-/// check has no tolerance, so one that allows even 1e-9 relative fails here.
+/// Steps whose trial stress exceeds σy(0) = 300 MPa by about 1.9e-7 MPa (6.4e-10 relative,
+/// Δε11 = 1e-12) and by about 4.8e-10 MPa (1.6e-12 relative, Δε11 = 2.5e-15) are plastic: the
+/// check has no tolerance, so one that allows even 2e-12 relative fails here. In the second
+/// step F(0) is about 3 times the corrector's convergence threshold 1e-12·σy²/3, so the
+/// corrector must still iterate.
 #[test]
 #[ignore = "FS-104"]
 fn the_yield_check_has_no_tolerance() {
     let start = state([300.0, 0.0, 0.0], 0.0);
-    let update = with_table(TABLE.to_vec())
-        .update(&start, &strain([1e-12, 0.0, 0.0]))
+    for d11 in [1e-12, 2.5e-15] {
+        let update = with_table(TABLE.to_vec())
+            .update(&start, &strain([d11, 0.0, 0.0]))
+            .expect("the update converges");
+        assert!(update.d_gamma > 0.0, "Δε11 = {d11}: plastic: {update:?}");
+        assert!(update.d_eps_p > 0.0, "Δε11 = {d11}: plastic: {update:?}");
+        assert_rel(
+            update.state.stress.von_mises(),
+            table_sigma_y(&TABLE, update.state.eps_p),
+            1e-12,
+            &format!("Δε11 = {d11}: σ̄ = σy(ε̄pn+1)"),
+        );
+    }
+}
+
+/// A flat segment followed by a very steep one bends F(Δγ) sharply at the kink between them:
+/// plain Newton's method, without the bracket of material.md, "Solving F(Δγ) = 0", jumps
+/// between the two segments and does not converge in 50 iterations. The bracketed iteration
+/// converges on the steep segment, at ε̄pn+1 ≈ 0.0221. The reference is the table itself.
+#[test]
+#[ignore = "FS-104"]
+fn the_bracket_keeps_newton_converging_at_a_kink_of_the_table() {
+    let points = [
+        (0.0, 250.0),
+        (0.022, 250.0),
+        (0.0226, 9680.0),
+        (0.037, 9680.0),
+    ];
+    let start = state([-100.0, 0.0, 0.0], 0.014);
+    let update = with_table(points.to_vec())
+        .update(&start, &strain([0.0006, 0.0184, -0.00075]))
         .expect("the update converges");
-    assert!(update.d_gamma > 0.0, "the step is plastic: {update:?}");
-    assert!(update.d_eps_p > 0.0, "the step is plastic: {update:?}");
+    let eps_p = update.state.eps_p;
+    assert_eq!(eps_p, start.eps_p + update.d_eps_p, "ε̄pn+1");
+    assert!(
+        eps_p > 0.022 && eps_p < 0.0226,
+        "ε̄pn+1 = {eps_p} lies on the steep segment"
+    );
     assert_rel(
         update.state.stress.von_mises(),
-        table_sigma_y(&TABLE, update.state.eps_p),
+        table_sigma_y(&points, eps_p),
         1e-12,
         "σ̄ = σy(ε̄pn+1)",
     );
@@ -329,6 +372,23 @@ fn unloading_from_the_yield_surface_is_elastic() {
         assert_eq!(update.state.eps_p, start.eps_p, "{what}: ε̄p");
         assert_stress(&update.state.stress, stress, 1e-12, &what);
         assert_rel(update.d_eps33, d_eps33, 1e-12, &format!("{what}: Δε33"));
+    }
+}
+
+/// An elastic step reports `beyond_table` for its ε̄p, which is ε̄pn: true past the table's
+/// last point (0.2), false at that point itself.
+#[test]
+#[ignore = "FS-104"]
+fn an_elastic_step_reports_beyond_table_for_its_plastic_strain() {
+    let material = with_table(TABLE.to_vec());
+    for (eps_p, beyond) in [(0.25, true), (0.2, false)] {
+        let start = state([0.0, 0.0, 0.0], eps_p);
+        let update = material
+            .update(&start, &strain([1e-4, 0.0, 0.0]))
+            .expect("an elastic step");
+        assert_eq!(update.d_gamma, 0.0, "ε̄p = {eps_p}: elastic");
+        assert_eq!(update.state.eps_p, eps_p, "ε̄p = {eps_p}: kept");
+        assert_eq!(update.beyond_table, beyond, "ε̄p = {eps_p}: beyond_table");
     }
 }
 

@@ -75,6 +75,17 @@ fn past_the_last_point_the_last_segment_continues() {
     }
 }
 
+/// Below ε̄p = 0, which no valid state has, the first segment continues, so that `at` never
+/// panics: a lookup that subtracts 1 from the index of the first point above ε̄p fails here.
+#[test]
+#[ignore = "FS-104"]
+fn below_zero_the_first_segment_continues() {
+    let point = table().at(-0.001);
+    assert_rel(point.stress, 296.0, 1e-13, "σy at −0.001");
+    assert_rel(point.slope, 4000.0, 1e-13, "H at −0.001");
+    assert!(!point.beyond_table, "−0.001 is not beyond the table");
+}
+
 #[test]
 #[ignore = "FS-104"]
 fn invalid_tables_name_the_first_point_and_the_rule_it_breaks() {
@@ -102,6 +113,7 @@ fn invalid_tables_name_the_first_point_and_the_rule_it_breaks() {
         ),
         (vec![(f64::NAN, 300.0), (0.01, 340.0)], 0, NotFinite),
         (vec![(0.0, 300.0), (f64::NAN, 340.0)], 1, NotFinite),
+        (vec![(0.0, 300.0), (0.01, f64::NAN)], 1, NotFinite),
         (vec![(0.0, 300.0), (0.01, f64::INFINITY)], 1, NotFinite),
         // The first point that breaks a rule is named, not the first rule broken anywhere:
         // point 1 lowers σy, point 2 also lowers ε̄p.
@@ -110,8 +122,10 @@ fn invalid_tables_name_the_first_point_and_the_rule_it_breaks() {
             1,
             StressDecreasing,
         ),
-        // Within a point the rules go in TableRule's order: the repeated ε̄p before σy <= 0.
+        // Within a point the rules go in the order that TableRule's documentation gives: the
+        // repeated ε̄p before σy <= 0, and σy <= 0 before a decreasing σy.
         (vec![(0.0, 300.0), (0.0, -1.0)], 1, StrainNotIncreasing),
+        (vec![(0.0, 300.0), (0.01, -1.0)], 1, StressNotPositive),
     ];
     for (points, index, rule) in cases {
         assert_eq!(

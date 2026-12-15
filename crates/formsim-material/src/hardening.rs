@@ -85,7 +85,7 @@ pub struct YieldPoint {
 }
 
 impl Hardening {
-    /// σy and H at `eps_p` = ε̄p >= 0, which the return mapping evaluates in every iteration.
+    /// σy and H at `eps_p` = ε̄p, which the return mapping evaluates in every iteration.
     ///
     /// - **Table:** on segment k, from point k to point k + 1, σy = σyₖ + Hₖ (ε̄p − ε̄pₖ) with
     ///   Hₖ = (σyₖ₊₁ − σyₖ)/(ε̄pₖ₊₁ − ε̄pₖ). At a point, σy is the point's own σy exactly and the
@@ -94,6 +94,10 @@ impl Hardening {
     ///   that of the last segment and `beyond_table` false. Find the segment by binary search
     ///   (`partition_point`), not by a linear scan.
     /// - **Swift:** σy = K (ε0 + ε̄p)ⁿ and H = nK (ε0 + ε̄p)ⁿ⁻¹.
+    ///
+    /// Never panics. A valid state has ε̄p >= 0; below 0, which only a caller's error gives, a
+    /// table continues its first segment (so a lookup that subtracts 1 from an index must
+    /// saturate at 0), and Swift's law is evaluated as written, NaN when ε0 + ε̄p < 0.
     ///
     /// M1 continues a table's last segment beyond it; FS-204 (M2) defines the general rule.
     /// The caller writes the warning to the log (material.md, "Hardening").

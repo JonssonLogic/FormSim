@@ -50,14 +50,22 @@ impl VonMises {
     /// 2. If σ̄(σ*) <= σy(ε̄pn), with no tolerance and the hardening at the start of the step,
     ///    the step is elastic: σn+1 = σ*, Δε̄p = Δγ = 0 and Δε33 = −(ν/E)(Δσ11 + Δσ22).
     /// 3. Otherwise solve F(Δγ) = 0 for Δγ > 0 in the eigenbasis of C and P, with σy and H at
-    ///    ε̄pn + Δε̄p, by Newton's method safeguarded by bisection: a bracket [0, Δγhi] with
-    ///    F(Δγhi) < 0, found by doubling from the first Newton step; a Newton step that leaves
-    ///    the bracket is replaced by bisection. Converged when |F| <= 10⁻¹² σy²/3.
+    ///    ε̄pn + Δε̄p, by Newton's method safeguarded by bisection (`rtsafe`, material.md,
+    ///    "Solving F(Δγ) = 0"):
+    ///    - the bracket [Δγlo, Δγhi] holds the root: it starts with Δγlo = 0, and Δγhi, with
+    ///      F(Δγhi) < 0, is found by doubling from the first Newton step;
+    ///    - after each evaluation of F, the bracket shrinks to the side where F changes sign;
+    ///    - a Newton step that leaves the bracket is replaced by bisection;
+    ///    - converged when |F| <= 10⁻¹² σy²/3;
+    ///    - every evaluation of F counts toward the 50 iterations, the doubling's too, so the
+    ///      iteration always ends, even when F is NaN (for example when C Δε overflows).
     /// 4. σn+1 from the scaled components, ε̄pn+1 = ε̄pn + Δε̄p.
     /// 5. Δε33 = −(ν/E)(Δσ11 + Δσ22) − Δγ (σ11 + σ22)n+1 / 3, with Δσ = σn+1 − σn.
     ///
     /// Hot code, called once per integration point and time step: it allocates nothing and
-    /// never panics.
+    /// never panics, for any input. A valid state has ε̄pn >= 0, which every state that
+    /// `update` returns keeps; for a negative ε̄pn, which only a caller's error gives, the
+    /// hardening is evaluated as [`Hardening::at`] says.
     ///
     /// # Errors
     ///

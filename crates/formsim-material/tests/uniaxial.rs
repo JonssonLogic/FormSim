@@ -11,7 +11,8 @@ use common::{E, NU, assert_rel, table_sigma_y};
 use formsim_core::math::Strain2;
 use formsim_material::{Elastic, Hardening, HardeningTable, PointState, Update, VonMises};
 
-/// The tolerance of the driver on σ22: |σ22| <= 1e-9·|σ11| (material.md, "Uniaxial check").
+/// The tolerance of the driver on σ22: |σ22| <= 1e-9·|σ11| (FS-104, criterion 7; material.md,
+/// "Uniaxial check", gives 1e-9·σy, which is the same once the point yields).
 const SIGMA22_TOLERANCE: f64 = 1e-9;
 
 fn bh250() -> VonMises {
@@ -101,6 +102,11 @@ fn uniaxial_test(d11: f64) {
         if update.d_gamma > 0.0 {
             plastic_steps += 1;
             sum_plastic += dp11.abs();
+            // The tolerances of FS-104, criterion 7: |σ11| = σy within 1e-8 relative, where
+            // σ̄ and |σ11| differ by about |σ22|/2 <= 5e-10·|σ11|; Δε22ᵖ/Δε11ᵖ = −0.5 within
+            // 1e-6, because the driver's σ22 tilts the flow direction by about 1e-9 and the
+            // rest is room for the cancellation in Δεᵖ = Δε − C⁻¹Δσ when the plastic part of a
+            // step is small; and ε̄p = Σ|Δε11ᵖ| within 1e-9 relative.
             let sigma_y = table_sigma_y(&points, new.eps_p);
             assert_rel(
                 new.stress.s11.abs(),
