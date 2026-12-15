@@ -69,6 +69,10 @@ fn uniaxial_step(material: &VonMises, start: &PointState, d11: f64) -> (Strain2,
     panic!("no Δε22 with σ22 = 0 for Δε11 = {d11} from {start:?}");
 }
 
+/// The most steps the test takes: about 600 steps of |Δε11| = 0.001 bring ε̄p to 0.6, so a
+/// material that never yields fails here instead of looping for ever.
+const MAX_STEPS: usize = 1000;
+
 /// Loads in steps of Δε11 = `d11` until ε̄p reaches 0.6, past the end of the curve at 0.5,
 /// and checks every step.
 fn uniaxial_test(d11: f64) {
@@ -76,8 +80,14 @@ fn uniaxial_test(d11: f64) {
     let material = bh250();
     let mut state = PointState::default();
     let mut sum_plastic = 0.0;
-    let (mut plastic_steps, mut beyond_steps) = (0, 0);
+    let (mut steps, mut plastic_steps, mut beyond_steps) = (0, 0, 0);
     while state.eps_p < 0.6 {
+        assert!(
+            steps < MAX_STEPS,
+            "ε̄p = {} after {MAX_STEPS} steps of Δε11 = {d11}; about 600 steps reach 0.6",
+            state.eps_p
+        );
+        steps += 1;
         let (d_eps, update) = uniaxial_step(&material, &state, d11);
         let new = update.state;
         let what = format!("Δε11 = {d11}, step to ε̄p = {}", new.eps_p);
