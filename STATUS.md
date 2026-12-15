@@ -18,6 +18,7 @@ No task is blocked.
 
 | Task | Title | Status | Assignee | Branch |
 |---|---|---|---|---|
+| FS-101 | Project schema v0 | In Progress | @implementer-a | task/FS-101-project-schema |
 | FS-102 | Results container v0 and its memory-mapped reader | In Progress | @implementer-a | task/FS-102-results-container |
 | FS-104 | Material v0: von Mises with table and Swift hardening, plane-stress return mapping | Review | @implementer-b | task/FS-104-material-v0 |
 | FS-107 | STL import, triangle mesh and bounding-volume hierarchy | In Progress | @implementer-b | task/FS-107-stl-bvh |
@@ -27,7 +28,6 @@ No task is blocked.
 | Task | Title | Tier | Lane |
 |---|---|---|---|
 | FS-017 | formsim-core follow-ups: tangent checks that catch wrong small entries, a determinism helper and Voigt vectors | A | core |
-| FS-101 | Project schema v0 | A | api |
 
 ## Milestone progress
 
