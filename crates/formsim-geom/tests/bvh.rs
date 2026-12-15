@@ -52,6 +52,25 @@ fn strip(reversed: bool) -> (TriMesh, TriId, TriId) {
     (mesh, TriId::new(number(4)), TriId::new(number(5) + 1))
 }
 
+/// Six triangles (x, 0, 0), (x, 1, 0), (x, 0, 1), in the planes x = −2, −1, +0.0, −0.0, 1
+/// and 2, in that order. Their centroids differ only in x, and `f64::total_cmp` puts −0.0
+/// (triangle 3) before +0.0 (triangle 2): the left half is {0, 1, 3}, where a comparison
+/// that takes the two zeros as equal would give {0, 1, 2}.
+fn planes_across_x() -> TriMesh {
+    let mut vertices = Vec::new();
+    let mut triangles = Vec::new();
+    for x in [-2.0, -1.0, 0.0, -0.0, 1.0, 2.0] {
+        let n = small(vertices.len());
+        vertices.extend([
+            Vec3::new(x, 0.0, 0.0),
+            Vec3::new(x, 1.0, 0.0),
+            Vec3::new(x, 0.0, 1.0),
+        ]);
+        triangles.push(tri(n, n + 1, n + 2));
+    }
+    mesh((vertices, triangles))
+}
+
 /// Separate small triangles, one at each corner (x0, y0) given, in that order:
 /// (x0, y0, 0), (x0 + 0.5, y0, 0), (x0, y0 + 0.5, 0).
 fn separate(corners: &[(f64, f64)]) -> TriMesh {
@@ -133,7 +152,8 @@ fn the_query_equals_brute_force_bit_for_bit() {
 #[test]
 #[ignore = "FS-107"]
 fn a_triangle_at_exactly_the_radius_is_a_candidate() {
-    // geometry.md's symmetric triangle first, then four far ones, so that the root is split.
+    // A half-size copy of geometry.md's symmetric triangle first, then four far ones, so that
+    // the root is split.
     let mesh = separate(&[
         (0.0, 0.0),
         (10.0, 0.0),
@@ -237,9 +257,19 @@ struct RefNode {
     kind: RefKind,
 }
 
-/// The hierarchy that geometry.md's rules give, built here apart from `Bvh`.
+/// The hierarchy that geometry.md's rules give, built here apart from `Bvh`, with L computed
+/// here too, from the vertices that the triangles use; asserts that `bbox_diagonal` is that L.
 fn reference_build(mesh: &TriMesh) -> Vec<RefNode> {
-    let eta = 1e-9 * mesh.bbox_diagonal();
+    let (mut lo, mut hi) = (Vec3::repeat(f64::INFINITY), Vec3::repeat(f64::NEG_INFINITY));
+    for triangle in mesh.triangles() {
+        for v in triangle {
+            lo = lo.inf(&mesh.vertices()[v.index()]);
+            hi = hi.sup(&mesh.vertices()[v.index()]);
+        }
+    }
+    let l = (hi - lo).norm();
+    common::assert_close(mesh.bbox_diagonal(), l, 1e-15, 0.0, "L");
+    let eta = 1e-9 * l;
     let mut nodes = Vec::new();
     reference_node(
         mesh,
@@ -349,8 +379,8 @@ fn assert_matches_reference(name: &str, mesh: &TriMesh, bvh: &Bvh) {
 
 /// The build follows geometry.md: boxes enlarged by η = 1e-9 L, leaves of at most 4
 /// triangles, the split along the longest side of the centroid box (the lower axis on a tie),
-/// the triangles sorted by centroid and then index with ⌊n/2⌋ to the left, and the nodes in
-/// pre-order. Building twice gives the same hierarchy.
+/// the triangles sorted by centroid with `f64::total_cmp` and then by index, with ⌊n/2⌋ to
+/// the left, and the nodes in pre-order. Building twice gives the same hierarchy.
 #[test]
 #[ignore = "FS-107"]
 fn the_build_follows_the_rules_of_geometry_md() {
@@ -386,6 +416,7 @@ fn the_build_follows_the_rules_of_geometry_md() {
                 (5.0, 5.0),
             ]),
         ),
+        ("signed zeros", planes_across_x()),
     ];
     for (name, mesh) in meshes {
         let bvh = Bvh::build(&mesh);

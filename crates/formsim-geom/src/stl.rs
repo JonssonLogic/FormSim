@@ -34,7 +34,7 @@ pub struct ImportReport {
     /// The triangles in the file.
     pub triangles_read: usize,
     /// The degenerate triangles removed: two corners welded into one vertex, or zero area in
-    /// f64.
+    /// f64, before or after the unit is applied ([`TriMesh::from_f32_corners`]).
     pub degenerate_removed: usize,
     /// The triangles of the mesh: `triangles_read - degenerate_removed`.
     pub triangles: usize,
@@ -69,18 +69,28 @@ pub struct StlImport {
 ///   little-endian f32, the facet normal and the three corners, and a u16 attribute that is
 ///   ignored. Every other file is parsed as ASCII. Never decide by the word `solid`: many
 ///   binary files start with it too.
-/// - **ASCII grammar.** Tokens are separated by any ASCII whitespace, so CRLF line ends and
-///   tabs are fine. The text holds one or more solids, read in sequence:
+/// - **ASCII grammar.** The file is read as bytes and never decoded as text. Tokens are runs
+///   of bytes separated by ASCII whitespace (`u8::is_ascii_whitespace`: space, tab, line
+///   feed, form feed and carriage return), so CRLF line ends and tabs are fine. A UTF-8
+///   byte-order mark (EF BB BF) at the start of the file is skipped. The text holds one or
+///   more solids, read in sequence:
 ///   `solid` and the rest of its line (the name, ignored); then any number of facets
 ///   `facet normal ni nj nk  outer loop  vertex x y z` (three times) `endloop  endfacet`;
-///   then `endsolid` and the rest of its line. Keywords are lowercase, as the format writes
-///   them. Numbers are parsed as f32 with `str::parse::<f32>`, which rounds correctly, so an
-///   ASCII and a binary file of the same values weld the same way. Only whitespace may
-///   follow the last `endsolid`.
+///   then `endsolid` and the rest of its line. A name may hold any bytes except a line feed,
+///   so a name in Windows-1252 or UTF-8 is fine. Keywords and numbers are ASCII tokens.
+///   Keywords are matched without regard to ASCII case (`solid`, `SOLID` and `Solid` are
+///   the same). Numbers are parsed as f32 with `str::parse::<f32>`, which rounds correctly,
+///   so an ASCII and a binary file of the same values weld the same way; a token that is
+///   not ASCII is not a number. Only whitespace may follow the last `endsolid`.
 /// - **Parse errors** give [`GeomError::Parse`] with the line where reading failed, counted
 ///   from 1: the number of line feeds before the offending token, plus 1; for a file that
 ///   ends too early, the line feeds before its end, plus 1, so an empty file fails on line 1.
-///   The message says what was expected and what was found.
+///   The message says what was expected and what was found. A token in the message is cut
+///   to its first 40 bytes and escaped with `<[u8]>::escape_ascii`, so the message stays
+///   short and printable. When a file of at least 84 bytes fails to parse as ASCII, the
+///   message also gives its size S and the size E = 84 + 50n of a binary file with the
+///   triangle count n in bytes 80 to 83, both in bytes as decimal numbers, since such a file
+///   may be a binary file cut short or padded.
 /// - **Facet normals** in the file are not used, except to count
 ///   [`ImportReport::flipped_facet_normals`].
 /// - **Welding and units:** [`TriMesh::from_f32_corners`] with the factor `unit.to_mm()`.
@@ -89,10 +99,12 @@ pub struct StlImport {
 ///
 /// - [`GeomError::Parse`]: an ASCII file that breaks the grammar above, including a binary
 ///   file whose size does not match its triangle count.
-/// - [`GeomError::NotFinite`], [`GeomError::Empty`], [`GeomError::NonManifoldEdges`] and
-///   [`GeomError::InconsistentEdges`] from [`TriMesh::from_f32_corners`]. The NaN or
-///   infinite coordinate of an ASCII file is one that `str::parse::<f32>` accepts, such as
-///   `nan` or `inf`.
+/// - [`GeomError::NotFinite`], [`GeomError::Empty`], [`GeomError::NonManifoldEdges`],
+///   [`GeomError::InconsistentEdges`] and [`GeomError::FoldedSurface`] from
+///   [`TriMesh::from_f32_corners`]. The NaN or infinite coordinate of an ASCII file is one
+///   that `str::parse::<f32>` accepts, such as `nan` or `inf`.
+///
+/// Never panics, whatever the bytes.
 pub fn read_stl(bytes: &[u8], unit: LengthUnit) -> Result<StlImport, GeomError> {
     todo!("FS-107: read {} bytes of STL in {unit:?}", bytes.len())
 }

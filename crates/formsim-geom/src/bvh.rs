@@ -58,8 +58,9 @@ impl Bvh {
     /// - A node of at most 4 triangles is a leaf. A larger node of n triangles is split: take
     ///   each triangle's centroid c = ((v0 + v1) + v2) / 3, computed in that order; the split
     ///   axis is the longest side of the centroids' bounding box, and on a tie the lower axis
-    ///   (x before y before z); sort the node's triangles by (c on that axis, triangle index),
-    ///   and give the first ⌊n/2⌋ to the left child and the rest to the right.
+    ///   (x before y before z); sort the node's triangles by c on that axis, compared with
+    ///   `f64::total_cmp` (so −0.0 comes before +0.0), then by triangle index, and give the
+    ///   first ⌊n/2⌋ to the left child and the rest to the right.
     /// - The nodes are stored in a flat array in depth-first pre-order: a node, then its left
     ///   subtree, then its right subtree. The root is node 0.
     ///
@@ -82,8 +83,9 @@ impl Bvh {
 
     /// The closest point of `mesh` to `x` within `radius`: the same result as
     /// [`closest_brute_force`](crate::closest_brute_force), bit for bit (triangle, point,
-    /// squared distance and feature). `mesh` is the mesh the hierarchy was built from;
-    /// `radius` is zero or positive, and may be infinite.
+    /// squared distance and feature). `radius` is zero or positive, and may be infinite.
+    /// `mesh` must be the mesh the hierarchy was built from: with another mesh the result
+    /// means nothing, and a triangle index outside that mesh panics.
     ///
     /// The query (geometry.md, "Closest-point query"):
     ///
@@ -100,7 +102,10 @@ impl Bvh {
     ///   triangle index.
     ///
     /// Hot code: contact calls it for every blank node and tool in every time step. It
-    /// allocates nothing (a fixed-size stack instead of a `Vec`) and never panics.
+    /// allocates nothing and, with the mesh it was built from, never panics. Each split
+    /// halves a node, so a tree over at most 2³² triangles ([`TriId`] is a u32) is less
+    /// than 32 levels deep, and a fixed stack of 64 entries, instead of a `Vec`, always
+    /// suffices.
     pub fn closest(&self, mesh: &TriMesh, x: Vec3, radius: f64) -> Option<ClosestPoint> {
         let _ = mesh;
         todo!("FS-107: the closest point to {x:?} within {radius}")

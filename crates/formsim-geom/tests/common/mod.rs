@@ -176,9 +176,9 @@ pub fn tri(a: u32, b: u32, c: u32) -> [VertexId; 3] {
     [VertexId::new(a), VertexId::new(b), VertexId::new(c)]
 }
 
-/// The fan of geometry.md's vertex-normal example: triangles from the origin to (2, 0, 0),
-/// (0, 1, 0) and (−1, −1, 1), with angles 90°, 125.26° and 125.26° at the origin, which is an
-/// interior vertex; the three outer edges are boundary edges.
+/// The fan of FS-107's criterion 7: triangles from the origin to (2, 0, 0), (0, 1, 0) and
+/// (−1, −1, 1), with angles 90°, 125.26° and 125.26° at the origin, which is an interior
+/// vertex; the three outer edges are boundary edges.
 pub fn fan() -> Parts {
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
@@ -231,8 +231,9 @@ pub fn sphere(rings: u32, segments: u32) -> Parts {
     (vertices, triangles)
 }
 
-/// An open surface z = h(x, y) over an `nx` by `ny` grid of unit squares, with random heights
-/// in [0, `height`], each square split into two triangles oriented toward +z.
+/// An open surface z = h(x, y) over an `nx` by `ny` grid of unit squares, with the random
+/// heights `rng.uniform(0.0, height)`, each square split into two triangles oriented toward
+/// +z.
 pub fn height_field(nx: u32, ny: u32, height: f64, rng: &mut SplitMix64) -> Parts {
     let mut vertices = Vec::new();
     for j in 0..=ny {

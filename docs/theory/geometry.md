@@ -32,7 +32,8 @@ one, so that triangles share vertices and edges:
    runs of equal coordinates. Equality is exact: exporters write a shared vertex with the same
    bits each time.
 3. Remove degenerate triangles: two corners welded into one vertex, or zero area after
-   conversion to f64. The remaining triangles keep their file order and are numbered in it.
+   conversion to f64 and before the unit is applied, so that the unit does not decide which
+   triangles remain. The remaining triangles keep their file order and are numbered in it.
 4. Number the welded vertices in order of first appearance in the remaining triangles
    (triangle order, then corner order). The numbering does not depend on the sort, and every
    vertex belongs to a triangle, so none is left without a normal.
@@ -40,10 +41,10 @@ one, so that triangles share vertices and edges:
 
 No welding within a tolerance is done in M1.
 
-- **Errors:** a non-manifold edge (used by three or more triangles) or an inconsistently
-  oriented edge (two triangles that run along it in the same direction) stops the import
-  with an error that lists the edges, because the contact normals are not defined there
-  ([below](#normals)).
+- **Errors:** a non-manifold edge (used by three or more triangles), an inconsistently
+  oriented edge (two triangles that run along it in the same direction) or a surface that
+  folds back on itself stops the import with an error that lists the edges, and for a fold
+  the vertices, because the contact normals are not defined there ([below](#normals)).
 - **The import report** counts the triangles, the vertices, the removed degenerate triangles
   and the boundary edges (used by one triangle). A file that needed tolerance welding shows
   up as many boundary edges.
@@ -69,9 +70,17 @@ normal in a triangle's interior, otherwise the pseudo-normal of the edge or vert
 normals, the sign of (x − p) · n tells the side of the surface correctly also at edges and
 vertices (Bærentzen and Aanæs 2005), provided that the surface around the feature is a
 consistently oriented manifold. Welding makes non-manifold and inconsistently oriented edges
-errors, so every interior feature meets that condition. Tool surfaces are open, though: for
-a boundary edge, or a vertex on one, the side of a point beside the surface is not defined,
-and contact treats such a feature as no contact ([explicit.md](explicit.md#contact-in-m1)).
+errors. A surface can still fold back on itself and pass both checks: a double-sided sheet
+(each triangle also present reversed) or a fold of 180°. There the face normals around an
+edge or a vertex cancel, so their sum has no direction (0/0, or a random direction left by
+rounding). The mesh is rejected where they cancel: at an interior edge with
+|n1 + n2| ≤ 2·10⁻⁶, faces within 2·10⁻⁶ rad of opposite, and at a vertex with
+|Σ θi ni| ≤ 10⁻⁶ Σ θi. So every interior edge meets that condition, and so does every
+interior vertex whose triangles form one fan. A vertex where two fans meet, such as the
+common tip of two cones, still passes in M1, with a normal that mixes the two; M2 detects it
+(FS-222). Tool surfaces are open, though: for a boundary edge, or a vertex on one, the side
+of a point beside the surface is not defined, and contact treats such a feature as no
+contact ([explicit.md](explicit.md#contact-in-m1)).
 
 **Orientation:** a tool's contact side is the side its normals point to. The project can flip
 a tool; that is the user's explicit choice (CLAUDE.md, "No hidden conventions"). Automatic

@@ -19,7 +19,7 @@ pub struct WeldReport {
     /// The triangles given.
     pub triangles_read: usize,
     /// The degenerate triangles removed: two corners welded into one vertex, or zero area in
-    /// f64.
+    /// f64, before or after the scaling ([`TriMesh::from_f32_corners`], steps 3 and 4).
     pub degenerate_removed: usize,
 }
 
@@ -39,7 +39,9 @@ pub struct TriMesh {
     /// Per triangle and edge k (corner k to corner (k + 1) mod 3), the triangle on the other
     /// side of the edge, or None on a boundary edge.
     neighbours: Vec<[Option<TriId>; 3]>,
-    /// Per vertex, the angle-weighted pseudo-normal.
+    /// Per vertex, the angle-weighted pseudo-normal; zero for a vertex that no triangle uses,
+    /// since normalising its zero sum would give NaN, and a NaN would make the mesh unequal
+    /// to itself.
     vertex_normals: Vec<Vec3>,
     /// Per vertex, whether it lies on a boundary edge.
     vertex_on_boundary: Vec<bool>,
@@ -53,32 +55,45 @@ pub struct TriMesh {
 
 impl TriMesh {
     /// Welds the corners of triangles read from a file, and builds the mesh in mm
-    /// (geometry.md, "Welding"). `scale` converts the file's unit to mm; it is positive and
-    /// finite ([`crate::LengthUnit::to_mm`]). In this order:
+    /// (geometry.md, "Welding"). `scale` converts the file's unit to mm
+    /// ([`crate::LengthUnit::to_mm`]). In this order:
     ///
     /// 1. A corner coordinate that is NaN or infinite gives [`GeomError::NotFinite`] for the
     ///    first such triangle in the order given, before anything else is checked.
     /// 2. −0.0 becomes +0.0. Corners weld into one vertex when their three f32 coordinates are
     ///    equal, found by sorting with `f32::total_cmp` on x, then y, then z, and merging runs
     ///    of equal corners: never a hash map, never a tolerance.
-    /// 3. Each coordinate becomes `(x as f64) * scale`, bit for bit.
-    /// 4. A triangle with two corners welded into one vertex, or whose cross product
-    ///    (v1 − v0) × (v2 − v0) of the f64 corners is zero, is degenerate: it is removed and
-    ///    counted. The other triangles keep their order. With none left,
-    ///    [`GeomError::Empty`].
+    /// 3. A triangle with two corners welded into one vertex, or whose cross product
+    ///    (v1 − v0) × (v2 − v0) of the unscaled corners `x as f64` is zero, is degenerate: it
+    ///    is removed and counted. So whether a triangle is removed does not depend on the
+    ///    unit.
+    /// 4. Each coordinate becomes `(x as f64) * scale`, bit for bit. A remaining triangle
+    ///    whose cross product of the scaled corners is zero is removed and counted too. No
+    ///    such triangle is known for the three units; the rule makes sure that every triangle
+    ///    of the mesh has a normal, so that [`GeomError::ZeroArea`] never comes from here.
+    ///    The other triangles keep their order. With none left, [`GeomError::Empty`].
     /// 5. The vertices are numbered in order of first appearance in the remaining triangles
     ///    (triangle order, then corner order), so every vertex belongs to a triangle and the
     ///    numbering does not depend on the sort.
-    /// 6. The edge checks and the normals of [`TriMesh::new`].
+    /// 6. The edge checks, the normals and the fold check of [`TriMesh::new`].
     ///
     /// # Errors
     ///
-    /// [`GeomError::NotFinite`], [`GeomError::Empty`], [`GeomError::NonManifoldEdges`] and
-    /// [`GeomError::InconsistentEdges`], as above.
+    /// [`GeomError::NotFinite`], [`GeomError::Empty`], [`GeomError::NonManifoldEdges`],
+    /// [`GeomError::InconsistentEdges`] and [`GeomError::FoldedSurface`], as above.
+    ///
+    /// # Panics
+    ///
+    /// When `scale` is not positive and finite: 0 would remove every triangle and give a
+    /// misleading [`GeomError::Empty`], and a negative scale would mirror the tool.
     pub fn from_f32_corners(
         corners: &[[[f32; 3]; 3]],
         scale: f64,
     ) -> Result<(TriMesh, WeldReport), GeomError> {
+        assert!(
+            scale > 0.0 && scale.is_finite(),
+            "the scale to mm must be positive and finite, not {scale}"
+        );
         todo!(
             "FS-107: weld {} triangles and scale them by {scale}",
             corners.len()
@@ -99,10 +114,19 @@ impl TriMesh {
     ///    otherwise, if two triangles run along an edge in the same direction,
     ///    [`GeomError::InconsistentEdges`]. Each lists every such edge as (lower vertex,
     ///    higher vertex), in ascending order.
+    /// 4. The normals, and the folds (geometry.md, "Normals"). Where the face normals around
+    ///    an interior edge or a vertex cancel, the surface folds back on itself and contact
+    ///    has no normal there: [`GeomError::FoldedSurface`]. An interior edge folds when
+    ///    |n1 + n2| <= 2·10⁻⁶ for the face normals n1 and n2 of its two triangles, that is
+    ///    when the faces are within 2·10⁻⁶ rad of opposite (a double-sided sheet, or a fold of
+    ///    180°). A vertex folds when |Σ θi ni| <= 10⁻⁶ Σ θi over its triangles i, with θi the
+    ///    triangle's angle at the vertex. The error lists every such edge as (lower vertex,
+    ///    higher vertex) and every such vertex, each in ascending order.
     ///
     /// Vertices that no triangle uses are kept in [`vertices`](Self::vertices) but are not
     /// checked, and play no part in the normals, the queries or
-    /// [`bbox_diagonal`](Self::bbox_diagonal).
+    /// [`bbox_diagonal`](Self::bbox_diagonal). Their normal is stored as zero, so that the
+    /// mesh equals itself.
     ///
     /// # Errors
     ///
