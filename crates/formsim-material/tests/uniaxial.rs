@@ -145,14 +145,12 @@ fn uniaxial_test(d11: f64) {
 
 /// Verifies R-MAT-03.
 #[test]
-#[ignore = "FS-104"]
 fn uniaxial_tension_reproduces_the_bh250_curve() {
     uniaxial_test(0.001);
 }
 
 /// Verifies R-MAT-03.
 #[test]
-#[ignore = "FS-104"]
 fn uniaxial_compression_reproduces_the_bh250_curve() {
     uniaxial_test(-0.001);
 }

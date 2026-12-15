@@ -24,7 +24,6 @@ fn assert_rel(actual: f64, expected: f64, rtol: f64, what: &str) {
 ///
 /// Verifies R-MAT-03.
 #[test]
-#[ignore = "FS-104"]
 fn at_a_point_the_value_is_exact_and_the_slope_is_that_of_the_next_segment() {
     let hardening = table();
     for (k, &(eps_p, sigma_y)) in TABLE.iter().enumerate() {
@@ -37,7 +36,6 @@ fn at_a_point_the_value_is_exact_and_the_slope_is_that_of_the_next_segment() {
 }
 
 #[test]
-#[ignore = "FS-104"]
 fn between_points_the_table_is_linear() {
     let hardening = table();
     let cases = [
@@ -60,7 +58,6 @@ fn between_points_the_table_is_linear() {
 
 /// Past the last point the last segment continues, and beyond_table says so.
 #[test]
-#[ignore = "FS-104"]
 fn past_the_last_point_the_last_segment_continues() {
     let hardening = table();
     for (eps_p, sigma_y) in [
@@ -78,7 +75,6 @@ fn past_the_last_point_the_last_segment_continues() {
 /// Below ε̄p = 0, which no valid state has, the first segment continues, so that `at` never
 /// panics: a lookup that subtracts 1 from the index of the first point above ε̄p fails here.
 #[test]
-#[ignore = "FS-104"]
 fn below_zero_the_first_segment_continues() {
     let point = table().at(-0.001);
     assert_rel(point.stress, 296.0, 1e-13, "σy at −0.001");
@@ -87,7 +83,6 @@ fn below_zero_the_first_segment_continues() {
 }
 
 #[test]
-#[ignore = "FS-104"]
 fn invalid_tables_name_the_first_point_and_the_rule_it_breaks() {
     use TableRule::*;
     let cases = [
@@ -137,7 +132,6 @@ fn invalid_tables_name_the_first_point_and_the_rule_it_breaks() {
 }
 
 #[test]
-#[ignore = "FS-104"]
 fn a_flat_segment_is_accepted() {
     let points = vec![(0.0, 300.0), (0.01, 300.0), (0.05, 320.0)];
     let table = HardeningTable::new(points.clone()).expect("a flat segment is allowed");
@@ -153,7 +147,6 @@ fn a_flat_segment_is_accepted() {
 ///
 /// Verifies R-MAT-03.
 #[test]
-#[ignore = "FS-104"]
 fn swift_reference_values() {
     let hardening = Hardening::Swift(Swift::new(609.0, 0.0101, 0.167).expect("valid parameters"));
     let cases = [
@@ -173,7 +166,6 @@ fn swift_reference_values() {
 }
 
 #[test]
-#[ignore = "FS-104"]
 fn invalid_swift_parameters_are_rejected_with_the_values_given() {
     let invalid = [
         (0.0, 0.0101, 0.167),
@@ -214,7 +206,6 @@ fn invalid_swift_parameters_are_rejected_with_the_values_given() {
 
 /// The edges of the valid range: n = 0 (no hardening) and n just below 1.
 #[test]
-#[ignore = "FS-104"]
 fn swift_parameters_at_the_edges_are_accepted() {
     for n in [0.0, 0.999] {
         assert!(Swift::new(609.0, 0.0101, n).is_ok(), "n = {n} is valid");
