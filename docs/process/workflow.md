@@ -127,7 +127,8 @@ work into several tasks.
    orchestrator answers it from the task or the theory chapter and resumes the implementer, or
    sets the task Blocked (with `needs-owner` when the owner must decide).
 
-At most **3 implementers run in parallel**, and their owned paths must not overlap.
+At most **3 implementers run in parallel**, and their owned paths must not overlap; the shared
+files of implementer.md's hard rules do not count.
 
 ## Definition of done
 

@@ -38,7 +38,7 @@ Mass scaling by SPEC.md's rule in `formsim-explicit` and `formsim-element`: an e
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Added mass matches a hand calculation by SPEC.md's rule ("Defaults": the mass becomes (Δtms/Δte)² times its own): with BH250's E 207 000 MPa, ν 0.28 and ρ 7.85e-9 t/mm³, a square 4 mm element has Δte = a/c = 7.47792e-7 s, so at the Lecture level (Δtms = 1e-6 s) the unrefined 4 mm mesh gets 78.8291 % of the blank's mass, and refined elements get 6.15316 times their own mass at 2 mm and 27.6127 times at 1 mm (computed by the orchestrator; SPEC.md's rounder figures are for E 210 000 MPa and ν 0.3), within 1e-10 relative of the closed form, since only rounding separates them
+- [ ] #1 Added mass matches a hand calculation by SPEC.md's rule ("Defaults": the mass becomes (Δtms/Δte)² times its own): with BH250's E 207 000 MPa, ν 0.28 and ρ 7.85e-9 t/mm³, a square 4 mm element has Δte = a/c = 7.47792e-7 s, so at the Lecture level (Δtms = 1e-6 s) the unrefined 4 mm mesh gets 78.8291 % of the blank's mass, and refined elements get 6.15316 times their own mass at 2 mm and 27.6127 times at 1 mm (computed by the orchestrator; SPEC.md's rounder figures are for E 210 000 MPa and ν 0.3), within 1e-10 relative of the closed form, which the test computes from E, ν, ρ, a and Δtms (the values above are rounded to six digits; only rounding separates the solver from the closed form)
 - [ ] #2 The added mass is reported in grams and in % of the blank's mass, and the kinetic-to-internal energy ratio is in the histories
 - [ ] #3 cargo xtask check passes
 <!-- AC:END -->
