@@ -101,6 +101,8 @@ pub enum GeomError {
     Empty,
     NonManifoldEdges { edges: Vec<(VertexId, VertexId)> },
     InconsistentEdges { edges: Vec<(VertexId, VertexId)> },
+    /// Where the face normals cancel (owner decision, 2026-12-15).
+    FoldedSurface { edges: Vec<(VertexId, VertexId)>, vertices: Vec<VertexId> },
 }
 ```
 
@@ -121,8 +123,8 @@ pub enum GeomError {
 - [ ] #1 Format by size (geometry.md#stl-import): a binary file whose header starts with "solid" reads as binary; ASCII files read as ASCII; a file whose size is not 84 + 50n is parsed as ASCII, and text that is not STL gives GeomError::Parse with its line number
 - [ ] #2 A cube of 12 triangles (36 corners), as binary and as ASCII: 8 vertices, 12 triangles, 0 boundary edges, the same mesh from both, vertex IDs in the order of first appearance (triangle order, then corner order), and vertex normals (±1, ±1, ±1)/√3 within 1e-15 relative
 - [ ] #3 Units: the same file read in mm, m and inch gives each coordinate as (x as f64)·1, ·1000 and ·25.4 of the f32 value, bit for bit; read_stl has no default unit (R-GEO-03)
-- [ ] #4 Welding: -0.0 and +0.0 weld into one vertex; corners that differ in the last bit of their f32 do not weld; triangles with two corners welded into one, or with zero area in f64, are removed and counted, and the remaining triangles keep their file order
-- [ ] #5 Errors: a NaN or infinite coordinate gives NotFinite naming the triangle in file order; an edge of three triangles gives NonManifoldEdges and two triangles running along an edge in the same direction give InconsistentEdges, each listing the edge; a file with no triangles left gives Empty; TriMesh::new with a vertex index out of range gives IndexOutOfRange and with a zero-area triangle ZeroArea, each naming the triangle
+- [ ] #4 Welding: -0.0 and +0.0 weld into one vertex; corners that differ in the last bit of their f32 do not weld; triangles with two corners welded into one, or with zero area in f64 before the unit is applied, are removed and counted, so that the unit does not decide which remain, and the remaining triangles keep their file order
+- [ ] #5 Errors: a NaN or infinite coordinate gives NotFinite naming the triangle in file order; an edge of three triangles gives NonManifoldEdges and two triangles running along an edge in the same direction give InconsistentEdges, each listing the edge; a file with no triangles left gives Empty; TriMesh::new with a vertex index out of range gives IndexOutOfRange and with a zero-area triangle ZeroArea, each naming the triangle; after the edge checks, a surface that folds back on itself (geometry.md#normals: an interior edge with |n1 + n2| ≤ 2·10⁻⁶, a vertex with |Σ θi ni| ≤ 10⁻⁶ Σ θi), such as a double-sided triangle, a fold of 180° or the tip of a needle, gives FoldedSurface listing those edges and vertices (owner decision, 2026-12-15)
 - [ ] #6 Report: an open square of two triangles has 4 boundary edges; facets whose stored normal points against the right-hand-rule normal count as flipped; an edge whose face normals are more than 120° apart counts as sharp, and one at 119° does not
 - [ ] #7 Normals (geometry.md#normals): face normals by the right-hand rule; an interior edge gets the normalised sum of its two face normals and a boundary edge its face normal; at (0, 0, 0), where triangles to (2, 0, 0), (0, 1, 0) and (-1, -1, 1) meet with angles 90°, 125.26° and 125.26°, the vertex normal is the angle-weighted (0.300193840300891, 0.300193840300891, 0.9054100267231451) (computed by the orchestrator), within 1e-14 relative, not the area-weighted or unweighted mean
 - [ ] #8 closest_on_triangle gives the feature, the point and the squared distance of all 14 cases of geometry.md#reference-values (the symmetric and the scalene triangle) within 1e-14 relative, or 1e-15 absolute where the value is 0
