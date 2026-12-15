@@ -7,6 +7,110 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-15 · Preparation session (Opus 5.5)
+
+- **Started and merged:**
+  - #10, FS-006 (5370c78), after three review rounds:
+    - 46 task files: the 13 M1 tasks in full (FS-101 to FS-113), and 33 M2 tasks
+      (28 outlines and 5 theory tasks);
+    - the labels `lane-api` and `lane-validation`;
+    - SPEC.md's Tasks column;
+    - the shared files, named in the process documents.
+  - #11, FS-104's scaffold (f7c195a), after two review rounds.
+  - #12, FS-107's scaffold (d8ec6d8), after three review rounds.
+  - FS-017 detailed on main.
+- **Ready:** FS-017, FS-101, FS-102, FS-104 and FS-107.
+- **Decided by the owner:**
+  - M2 is outlined now, and each lane is detailed before it starts.
+  - The tier-A implementers of FS-101, FS-102 and FS-111 design their contracts. The owner
+    approves each contract at the merge.
+  - FS-107 rejects a tool surface that folds back on itself with the new
+    `GeomError::FoldedSurface`. Examples are a double-sided triangle, a fold of 180° and
+    the tip of a needle.
+    - An interior edge folds when |n1 + n2| ≤ 2·10⁻⁶.
+    - A vertex folds when |Σ θi ni| ≤ 10⁻⁶ Σ θi.
+    - geometry.md has the rule.
+  - A vertex where two fans of triangles meet, such as the common tip of two cones, still
+    passes in M1. FS-222 (M2's Nagata patches and their degenerate cases) has a note to
+    detect it.
+- **Decided by the orchestrator, for the owner to check** (#10's body has the reasons):
+  - Splits:
+    - FS-112 (contact v0) is split from FS-106.
+    - FS-113 (app v0) is split from FS-109.
+  - Dependencies:
+    - FS-106 takes its own input types, not the project file, so it does not wait for
+      FS-101.
+    - FS-106 depends on FS-103.
+    - FS-111 depends on FS-101, FS-102, FS-103, FS-106 and FS-107.
+    - FS-201, FS-203 and FS-207 depend on FS-017.
+    - FS-251's dependency on FS-521 (M5) is stated in its description, because FS-521 is
+      not on the board yet.
+  - Proposals:
+    - The M1 dome of FS-110: a blank of R 50 mm and t0 1 mm, a hemispherical punch of
+      R 25 mm, a stroke of 20 mm at 2000 mm/s, and the rim clamped. The owner confirms
+      it in the M1 demo.
+    - FS-101 proposes defaults for SPEC.md: hourglass coefficients of 0.05, a tool speed
+      of 2000 mm/s, the ramp time, the end time and the number of output states.
+  - The string table:
+    - formsim-api has one string table with three sections: API, CLI and app.
+    - clap's own texts are exempt in M1.
+  - Results and FS-106:
+    - The results file carries each tool's name and mesh.
+    - A ramp time of 0 means no ramp.
+    - FS-106's energy test runs at a time-step factor of 0.2.
+  - Test data and shared files:
+    - FS-104's scaffold carries the published BH250 hardening curve (251 values) as test
+      data.
+    - The workspace entry for criterion is added by whichever of FS-104, FS-105, FS-106,
+      FS-107 and FS-112 merges first.
+  - FS-252's private comparison moved to FS-254 (local).
+- **Scaffold decisions** (in the pull requests):
+  - FS-104:
+    - `Hardening::at` never panics. Below ε̄p = 0, which only a caller's error gives, a
+      table continues its first segment.
+    - Every evaluation of F counts toward the 50 iterations, including those of the bracket
+      search.
+  - FS-107:
+    - The binary rule is 84 + 50n bytes. A parse error adds a size hint only for a file that
+      holds a zero byte.
+    - An ASCII file is read as bytes. A name may be in any encoding, a byte-order mark is
+      skipped, and keywords may be in any case.
+    - Zero area is tested before the unit is applied, so that the unit does not decide which
+      triangles remain.
+    - The vertex angles are computed with atan2, not acos.
+    - The flip is (v0, v2, v1).
+    - `sharp_edges`, `nodes` and `triangle_order` go beyond the task's interface.
+- **Problems:**
+  - A mutation of FS-104's reference made the uniaxial test loop for ever. The test now
+    stops after 1000 steps.
+  - The mutation script at first missed failures. cargo's `-q` mode prints a failing test
+    only as a `---- name stdout ----` block.
+  - FS-104's review found three test gaps that no mutation had covered:
+    - a yield-check tolerance below 1e-9;
+    - Newton's method without its bracket;
+    - `beyond_table` on an elastic step.
+  - Mutation testing found two weak tests in FS-107's scaffold.
+  - FS-107's review round 1 found five promised behaviours that no test held. It also found
+    a welding order that let the unit decide which triangles remain.
+  - FS-107's round 2 found two problems:
+    - The fold rule did not say how the angles are computed. With acos, the needle test's
+      ratio is 4.8·10⁻⁶; with atan2 it is 0.875·10⁻⁶.
+    - A size hint misled for text files.
+  - FS-107's removal of triangles that become zero only after scaling has no test. No such
+    triangle is known: a search of three million random f32 triangles found none. FS-107's
+    note asks the reviewer to read that path.
+  - The five-hour usage limit stopped FS-104's reviewer once, and SendMessage resumed it.
+- **Next:**
+  1. A Work session at xhigh for the five Ready tasks:
+     - FS-017, FS-101 and FS-102 are tier A.
+     - FS-104 and FS-107 are tier B.
+     - FS-104 is labelled `numerics`, so the verifier runs beside its implementer.
+     - The owner approves the contracts of FS-101 and FS-102 at the merge.
+  2. A Preparation session at max for the remaining scaffolds:
+     - FS-103, FS-109 and FS-112;
+     - then FS-108 and FS-113;
+     - and FS-011, FS-012 and FS-013.
+
 ## 2026-12-13 · Work session (Opus 5.5)
 
 - **Started:** FS-005 (formsim-core) with implementer-a on `task/FS-005-formsim-core`, as
