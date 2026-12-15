@@ -11,3 +11,4 @@ follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `formsim --version` prints the version (FS-009).
+- STL tools: binary and ASCII STL files are read in the unit the user states (mm, m or inch), welded into a triangle mesh with its contact normals, and searched for the closest point through a bounding-volume hierarchy (FS-107).
