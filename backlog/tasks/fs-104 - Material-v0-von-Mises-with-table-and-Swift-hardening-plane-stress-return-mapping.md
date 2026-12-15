@@ -3,10 +3,11 @@ id: FS-104
 title: >-
   Material v0: von Mises with table and Swift hardening, plane-stress return
   mapping
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-b'
 created_date: '2026-12-13T18:08:02Z'
-updated_date: '2026-12-15T13:56:28Z'
+updated_date: '2026-12-15T21:04:08Z'
 labels:
   - tier-b
   - lane-material
@@ -142,4 +143,6 @@ The material does not know the element or the integration point: the element add
 
 <!-- SECTION:NOTES:BEGIN -->
 Scaffold merged as f7c195a (#11), after two review rounds: 26 acceptance tests; a reference implementation outside the repository passes them, and 26 likely mistakes each fail one. For the implementation review: no test can force NotConverged, so the reviewer reads that path (an unconverged result is never returned).
+
+2026-12-15 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-104-material-v0. Agent: implementer-b. Verifier started at the claim (numerics).
 <!-- SECTION:NOTES:END -->
