@@ -1,10 +1,10 @@
 ---
 id: FS-101
 title: Project schema v0
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-13T18:07:48Z'
-updated_date: '2026-12-13T18:09:24Z'
+updated_date: '2026-12-15T10:11:33Z'
 labels:
   - tier-a
   - lane-api

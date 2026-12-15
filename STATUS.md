@@ -23,6 +23,7 @@ No task is in progress.
 | Task | Title | Tier | Lane |
 |---|---|---|---|
 | FS-017 | formsim-core follow-ups: tangent checks that catch wrong small entries, a determinism helper and Voigt vectors | A | core |
+| FS-101 | Project schema v0 | A | api |
 
 ## Milestone progress
 
