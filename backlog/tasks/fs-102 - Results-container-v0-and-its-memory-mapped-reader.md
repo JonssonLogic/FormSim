@@ -1,10 +1,11 @@
 ---
 id: FS-102
 title: Results container v0 and its memory-mapped reader
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-a'
 created_date: '2026-12-13T18:07:49Z'
-updated_date: '2026-12-15T10:11:34Z'
+updated_date: '2026-12-15T21:04:11Z'
 labels:
   - tier-a
   - lane-results
@@ -120,3 +121,9 @@ The M1 forming content, defined in `docs/formats/results.md` (explicit.md#output
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-15 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-102-results-container. Agent: implementer-a.
+<!-- SECTION:NOTES:END -->
