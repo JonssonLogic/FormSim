@@ -1,10 +1,10 @@
 ---
 id: FS-102
 title: Results container v0 and its memory-mapped reader
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-13T18:07:49Z'
-updated_date: '2026-12-13T18:09:26Z'
+updated_date: '2026-12-15T10:11:34Z'
 labels:
   - tier-a
   - lane-results
