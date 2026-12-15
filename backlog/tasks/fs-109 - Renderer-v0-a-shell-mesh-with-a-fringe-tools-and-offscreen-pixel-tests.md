@@ -21,7 +21,7 @@ The first version of `formsim-render`, the wgpu renderer that is independent of 
 
 **Requirements:** R-RES-01 and R-RES-03 (the display that the viewer builds on; FS-113 and FS-401 complete them).
 
-**Owned paths:** `crates/formsim-render/` (the function bodies and the WGSL shaders that the scaffold names); in the root `Cargo.toml`, the wgpu entry under `[workspace.dependencies]`; `Cargo.lock`. If cargo-deny rejects a licence of wgpu's dependencies, stop and ask: the licence policy is ADR-0003's.
+**Owned paths:** `crates/formsim-render/` (the function bodies and the WGSL shaders that the scaffold names). Shared files (implementer.md's hard rules): one CHANGELOG line; the Cargo.toml lines and Cargo.lock for wgpu (ADR-0003), bytemuck (the vertex buffers) and pollster (waiting for wgpu's adapter and device in `render_to_image`), where the scaffold has not added them; bytemuck and pollster are named here, as ARCHITECTURE.md's dependency rule requires for this crate. If cargo-deny rejects a licence of wgpu's dependencies, stop and ask: the licence policy is ADR-0003's.
 
 **Contracts:** none.
 
@@ -38,8 +38,9 @@ pub struct ToolMesh { pub positions: Vec<[f32; 3]>, pub triangles: Vec<[u32; 3]>
 /// Orbit camera: target, distance, yaw, pitch, vertical field of view.
 pub struct Camera { /* ... */ }
 impl Camera {
-    /// Frames an axis-aligned box from a direction.
-    pub fn fit(min: [f32; 3], max: [f32; 3]) -> Camera;
+    /// Frames an axis-aligned box, seen along `direction`, in a viewport of the given aspect
+    /// ratio (width/height).
+    pub fn fit(min: [f32; 3], max: [f32; 3], direction: [f32; 3], aspect: f32) -> Camera;
     pub fn orbit(&mut self, d_yaw: f32, d_pitch: f32);
     pub fn pan(&mut self, dx: f32, dy: f32);
     pub fn zoom(&mut self, factor: f32);
@@ -51,8 +52,10 @@ impl Renderer {
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Renderer;
     pub fn set_shell(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, mesh: &ShellMesh);
     pub fn set_tools(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, tools: &[ToolMesh]);
-    pub fn render(&self, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView,
-                  size: (u32, u32), camera: &Camera, options: &RenderOptions);
+    /// Writes the uniforms (camera, range) and sizes the depth buffer; call before render().
+    pub fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, size: (u32, u32),
+                   camera: &Camera, options: &RenderOptions);
+    pub fn render(&self, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView);
 }
 /// Offscreen, for tests and image export: its own device (a fallback adapter is allowed),
 /// RGBA8 pixels row by row.
@@ -60,7 +63,7 @@ pub fn render_to_image(shell: &ShellMesh, tools: &[ToolMesh], camera: &Camera,
                        options: &RenderOptions, size: (u32, u32)) -> Result<Image, RenderError>;
 ```
 
-The colormap runs from blue at the range's minimum to red at its maximum; the shader interpolates the value and looks up the colour per pixel, so that a fringe between two nodes shows the colours in between, not a blend of the two end colours. Values outside the range take the end colours.
+The colormap has five stops in sRGB, at the value normalised to the range: blue (0, 0, 255) at 0, cyan (0, 255, 255) at 0.25, green (0, 255, 0) at 0.5, yellow (255, 255, 0) at 0.75 and red (255, 0, 0) at 1, with the sRGB components interpolated linearly between the stops, so the colour at 0.5 is green. The shader interpolates the value and looks up the colour per pixel, so that a fringe between two nodes shows the colours in between, not a blend of the two end colours (at 0.5, that blend would be (128, 0, 128)). Values outside the range take the end colours. A range with min = max, such as state 0's thinning range (0, 0), gives values at or below it blue and values above it red, with no division by zero. The fringe is unlit, so a pixel shows the colormap's colour itself; the element edges are black (0, 0, 0); the tools are grey (R = G = B), and may be shaded. `render_to_image` returns sRGB-encoded pixels, so green reads (0, 255, 0).
 
 **Pitfalls:**
 - wgpu's version must be the one that eframe's wgpu backend uses, or the app cannot share the device; take it from eframe's dependency tree.
@@ -75,11 +78,11 @@ The colormap runs from blue at the range's minimum to red at its maximum; the sh
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 render_to_image works on CI (windows-latest) with a fallback adapter, and fails with a RenderError, not a panic, when no adapter is found
-- [ ] #2 A unit square with every node value at the range's minimum renders the colormap's minimum colour at the image centre and the background colour at the corners, each within 2/255 per channel
-- [ ] #3 Two elements with per-element values at the minimum and the maximum show the two end colours at their centres, each within 2/255 per channel
-- [ ] #4 A quad with node values 0 on its left edge and 1 on its right, range (0, 1), shows the colormap's colour for 0.5 at its centre within 3/255 per channel, which a blend of the end colours misses
-- [ ] #5 With edges on, a pixel on the shared edge of two elements has the edge colour; with edges off, the fringe colour
-- [ ] #6 Camera::fit centres the box: the centre of a mesh's bounding box projects to the image centre within one pixel, and the whole box lies inside the image
+- [ ] #2 A unit square with every node value at the range's minimum renders blue (0, 0, 255), the colormap's minimum colour, at the image centre and the background colour at the corners, each within 2/255 per channel
+- [ ] #3 Two elements with per-element values at the minimum and the maximum show blue and red at their centres, each within 2/255 per channel; with the range (0, 0), per-element values 0 and 1 show blue and red
+- [ ] #4 A quad with node values 0 on its left edge and 1 on its right, range (0, 1), shows green (0, 255, 0), the colormap's colour for 0.5, at its centre within 3/255 per channel; the blend of the end colours, (128, 0, 128), fails this
+- [ ] #5 With edges on, a pixel on the shared edge of two elements is black (0, 0, 0), the edge colour, within 2/255 per channel; with edges off, it has the fringe colour
+- [ ] #6 Camera::fit centres the box: for directions along -Z and along (1, 1, 1) and aspect ratios 1 and 2, the centre of a mesh's bounding box projects to the image centre within one pixel, and the whole box lies inside the image
 - [ ] #7 A tool mesh renders in grey where it is in front of the blank, and the blank where the blank is in front (depth test)
 - [ ] #8 cargo xtask check passes
 <!-- AC:END -->

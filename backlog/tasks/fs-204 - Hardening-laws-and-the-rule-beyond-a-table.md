@@ -34,6 +34,7 @@ The isotropic hardening laws of R-MAT-03 in `formsim-material`: Swift, Voce, Hoc
 **Pitfalls:**
 - The rule beyond a table must keep σy continuous at the last point; state whether the slope may jump.
 - M1's one warning per run stays: a run beyond the table says which rule it used.
+- M1's tests pin the linear continuation: FS-104's case E in tests/return_mapping.rs and its uniaxial driver past ε̄p = 0.5 in tests/uniaxial.rs. Keep it as an explicit option, and change the default where a project or library material chooses the rule, not in `HardeningTable::new`, so that those tests pass unchanged; a test that cannot keep its behaviour retires only with an ADR that names it.
 
 **Out of scope:** fitting laws to test data (later); the material library (FS-206).
 <!-- SECTION:DESCRIPTION:END -->
@@ -41,7 +42,7 @@ The isotropic hardening laws of R-MAT-03 in `formsim-material`: Swift, Voce, Hoc
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Each law's value and slope at the reference points of FS-200's chapter match within 1e-12 relative
-- [ ] #2 Swift with K 609 MPa, ε0 0.0101 and n 0.167 gives 282.71 MPa at ε̄p = 0 and 544.25 MPa at 0.5 (as in FS-104), and the exact Swift fit through the BH250 curve's end points with ε0 = 0.0101 gives n = 0.16399 and K = 608.84 MPa (computed in the planning, confirmed by FS-200), within 1e-5 relative
+- [ ] #2 Swift with K 609 MPa, ε0 0.0101 and n 0.167 gives 282.708562321901 MPa at ε̄p = 0 and 544.246608836898 MPa at 0.5 (FS-104's values, computed to 30 digits), within 1e-12 relative; the exact Swift fit through the BH250 curve's end points (0, 286.57) and (0.5, 545.21) with ε0 = 0.0101, n = ln(545.21/286.57)/ln(0.5101/0.0101) and K = 286.57/0.0101ⁿ, gives n = 0.163991969529 and K = 608.843946185 MPa (computed by the orchestrator), within 1e-10 relative (the printed twelve digits round to below 1e-11)
 - [ ] #3 Beyond the BH250 curve's last point, the default rule follows the Swift fit and the option continues the last segment; σy is continuous at the last point in both
 - [ ] #4 cargo xtask check passes
 <!-- AC:END -->

@@ -23,7 +23,7 @@ ordinal: 224000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Contact as ADR-0008 describes it, replacing M1's simplifications (FS-112): the gap with the current nodal thickness and the tool offset, damping of 20 % of critical in compression only, Coulomb friction (default μ = 0.125, SPEC.md) with the sliding energy, contact against Nagata tools through FS-223's search, and the per-tool forces and energies. On the critical path (FS-211 → FS-224 → FS-243). An outline: the lane's Preparation session details it before Ready.
+Contact as ADR-0008 describes it, replacing M1's simplifications (FS-112): the gap with the current nodal thickness and the tool offset, damping of 20 % of critical in compression only, Coulomb friction (default μ = 0.125, SPEC.md) with the sliding energy, contact against Nagata tools through FS-223's search, and the per-tool forces and energies. On ARCHITECTURE.md's critical path (FS-211 → FS-224 → FS-243), a priority for picking work, not a chain of dependencies. An outline: the lane's Preparation session details it before Ready.
 
 **Requirements:** R-PROC-03 (Coulomb friction), R-RES-07 (tool forces), R-EXP-01 (contact and sliding energy).
 

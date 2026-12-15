@@ -21,7 +21,7 @@ ordinal: 243000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Adaptive refinement during forming, in `formsim-explicit` with `formsim-mesh`: the refinement indicators (the neighbour-normal angle, 5° by default), look-ahead toward the tools, the transfer of the state to the children, and the constraints of hanging nodes. On the critical path (FS-224 → FS-243 → FS-252). An outline: the lane's Preparation session details it before Ready.
+Adaptive refinement during forming, in `formsim-explicit` with `formsim-mesh`: the refinement indicators (the neighbour-normal angle, 5° by default), look-ahead toward the tools, the transfer of the state to the children, and the constraints of hanging nodes. On ARCHITECTURE.md's critical path (FS-224 → FS-243 → FS-252), a priority for picking work, not a chain of dependencies. An outline: the lane's Preparation session details it before Ready.
 
 **Requirements:** R-MESH-02.
 

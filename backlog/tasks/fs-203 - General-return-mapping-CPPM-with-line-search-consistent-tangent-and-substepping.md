@@ -43,7 +43,7 @@ The closest-point return mapping for any yield function behind FS-201's interfac
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 One step with E 207000 MPa, ν 0.28, σy = 286.57 + 500 ε̄p, from a virgin state with Δε = (0.004, -0.001, 0.003): the trial stress is (835.5469, 26.9531, 242.5781) MPa; Yld89 (M = 6, BH250) gives σ = (283.5022, 55.0488, 78.7489) MPa, Δλ = 0.00304698 and Δε33 = -0.00228037; Hill48 gives σ = (291.2395, 69.9659, 79.7244) MPa, Δλ = 0.00304512 and Δε33 = -0.00223222 (computed in the planning, confirmed by FS-200), within 1e-6 relative
+- [ ] #1 One step with E 207000 MPa, ν 0.28, σy = 286.57 + 500 ε̄p, from a virgin state with Δε = (0.004, -0.001, 0.003): the trial stress is (835.546875, 26.953125, 242.578125) MPa, exact in binary, within 1e-12 relative; Yld89 (M = 6, BH250) gives σ = (283.5022, 55.0488, 78.7489) MPa, Δλ = 0.00304698 and Δε33 = -0.00228037; Hill48 gives σ = (291.2395, 69.9659, 79.7244) MPa, Δλ = 0.00304512 and Δε33 = -0.00223222 (computed in the planning, confirmed by FS-200); the stresses within 1e-4 MPa absolute and Δλ and Δε33 within 1e-8 absolute, because the planning printed them to four and eight decimals (FS-200 prints more digits and may tighten this)
 - [ ] #2 Von Mises through the general return mapping reproduces FS-104's cases A to F within 1e-12 normwise
 - [ ] #3 The consistent tangent matches central differences of the update entry by entry (FS-017's rule) for elastic, plastic and table-crossing steps of all three criteria
 - [ ] #4 A random-path convergence map passes: 10 000 random strain paths (SplitMix64 seed 1) converge with the line search and the substepping, and none is accepted unconverged

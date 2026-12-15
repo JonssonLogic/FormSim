@@ -22,7 +22,7 @@ The binary container behind `.fsres` (results) and `.fsstate` (blank states), in
 
 **Requirements:** R-EXP-03 (readable up to the last state before a crash), R-EXP-02 (the same run writes the same bytes), R-RES-03 (thinning and thickness, derived).
 
-**Owned paths:** `crates/formsim-results/` (all of it); `docs/decisions/0010-results-container-v0.md` and its row in `docs/decisions/README.md`; `docs/formats/results.md` (new); `CHANGELOG.md`, one line; in the root `Cargo.toml`, `[workspace.dependencies]` only (memmap2, bytemuck and, if used, lz4_flex, which ADR-0003 allows for this crate); `Cargo.lock`.
+**Owned paths:** `crates/formsim-results/` (all of it); `docs/decisions/0010-results-container-v0.md`; `docs/formats/results.md` (new). Shared files (implementer.md's hard rules): ADR-0010's row in `docs/decisions/README.md`; one CHANGELOG line; the Cargo.toml lines and Cargo.lock for memmap2, bytemuck and tracing (ADR-0003).
 
 **Contracts:** the `.fsres`/`.fsstate` container, version 0, new, recorded in ADR-0010 (Needs owner: yes). The pull request carries the `contract` label.
 
@@ -34,7 +34,8 @@ The binary container behind `.fsres` (results) and `.fsstate` (blank states), in
 **Interface:** the implementer designs the API, and ADR-0010 fixes the file layout. FS-106 and FS-111 need this shape; names may change:
 
 ```rust
-/// Appends records on a background thread with a bounded queue.
+/// Appends records on a background thread with a bounded queue. The time loop (FS-106)
+/// borrows it; its caller (FS-111, or a test) calls finish().
 pub struct ResultsWriter { /* ... */ }
 impl ResultsWriter {
     pub fn create(path: &Path, header: Header) -> Result<Self, ResultsError>;
@@ -50,15 +51,23 @@ pub struct Results { /* ... */ }
 impl Results {
     pub fn open(path: &Path) -> Result<Self, ResultsError>;
     pub fn n_states(&self) -> usize;
-    pub fn state(&self, index: usize) -> StateView<'_>;   // &[f32] slices into the map
+    /// None past the last state; an index never panics.
+    pub fn state(&self, index: usize) -> Option<StateView<'_>>;   // &[f32] slices into the map
+    /// The mesh and the tools' meshes, slices into the map.
+    pub fn mesh(&self) -> MeshView<'_>;
+    /// The history rows, slices into the map.
+    pub fn history(&self) -> HistoryView<'_>;
     /// Bytes after the last complete, valid record (0 for a file closed normally).
     pub fn ignored_bytes(&self) -> u64;
 }
 
 pub fn thinning(t0: &[f32], t: &[f32], out: &mut [f32]);           // (t0 − t)/t0
 pub fn thickness_strain(t0: &[f32], t: &[f32], out: &mut [f32]);   // ln(t/t0)
-/// The area-weighted mean of the adjacent elements' values, per node.
-pub fn nodal_mean(elements: &[[NodeId; 4]], areas: &[f32], values: &[f32], out: &mut [f32]);
+/// Each element's area |(x3 − x1) × (x4 − x2)|/2 (exact for a flat quad), from a state's nodes.
+pub fn element_areas(nodes: &[[f32; 3]], elements: &[[u32; 4]], out: &mut [f32]);
+/// The area-weighted mean of the adjacent elements' values, per node. The elements are the
+/// node indices as stored (u32), viewed from the map without copying.
+pub fn nodal_mean(elements: &[[u32; 4]], areas: &[f32], values: &[f32], out: &mut [f32]);
 ```
 
 The container:
@@ -68,17 +77,18 @@ The container:
 - holds several operations and mesh epochs (a mesh and the states written on it); version 1 of FormSim writes one operation and one epoch per file;
 - holds f32 arrays (results) and f64 arrays (`.fsstate`);
 - contains no timestamp, no path and nothing else that differs between two runs of the same model, so the same run gives the same bytes;
-- may compress arrays with lz4_flex; if it does, the layout says so per array.
+- has no compression in version 0, so that every array is a slice into the map (AC #1);
+- states its rule for changes in ADR-0010: which changes of the content a version-0 reader survives (for example a new record type that it skips) and which need a new format version. The forming content is part of the contract, so a later task that changes it carries the `contract` label.
 
 The M1 forming content, defined in `docs/formats/results.md` (explicit.md#output):
-- **Mesh:** the node coordinates at t = 0, the elements (four node IDs each), the initial thickness t0, the number of integration points.
+- **Mesh:** the node coordinates at t = 0, the elements (four node IDs each), the initial thickness t0, the number of integration points, and each tool's name and triangle mesh in the tool's own frame (f32 vertices, u32 triangles), which FS-106 writes and FS-113 shows.
 - **States:** the time, the node coordinates, the element thickness, the in-plane stress (σ11, σ22, σ12) and ε̄p at every integration point, the transverse shear stresses (σ23, σ31) per element, and each tool's position.
 - **Histories:** the time, the time step, Ekin, Eint, Ehg, Ec, Wtool, Wext and the balance error (explicit.md#energies), and each tool's force and stroke.
 
 **Pitfalls:**
 - A record is complete only when all its bytes and its checksum are on disk: the reader checks the length and the checksum before it hands out a view, and stops at the first record that fails either.
 - memmap2's `Mmap::map` is unsafe because another process may change the file; the writer never rewrites written bytes (append only), and the `unsafe` block says so in a `// SAFETY:` comment.
-- The writer thread must not swallow I/O errors: keep the first error and return it from the next call and from `finish()`. Dropping a writer without `finish()` must not panic.
+- The writer thread must not swallow I/O errors: keep the first error and return it from the next call and from `finish()`. Dropping a writer without `finish()` writes the queued records and joins the thread, as `finish()` does, logs an error through `tracing` instead of returning it, and never panics: a run that stops early keeps its states (R-EXP-03).
 - A bounded queue (for example `std::sync::mpsc::sync_channel`) makes the time loop wait only when the disk falls behind; an unbounded one hides that and grows memory.
 - f32 has 24 bits of mantissa: store results as f32 only after the solver's f64 work, never feed them back into the solver.
 - Byte order: little-endian, stated in the format reference.
@@ -94,9 +104,9 @@ The M1 forming content, defined in `docs/formats/results.md` (explicit.md#output
 - [ ] #4 A file with a wrong magic string or an unknown format version is rejected with an error that names what was found and what is supported
 - [ ] #5 Writing the same records twice gives byte-identical files, and the file contains no timestamp or path
 - [ ] #6 Every array starts at an offset aligned for its type (4 bytes for f32, 8 for f64, or more as the ADR states), checked over every array of the round-trip file
-- [ ] #7 The writer's errors reach the caller: with a destination that fails after N bytes (a test sink), the error comes back from a later write or from finish(), never as a panic and never dropped; with a sink that blocks, the producer blocks once the queue holds its capacity
-- [ ] #8 The M1 forming content of docs/formats/results.md (mesh, states, histories) is written and read back field by field, for a mesh of 3 elements with 7 integration points and 2 tools
-- [ ] #9 thinning and thickness_strain give 0.2 and ln 0.8 = -0.2231435513 for t0 = 1, t = 0.8, within 1e-7 relative (f32); nodal_mean on two elements with areas 1 and 3 and values 0.125 and 0.375 gives the shared nodes 0.3125 exactly and the other nodes their element's value
+- [ ] #7 The writer's errors reach the caller: with a destination that fails after N bytes (a test sink), the error comes back from a later write or from finish(), never as a panic and never dropped; with a sink that blocks, the producer blocks once the queue holds its capacity; a writer dropped without finish() still writes every queued record, and the file reads back complete
+- [ ] #8 The M1 forming content of docs/formats/results.md (mesh, states, histories) is written and read back field by field, for a mesh of 3 elements with 7 integration points and 2 tools, each tool with its name and a triangle mesh; state(n_states) returns None
+- [ ] #9 thinning and thickness_strain give 0.2 and ln 0.8 = -0.2231435513 for t0 = 2.5, t = 2.0 (both exact in f32), within 3e-8 absolute, two f32 ulps at these values, because the result is stored as f32; element_areas gives the rectangle (0,0,0), (3,0,0), (3,2,0), (0,2,0) the area 6 exactly; nodal_mean on two elements with areas 1 and 3 and values 0.125 and 0.375 gives the shared nodes 0.3125 exactly and the other nodes their element's value
 - [ ] #10 ADR-0010 (Needs owner: yes) records the layout, the checksum and the options weighed (for example a custom container, a zip of npy arrays, HDF5); docs/formats/results.md specifies the layout byte by byte, enough to write a reader in another language
 - [ ] #11 cargo xtask check passes
 <!-- AC:END -->

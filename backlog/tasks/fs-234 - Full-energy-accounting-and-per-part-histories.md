@@ -9,6 +9,7 @@ labels:
   - tier-b
   - lane-explicit
   - numerics
+  - contract
 milestone: m-2
 dependencies:
   - FS-224
@@ -24,7 +25,7 @@ The complete energy balance of R-EXP-01 in `formsim-explicit`: kinetic, internal
 
 **Owned paths:** `crates/formsim-explicit/` (detailed before Ready).
 
-**Contracts:** the history records go through FS-102's container rules.
+**Contracts:** the new history records change the results content, which is part of the results contract (ADR-0010 and its rule for changes); the pull request carries the `contract` label.
 
 **Theory:** `docs/theory/explicit.md#energies` and the accounting section that FS-230 writes.
 

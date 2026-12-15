@@ -22,7 +22,7 @@ ordinal: 211000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-ADR-0006's two element modes in `formsim-element`: the accurate mode with 2×2 in-plane integration and assumed transverse shear strains, NIP points through the thickness and the thickness update; and the fast mode upgraded from M1 with the BWC warping correction and Belytschko and Leviathan's physical stabilization, which replaces M1's hourglass control. On the critical path (FS-106 → FS-211 → FS-224). It is larger than one task: the lane's Preparation session splits it (for example the fast-mode upgrades and the accurate mode) when it details it.
+ADR-0006's two element modes in `formsim-element`: the accurate mode with 2×2 in-plane integration and assumed transverse shear strains, NIP points through the thickness and the thickness update; and the fast mode upgraded from M1 with the BWC warping correction and Belytschko and Leviathan's physical stabilization, which replaces M1's hourglass control. On ARCHITECTURE.md's critical path (FS-106 → FS-211 → FS-224), a priority for picking work, not a chain of dependencies. It is larger than one task: the lane's Preparation session splits it (for example the fast-mode upgrades and the accurate mode) when it details it.
 
 **Requirements:** R-MAT-01, R-QA-01 (the patch tests; the obstacle course follows in FS-303).
 
@@ -37,6 +37,7 @@ ADR-0006's two element modes in `formsim-element`: the accurate mode with 2×2 i
 **Pitfalls:**
 - The physical stabilization uses the moduli that FS-210's section states; M1 used the elastic E and G (ADR-0006).
 - The rigid-motion and hourglass-equilibrium tests of FS-105 must still pass for the fast mode.
+- M1's tests pin M1's hourglass control: FS-105's criteria #1 (CM, CB and CW), #3, #5 and #11. Keep the BLT hourglass control as an explicit option, so that those tests pass unchanged against it, and give the new default its own tests; a test that cannot keep its behaviour retires only with an ADR that names it.
 
 **Out of scope:** the C0 triangle (FS-212); mass and time step for every element type (FS-213); the tangent (FS-301).
 <!-- SECTION:DESCRIPTION:END -->

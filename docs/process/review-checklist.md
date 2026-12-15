@@ -11,9 +11,10 @@ otherwise.
       algorithm and the conventions.
 - [ ] Every claim about "any", "every" or "all" inputs is tested at its edges: empty input,
       the extremes, and invalid input.
-- [ ] Only the task's owned paths changed, plus a CHANGELOG line for a user-visible change
-      and Cargo.toml and Cargo.lock for a dependency the task names. No contract, other task's
-      test or tolerance changed without an approved ADR.
+- [ ] Only the task's owned paths changed, plus the shared files of implementer.md's hard
+      rules: a CHANGELOG line for a user-visible change, Cargo.toml and Cargo.lock for a
+      dependency the task names, and the row of the task's ADR in docs/decisions/README.md.
+      No contract, other task's test or tolerance changed without an approved ADR.
 - [ ] No `#[ignore = "FS-NNN"]` of this task remains, and no test is newly ignored.
 - [ ] No scope creep: nothing the task did not ask for.
 

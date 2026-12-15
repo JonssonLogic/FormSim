@@ -24,7 +24,7 @@ The Belytschko–Lin–Tsay (BT) shell element of `docs/theory/shell.md` in `for
 
 **Requirements:** R-MAT-01 (the material integrated in the corotational frame), R-QA-01 (the single-element and patch-test rungs), R-EXP-02 (the mesh pass is bit-identical for any thread count).
 
-**Owned paths:** `crates/formsim-element/` (all of it); in the root `Cargo.toml`, new entries under `[workspace.dependencies]` only; `Cargo.lock`.
+**Owned paths:** `crates/formsim-element/` (all of it). Shared files (implementer.md's hard rules): the Cargo.toml lines and Cargo.lock for rayon and for criterion (a dev-dependency, ADR-0003, with its `[workspace.dependencies]` entry if no merged task has added it yet).
 
 **Contracts:** none. FS-106 builds on the public API: after the merge, changes to it are named in the task that makes them.
 
@@ -33,8 +33,11 @@ The Belytschko–Lin–Tsay (BT) shell element of `docs/theory/shell.md` in `for
 **Interface:** the implementer designs it; FS-106 needs, in some form:
 
 ```rust
-/// Per-element parameters: NIP (3 to 9) and the hourglass coefficients rm, rb, rw.
-pub struct ShellParams { pub nip: usize, pub rm: f64, pub rb: f64, pub rw: f64 }
+/// Per-element parameters: NIP (3 to 9) and the hourglass coefficients rm, rb, rw. The
+/// fields are private; `new` rejects a NIP outside 3..=9 and a coefficient that is negative
+/// or not finite.
+pub struct ShellParams { /* nip, rm, rb, rw */ }
+impl ShellParams { pub fn new(nip: usize, rm: f64, rb: f64, rw: f64) -> Result<Self, ElementError>; }
 
 /// The state of all elements: thickness, the in-plane stress and ε̄p at every integration
 /// point (formsim_material::PointState), the transverse shear stresses and the five hourglass
@@ -44,13 +47,18 @@ pub struct ElementStates { /* ... */ }
 /// Lumped nodal masses (ρ t0 A0 / 4 per node per element) and rotary inertias.
 pub fn lumped_mass(nodes: &[Vec3], elements: &[[NodeId; 4]], density: f64, t0: f64) -> (Vec<f64>, Vec<f64>);
 
+/// Each element's Δte = Ls/c at the given nodes (shell.md#time-step), with c from the
+/// elastic constants and the density. FS-106 calls it at x0 for the first step, and
+/// FS-111 for the mesh preview; `step` returns the same values at x_{n+1}.
+pub fn time_steps(nodes: &[Vec3], elements: &[[NodeId; 4]], elastic: &Elastic, density: f64, out: &mut [f64]);
+
 /// One step for every element, in parallel: strain increments at the midpoint of x_n and
 /// x_{n+1} from the half-step velocities, the material update, forces and moments at
 /// x_{n+1} written to the element's four slots (6 components each, global axes), Δte at
 /// x_{n+1} and the hourglass energy increment per element. A failure (a corner Jacobian
 /// <= 0, a material error) is recorded per element; the result names the lowest failing
 /// element, with the integration point for a material error.
-pub fn step(/* elements, x_n, x_{n+1}, v, ω, Δt, material, params, states, outputs */) -> Result<(), ElementError>;
+pub fn step(/* elements, x_n, x_{n+1}, v, ω, Δt, material, density, params, states, outputs */) -> Result<(), ElementError>;
 ```
 
 Gauss–Legendre points come from Newton's method on the Legendre polynomial (shell.md#through-thickness-integration), not from a table in the code; the tests compare them with shell.md's table.
@@ -62,6 +70,7 @@ Gauss–Legendre points come from Newton's method on the Legendre polynomial (sh
 - The third Voigt component of Dᵐ and κ̇ is the engineering shear 2d12, which FS-104's `Strain2::g12` expects; σ12 is the tensor component.
 - The mesh pass writes only its own slots and per-element outputs; never accumulate into shared arrays, and report the lowest failing element so that the report does not depend on the thread count.
 - No allocation inside the pass; the buffers are sized before it.
+- Elastic tests: M1's material is von Mises with hardening, so a test makes it elastic with the flat table [(0, 10⁶), (1, 10⁶)] MPa, whose yield stress no point reaches.
 - The tangent is not part of M1. When later tasks check tangents, they do not rely on `check_jacobian` alone while FS-017 is open (FS-006, note 12).
 
 **Out of scope:** the BWC warping correction, the physical hourglass stabilization of Belytschko and Leviathan (1994), the 2×2 mode, the C0 triangle (FS-211 to FS-213); tangents (FS-301); mass scaling (FS-232); the material frame (FS-207).
@@ -72,14 +81,14 @@ Gauss–Legendre points come from Newton's method on the Legendre polynomial (sh
 - [ ] #1 Reference element of shell.md#reference-values: ê1, ê2, ê3, x̂, ŷ, ẑ (zw = -0.05), A = 2.895, B1, B2, τ, BB, max LI, Ls and CM, CB, CW at t = 1 mm and 0.8 mm within 1e-13 relative; ΣI BaI = 0, B1I x̂I = 1, B1I ŷI = 0, B2I x̂I = 0, B2I ŷI = 1, BaI hI = 0, τI x̂I = τI ŷI = ΣI τI = 0 within 1e-14 absolute
 - [ ] #2 Rotated copy (rotation by 0.7 rad about (1, 2, 3)/√14, translation (10, -5, 3)): the frame equals shell.md's ê1′, ê2′, ê3′, and x̂, ŷ, ẑ, A, B, τ and Ls equal the unrotated element's values, within 1e-13 relative
 - [ ] #3 Rigid motion of the warped reference element with ω̂Δt = (0.003, 0.01, 0.02) and v0Δt = (0.5, -0.2, 0.1): without the warping terms the membrane hourglass rates times Δt are (-0.002, 0.0006) within 1e-15 absolute; with them every hourglass rate and every strain increment (membrane, curvature, transverse shear) is 0 within 1e-14 absolute
-- [ ] #4 Rigid rotations by the Cayley transform (shell.md#which-configuration) with w = (0.3, -0.2, 0.5) and (0.003, 0.01, 0.02), plus a translation, give strain increments of 0 within 1e-14 absolute; a prestressed elastic element rotated through 2π in 1000 such steps keeps its element-frame stresses and its thickness within 1e-9 relative (evaluated at x_{n+1} instead, the strain error is about Δθ²/2 = 2e-5 per step)
+- [ ] #4 Rigid rotations by the Cayley transform (shell.md#which-configuration) with w = (0.3, -0.2, 0.5) and (0.003, 0.01, 0.02), plus a translation, give strain increments of 0 within 1e-14 absolute; a prestressed element, elastic through the flat table at 10⁶ MPa, rotated through 2π in 1000 such steps keeps its element-frame stresses and its thickness within 1e-9 relative (evaluated at x_{n+1} instead, the strain error is about Δθ²/2 = 2e-5 per step)
 - [ ] #5 Hourglass forces of the warped reference element with random resultants (SplitMix64 seed 1): net force and net moment about the centroid 0 within 1e-12 of the largest nodal value, and ΣI (f̂I·v̂I + m̂I·θ̂I) = Q·q̇ within 1e-12 relative for random velocities (shell.md#hourglass-control)
 - [ ] #6 Internal power with random stresses at every integration point and random nodal velocities: ΣI (f̂I·v̂I + m̂I·θ̂I) = A [f̂·Dᵐ - m̂·κ̇ + κ(f̂31 γ̇31 + f̂23 γ̇23)] within 1e-12 relative (shell.md#nodal-forces)
-- [ ] #7 Gauss–Legendre points and weights for NIP 3 to 9 equal shell.md's table (Abramowitz and Stegun 1964, Table 25.4) within 1e-15 absolute, with Σ wk = 2 within 1e-15; NIP 2 and 10 are rejected
+- [ ] #7 Gauss–Legendre points and weights for NIP 3 to 9 equal shell.md's table (Abramowitz and Stegun 1964, Table 25.4) within 1e-15 absolute, with Σ wk = 2 within 1e-15; ShellParams::new rejects NIP 2 and 10, and a negative or NaN hourglass coefficient
 - [ ] #8 Patch tests on MacNeal and Harder's (1985) distorted five-element patch (0.24 × 0.12, interior nodes (0.04, 0.02), (0.18, 0.03), (0.16, 0.08), (0.08, 0.08), t 0.001, E 1e6, ν 0.25), each applied in one step with the scale s = 1e-6: the membrane field u = s·1e-3 (x + y/2), v = s·1e-3 (y + x/2) gives in every element, in global axes, σxx = σyy = (4000/3) s and σxy = 400 s within 1e-6 relative, and a net internal force at each interior node below 1e-9 of the largest nodal force; the rotations θx = ∂w/∂y, θy = -∂w/∂x of w = s·1e-3 (x² + xy + y²)/2 give in every element, in global axes, mxx = myy = (1/9)e-6 s and mxy = (1/30)e-6 s (shell.md's m̂ = -∫ẑσ dẑ) within 1e-6 relative
-- [ ] #9 Bending sign and integration: a uniform curvature increment κ = (κ, 0, 0) on an elastic flat element gives m̂11 = -E t³ κ / (12 (1 - ν²)) and m̂22 = ν m̂11 within 1e-12 relative, for NIP 3 to 9
-- [ ] #10 Single element against the material point: a flat square with v = (ε̇1 x, ε̇2 y, 0) and ω = (0, κ̇ x, 0), plastic over 20 steps (BH250 curve), gives at every integration point the stress and ε̄p of FS-104's update applied to Δt (Dᵐ + ζk tn/2 κ̇) with Dᵐ = (ε̇1, ε̇2, 0) and κ̇ = (κ̇, 0, 0), within 1e-12 relative, and t_{n+1} = t_n exp(½ Σk wk Δε33,k)
-- [ ] #11 Mass and time step of the reference element with ρ = 7.85e-9 t/mm³ and t0 = 1 mm: me = 2.272575e-8 t, αe = 0.361875 mm², Ie = 8.22388078125e-9 t·mm², c = 5349080.223334549 mm/s and Δte = 2.331176058335199e-7 s (shell.md formulas, computed by the orchestrator), each within 1e-12 relative; a square of side a gives A·BB = 2, τ = h, Ls = a, Δte = a/c, CM = rm E t/4, CB = rb E t³/96 and CW = rw κ G t³/(6a²), and under the twist w = kxy, q̇ᵂ = k a² (shell.md)
+- [ ] #9 Bending sign and integration: a uniform curvature increment κ = (κ, 0, 0) on a flat element, elastic through the flat table at 10⁶ MPa, gives m̂11 = -E t³ κ / (12 (1 - ν²)) and m̂22 = ν m̂11 within 1e-12 relative, for NIP 3 to 9
+- [ ] #10 Single element against the material point: a flat square held fixed (x_{n+1} = x_n = x0, so that only the velocities change), with v_I = (ε̇1 x0I, ε̇2 y0I, 0) and ω_I = (0, κ̇ x0I, 0), plastic over 20 steps (BH250 curve), gives at every integration point the stress and ε̄p of FS-104's update applied to Δt (Dᵐ + ζk tn/2 κ̇) with Dᵐ = (ε̇1, ε̇2, 0) and κ̇ = (κ̇, 0, 0), within 1e-12 relative (the stress normwise: the norm of the difference over the norm of the reference), and t_{n+1} = t_n exp(½ Σk wk Δε33,k)
+- [ ] #11 Mass and time step of the reference element with ρ = 7.85e-9 t/mm³ and t0 = 1 mm: me = 2.272575e-8 t, αe = 0.361875 mm², Ie = 8.22388078125e-9 t·mm², c = 5349080.223334549 mm/s and Δte = 2.331176058335199e-7 s (shell.md formulas, computed by the orchestrator), each within 1e-12 relative; time_steps at x_{n+1} equals the Δte that step returns, bit for bit; a square of side a = 2.5 mm gives A·BB = 2, τ = h, Ls = a, Δte = a/c, CM = rm E t/4, CB = rb E t³/96 and CW = rw κ G t³/(6a²), and under the twist w = kxy with k = 0.01, q̇ᵂ = k a² (shell.md), each within 1e-13 relative, a few ulps of the arithmetic
 - [ ] #12 Validity: an element with a corner Jacobian <= 0 at x_{n+1} (inverted, and non-convex) fails, and the mesh pass reports the lowest failing element; a material error is reported with its element and integration point
 - [ ] #13 The verifier's independent values (tools/refcalc/fs_105_*.py: strain rates, resultants, nodal forces and hourglass forces on a rotated, warped element, checked by the internal-power identity) match within 1e-12 relative
 - [ ] #14 The mesh pass on a 64 × 64 mesh with random velocities (seed 1), plastic, gives bit-identical forces, states, Δte and hourglass energies in rayon pools of 1, 2, 3, 7 and 16 threads

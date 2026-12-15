@@ -22,7 +22,7 @@ The contact pass of M1 in `formsim-contact`: one-way penalty contact of the blan
 
 **Requirements:** R-QA-01 (the contact rung of the verification ladder). R-PROC-03 (friction) comes with FS-224.
 
-**Owned paths:** `crates/formsim-contact/src/penalty.rs` (the function bodies, and private helpers in it); `crates/formsim-contact/benches/` (new) with its `[[bench]]` entry and the criterion dev-dependency in `crates/formsim-contact/Cargo.toml`; in the root `Cargo.toml`, a criterion entry under `[workspace.dependencies]` if no earlier task has added it; `Cargo.lock`. `crates/formsim-contact/tests/` may gain tests, but the scaffold's tests are only un-ignored, never changed.
+**Owned paths:** `crates/formsim-contact/src/penalty.rs` (the function bodies, and private helpers in it); `crates/formsim-contact/benches/` (new) with its `[[bench]]` entry in `crates/formsim-contact/Cargo.toml`. `crates/formsim-contact/tests/` may gain tests, but the scaffold's tests are only un-ignored, never changed. Shared files (implementer.md's hard rules): criterion's lines in Cargo.toml (a dev-dependency of formsim-contact, ADR-0003, and its `[workspace.dependencies]` entry if no merged task has added it yet) and Cargo.lock.
 
 **Contracts:** none.
 
@@ -74,7 +74,7 @@ pub enum ContactError {
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A node of mass 1e-8 t at a gap of -0.001 mm above a tool face (t0 = 1 mm), with the following step Δt = 3e-7 s, gets 11.1111111111111 N along the face normal (k = 0.1 m/Δt² = 11111.1111111111 N/mm, explicit.md#reference-values) within 1e-13 relative, and the tool's total is the opposite force
+- [ ] #1 A node of mass 1e-8 t at a gap of -0.001 mm above a tool face (t0 = 1 mm), with the following step Δt = 3e-7 s, gets the force 11.1111111111111 N·n, with n the face normal pointing from the tool toward the blank (k = 0.1 m/Δt² = 11111.1111111111 N/mm, explicit.md#reference-values), within 1e-13 relative; the tool's total in `tool_forces`, the force the tool exerts on the blank, is the same vector
 - [ ] #2 A node at g > 0, at g = 0 exactly, or farther than t0 from the tool gets no force
 - [ ] #3 Crossing: a node with (x - p)·n < 0 within the radius returns ContactError::Crossing naming the node and the tool; with several crossing nodes the lowest node ID, in pools of 1 and 16 threads
 - [ ] #4 Open boundary: a node near a boundary edge, or a vertex on one, of an open tool surface gets no force even where its gap would be negative; a node at the same depth over an interior edge of that surface does

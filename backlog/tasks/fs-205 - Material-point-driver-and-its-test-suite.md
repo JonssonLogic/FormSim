@@ -38,9 +38,9 @@ A material-point driver in `formsim-material` that runs a material through presc
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Uniaxial tension at 0°, 45° and 90° to the rolling direction returns the input r-values 1.12, 0.88 and 1.34 for Hill48 and Yld89, within 1e-6
+- [ ] #1 Uniaxial tension at 0°, 45° and 90° to the rolling direction returns the input r-values 1.12, 0.88 and 1.34 for Hill48 and Yld89, within 1e-6 absolute (the driver's stopping rule, as in FS-104's criterion 7, and the bisection for Yld89's p leave far smaller errors)
 - [ ] #2 Uniaxial tension along the rolling direction reproduces the BH250 curve within 1e-8 relative
-- [ ] #3 The equibiaxial and plane-strain points of FS-202 come out of the driver within 1e-5
+- [ ] #3 The equibiaxial and plane-strain points of FS-202 come out of the driver within 1e-5 absolute, the precision to which FS-202 prints them
 - [ ] #4 cargo xtask check passes
 <!-- AC:END -->
 

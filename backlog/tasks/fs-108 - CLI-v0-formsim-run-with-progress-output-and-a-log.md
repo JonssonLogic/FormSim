@@ -21,7 +21,7 @@ The headless runner `formsim` in `formsim-cli`, on top of `formsim-api` and noth
 
 **Requirements:** R-API-01 (the command line calls only the facade), R-API-02 (it runs JSON project files), R-UX-01 (every refusal gives the cause and the fix).
 
-**Owned paths:** `crates/formsim-cli/src/main.rs` and the modules the scaffold creates under `crates/formsim-cli/src/` (the function bodies); `crates/formsim-cli/tests/` may gain tests, but the scaffold's tests and FS-009's `tests/version.rs` are only un-ignored or kept, never changed; `CHANGELOG.md`, one line.
+**Owned paths:** `crates/formsim-cli/src/main.rs` and the modules the scaffold creates under `crates/formsim-cli/src/` (the function bodies); the CLI section of `formsim-api`'s string table, the file FS-111 creates for it (ADR-0011 makes adding entries a compatible change). `crates/formsim-cli/tests/` may gain tests, but the scaffold's tests are only un-ignored, never changed. In FS-009's `tests/version.rs`, `long_flag_prints_version` and `short_flag_prints_version` stay unchanged; the scaffold replaces its four placeholder tests, `no_arguments_is_not_implemented`, `other_argument_is_not_implemented`, `version_flag_with_extra_arguments_is_not_implemented` and `non_unicode_argument_is_not_implemented`, which pin FS-009's "not implemented yet", with tests of this task's behaviour for the same inputs (AC #6). Shared files (implementer.md's hard rules): one CHANGELOG line; the Cargo.toml lines and Cargo.lock for clap and tracing-subscriber.
 
 **Contracts:** none of its own; it uses `formsim-api` v0 (FS-111, ADR-0011) as published.
 
@@ -33,9 +33,10 @@ The headless runner `formsim` in `formsim-cli`, on top of `formsim-api` and noth
 - On success, stdout holds the run folder's path and nothing else, so that scripts can use it; progress and diagnostics go to stderr.
 - `log.txt` in the run folder, written through `tracing-subscriber` (MIT; a new dependency of this crate, named here as ARCHITECTURE.md's external-dependency rule requires).
 - `formsim --version` keeps working (FS-009).
+- The strings: every message the CLI prints comes from the CLI section of the facade's string table (R-UX-04), and so do the command's and options' descriptions in the help. Clap's own texts (the usage line, the help headings and its parse errors) stay clap's in M1: an exemption from R-UX-04 for this task.
 
 **Pitfalls:**
-- Every message the user sees comes from the facade's string table, not from string literals in the CLI (R-UX-04).
+- Every message the user sees comes from the facade's string table, not from string literals in the CLI (R-UX-04), apart from clap's own texts.
 - Never configure rayon's global pool for a run: the facade runs it in its own pool of the requested size.
 - An interrupted run (the process killed) leaves its results readable up to the last record (R-EXP-03); the CLI does nothing special for that.
 
@@ -49,8 +50,8 @@ The headless runner `formsim` in `formsim-cli`, on top of `formsim-api` and noth
 - [ ] #3 A run that fails in the solver exits with status 1, prints the diagnostic on stderr and leaves the results file readable up to the failure
 - [ ] #4 The option --threads 3 runs the forming in a pool of 3 threads; --threads 0 and --threads x are usage errors with status 2
 - [ ] #5 Progress lines on stderr give the time and the percentage of the end time; --quiet prints only errors
-- [ ] #6 formsim --version prints the version, and FS-009's tests/version.rs passes unchanged
-- [ ] #7 formsim-cli depends on formsim-api and on no other formsim crate (a test reads its Cargo.toml), and every message it prints comes from the facade's string table
+- [ ] #6 formsim --version and -V print the version: FS-009's long_flag_prints_version and short_flag_prints_version pass unchanged. FS-009's four placeholder tests give way to the scaffold's tests of their inputs: --help prints the help on stdout with status 0; no arguments, run without a project file, -v, run -V and a non-Unicode argument are usage errors with status 2 and nothing on stdout; --version extra, -V --version and --version followed by a non-Unicode argument print the version with status 0, because clap stops at the version flag
+- [ ] #7 formsim-cli depends on formsim-api and on no other formsim crate (a test reads its Cargo.toml); every message it prints, apart from clap's own texts, comes from the CLI section of the string table, and every ID in that section is used by formsim-cli (a test)
 - [ ] #8 cargo xtask check passes
 <!-- AC:END -->
 

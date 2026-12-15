@@ -13,14 +13,13 @@ milestone: m-2
 dependencies:
   - FS-251
   - FS-243
-  - FS-254
 ordinal: 252000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-M2's validation: the NUMISHEET'96 S-rail formed in FormSim and compared with the published experiments and simulations (draw-in, thinning along sections), with the report in `docs/validation/`. Comparisons with other codes (FS-254) are reported in the private folder only. The NUMISHEET'96 proceedings are on the papers-needed list. An outline: the Preparation session details it before Ready.
+M2's validation: the NUMISHEET'96 S-rail formed in FormSim and compared with the published experiments and simulations (draw-in, thinning along sections), with the report in `docs/validation/`. Comparisons with other codes are not part of this task: they are FS-254's, a local task, and stay in the private folder. The NUMISHEET'96 proceedings are on the papers-needed list. An outline: the Preparation session details it before Ready.
 
 **Requirements:** R-QA-01 (forming benchmarks), R-QA-03 (public validation uses published benchmarks only).
 
@@ -40,8 +39,7 @@ M2's validation: the NUMISHEET'96 S-rail formed in FormSim and compared with the
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The public report in docs/validation compares FormSim's S-rail with the published NUMISHEET'96 data, with the tolerances the Preparation session sets
-- [ ] #2 The comparison with the private reference runs is in the private folder, and nothing of it in the repository
-- [ ] #3 cargo xtask check passes
+- [ ] #2 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done

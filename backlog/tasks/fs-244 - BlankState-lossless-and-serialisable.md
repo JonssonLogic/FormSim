@@ -12,6 +12,7 @@ labels:
 milestone: m-2
 dependencies:
   - FS-242
+  - FS-243
   - FS-102
 ordinal: 244000
 ---

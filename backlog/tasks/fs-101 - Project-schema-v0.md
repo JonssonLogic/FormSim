@@ -22,13 +22,13 @@ The first version of FormSim's project file, `formsim-project.json`, in `formsim
 
 **Requirements:** R-API-02 (JSON project files), R-GEO-05 (roles only by explicit selection), R-PROC-01 (the data of fixed and prescribed motions; FS-106 moves the tools).
 
-**Owned paths:** `crates/formsim-model/` (all of it); `docs/decisions/0009-project-schema-v0.md` and its row in `docs/decisions/README.md`; `docs/formats/project.md` (new: the format reference); `SPEC.md`, the Defaults table only; `CHANGELOG.md`, one line; in the root `Cargo.toml`, `[workspace.dependencies]` only: a plain `serde = "1"` entry (formsim-core keeps `serde_renamed`, see its comment there) and serde_json's `float_roundtrip` feature; `Cargo.lock`.
+**Owned paths:** `crates/formsim-model/` (all of it); `docs/decisions/0009-project-schema-v0.md`; `docs/formats/project.md` (new: the format reference); `SPEC.md`, the Defaults table only. Shared files (implementer.md's hard rules): ADR-0009's row in `docs/decisions/README.md`; one CHANGELOG line; the Cargo.toml lines and Cargo.lock for serde and serde_json: a plain `serde = "1"` entry under `[workspace.dependencies]` (formsim-core keeps `serde_renamed`, see its comment there) and serde_json's `float_roundtrip` feature.
 
 **Contracts:** `formsim-project.json` version 0, new, recorded in ADR-0009 (Needs owner: yes). The pull request carries the `contract` label.
 
 **Theory:**
 - ARCHITECTURE.md: "Data flow" (the project folder), "Contracts" (the versioning rule), "Error handling".
-- ADR-0004 (tool motions are Fixed or Prescribed in version 1) and ADR-0005 (units: mm, tonne, s, N, MPa).
+- ADR-0004 (the kinds of tool motion; schema v0 holds Fixed and Prescribed) and ADR-0005 (units: mm, tonne, s, N, MPa).
 - `docs/theory/mesh.md` (the blank's inputs), `docs/theory/material.md#elasticity` and `#hardening` (the material's rules), `docs/theory/explicit.md#tool-motion` (S, V, tr and S ≥ V·tr), `docs/theory/shell.md#hourglass-control` (rm, rb, rw) and `#through-thickness-integration` (NIP), `docs/theory/geometry.md#stl-import` (the unit is required) and `#normals` (flipping is the user's choice).
 
 **Interface:** the implementer designs the types, and ADR-0009 fixes them. FS-111 needs this shape; names may change in the ADR:
@@ -62,7 +62,7 @@ Version 0 holds:
 - **Top level:** `format` (the string `formsim-project`) and `version` (0), read before anything else.
 - **Blank:** a rectangle (corner, width, height) or a circle (centre, radius) in the plane z = z0 with the normal +Z, the initial thickness t0 and the target element size h (mesh.md).
 - **Material,** inline (the library comes with FS-206): the density ρ in t/mm³, E, ν, the yield function (von Mises only) and the hardening, a table of (ε̄p, σy) points or Swift (K, ε0, n).
-- **Tools,** a list. Each has a name (free text for the user, unique, never interpreted), a role (die, punch or blankholder: an explicit field), an STL file (a path relative to the project folder) with its unit (mm, m or inch, required, no default), a flip flag, and a motion: fixed, or prescribed with an axis, the stroke S, the speed V and the ramp time tr. All prescribed motions start at t = 0 in version 0.
+- **Tools,** a list. Each has a name (free text for the user, unique, never interpreted), a role (die, punch or blankholder: an explicit field), an STL file (a path relative to the project folder) with its unit (mm, m or inch, required, no default), a flip flag, and a motion: fixed, or prescribed with an axis, the stroke S, the speed V and the ramp time tr, where V and tr are optional, with the defaults proposed below. All prescribed motions start at t = 0 in version 0.
 - **Boundary:** the clamp of the blank's boundary nodes: none, the translations, or all six degrees of freedom (the M1 dome clamps its rim).
 - **Forming settings:** the end time (default: the end of the last motion, the largest S/V + tr), the time-step factor (default 0.9, SPEC.md), NIP (3 to 9, default 7, SPEC.md), the hourglass coefficients rm, rb and rw, and the output: the number of states, written at equal intervals of time after the initial state.
 
@@ -88,10 +88,10 @@ Validation rules, each a `ProblemKind`: every number finite; t0, h and the blank
 - [ ] #2 f64 values survive writing and reading bit for bit: 1000 random values (SplitMix64 seed 1) spread over magnitudes from 1e-300 to 1e300, plus 0.1, 7.85e-9 and 5e-324, placed in the example's fields
 - [ ] #3 Reading checks the format and the version first: an unknown format string or a version of 1, -1 or "0" gives an error that names the value found and the version supported, also when the file has unknown fields as well
 - [ ] #4 Reading rejects an unknown field at every level (top level, blank, material, hardening, a tool, a motion, the forming settings) with an error that names its JSON path
-- [ ] #5 A project that omits every optional field reads with SPEC.md's defaults (time-step factor 0.9, NIP 7, hourglass coefficients 0.05, the end time at the end of the last motion, the ADR's number of output states), and to_json writes them all
+- [ ] #5 A project that omits every optional field reads with SPEC.md's defaults (time-step factor 0.9, NIP 7, hourglass coefficients 0.05, the tool speed 2000 mm/s, the ADR's ramp time, the end time at the end of the last motion, the ADR's number of output states), and to_json writes them all
 - [ ] #6 validate() reports each blank and material rule with its JSON path: t0, h, width, height and radius that are 0, negative or not finite; density 0; E 0; ν of -0.1 and 0.5; a table with one point, a first ε̄p of 0.001, a repeated ε̄p, a decreasing σy, and σy 0; Swift with K 0, ε0 0, n -0.1 and n 1 (material.md#hardening)
 - [ ] #7 validate() reports each tool and settings rule with its JSON path: no tools, two tools with the same name, a zero axis, S 0, V 0, tr -1e-3, S < V·tr (explicit.md#tool-motion), no moving tool and no end time, an end time of 0, time-step factors 0 and 1.01, NIP 2 and 10, a negative hourglass coefficient, and 0 output states
-- [ ] #8 Each invalid case alone gives exactly one problem (no follow-on problems), all of them in one project give every problem in document order, and the example gives none
+- [ ] #8 Each invalid case alone gives exactly one problem (no follow-on problems); projects holding as many invalid cases as can coexist (one value per field), together covering every rule, give every problem in document order; and the example gives none
 - [ ] #9 Every problem's Display names the field and gives a cause and a fix in English, and ProblemKind is an enum that carries the values involved, so that FS-111 can map each kind to a message ID
 - [ ] #10 Roles come only from the role field (R-GEO-05): giving the tools reversed names, swapping their STL file names and naming a die "punch" changes no role and no validation result
 - [ ] #11 ADR-0009 (Needs owner: yes) records the format, the version rule, the defaults and the options weighed; docs/formats/project.md documents every field with its unit, default and rule; SPEC.md's Defaults table gains the proposed defaults

@@ -24,7 +24,7 @@ ordinal: 207000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 The material frame of ADR-0005 for the shell element: the rolling direction projected onto the blank at the start, then rotated with the in-plane polar rotation of the deformation, so that anisotropic criteria act in the material's axes and stresses turn with the material, not with side 1–2 of the element (M1's simplification, material.md#conventions). M1 results can change with it. An outline: the lane's Preparation session details it before Ready.
 
-**Requirements:** R-MAT-04 (a rolling direction, set at the start and rotated with the in-plane polar rotation).
+**Requirements:** R-MAT-04 (a rolling direction, set at the start and rotated with the in-plane polar rotation), R-MAT-01 (the material integrated in the corotational material frame).
 
 **Owned paths:** `crates/formsim-material/` and `crates/formsim-element/` (detailed before Ready; the element's frame handling changes).
 
@@ -43,8 +43,8 @@ The material frame of ADR-0005 for the shell element: the rolling direction proj
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Off-axis single-element tests pass: uniaxial tension at 0°, 45° and 90° to the rolling direction gives the r-values and yield stresses of Hill48 and Yld89 for BH250 within 1e-5
-- [ ] #2 Under simple shear beyond 10 %, the material axes follow the polar rotation within 1e-10, where the element frame of M1 departs from it
+- [ ] #1 Off-axis single-element tests pass: uniaxial tension at 0°, 45° and 90° to the rolling direction gives the r-values and the yield-stress ratios σθ/σ0 of Hill48 and Yld89 for BH250 (FS-201's and FS-202's values) within 1e-5 absolute, the precision to which those values are printed
+- [ ] #2 Under simple shear F = [[1, γ], [0, 1]] up to γ = 0.3, the material axes turn by the polar rotation, atan(γ/2) clockwise (0.148889947609 rad at γ = 0.3), within the tolerance that FS-200's material-axes section derives: 1e-10 rad absolute if the rotation comes from a closed-form polar decomposition of the total deformation, where only rounding remains, or the incremental update's stated error otherwise; the element frame of M1 departs from it by far more
 - [ ] #3 cargo xtask check passes
 <!-- AC:END -->
 

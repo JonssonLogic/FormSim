@@ -22,11 +22,13 @@ M1's milestone demo: a dome-stretch test that runs end to end (project file, STL
 
 **Requirements:** R-QA-01 (the forming-benchmark rung starts here; the published benchmarks follow in M2), R-QA-03 (public validation uses published benchmarks and analytical solutions only), R-EXP-01 (the energy balance closes).
 
-**Owned paths:** `benchmarks/dome/` (new: the project files, the punch STL, the script that generates it, a README); `docs/validation/README.md`, `docs/validation/log.md` and `docs/validation/m1-demo.md` (new); a test file of its own for the coarse dome, `crates/formsim-api/tests/m1_dome.rs`; `CHANGELOG.md`, one line.
+**Owned paths:** `benchmarks/dome/` (new: the project files, the punch STL, the script that generates it, a README); `docs/validation/README.md`, `docs/validation/log.md` and `docs/validation/m1-demo.md` (new); a test file of its own for the coarse dome, `crates/formsim-api/tests/m1_dome.rs`. Shared files (implementer.md's hard rules): one CHANGELOG line.
 
 **Contracts:** none of its own; it uses the project schema v0 (ADR-0009), the results container v0 (ADR-0010) and `formsim-api` v0 (ADR-0011) as published.
 
 **Theory:** `docs/theory/explicit.md#energies` (the balance and its error), `#contact-in-m1` (the initial gap), `#tool-motion`; `docs/theory/mesh.md#reference-values` (the blank's mesh); ARCHITECTURE.md "Testing and validation".
+
+**Interface:** none; the task uses the published APIs.
 
 **The dome (a proposal the owner confirms in the demo):**
 - **Blank:** a circle of radius 50 mm at z = 0, t0 = 1.0 mm, element size 2 mm (2688 elements and 2753 nodes, mesh.md); its rim clamped in all six degrees of freedom.
@@ -35,7 +37,7 @@ M1's milestone demo: a dome-stretch test that runs end to end (project file, STL
 - **Motion:** prescribed along +Z, stroke 20 mm, speed 2000 mm/s, ramp time 1 ms (T = 11 ms); frictionless (M1); NIP 7; hourglass coefficients 0.05; 20 output states after the initial one.
 - **Coarse copy:** the same dome with an element size of 5 mm (`benchmarks/dome/coarse/`), small enough for the test suite.
 
-**Plausibility checks** (the coarse dome in the test suite; the full dome in the demo): the run completes; the balance error stays at most 1 % at every step; after the first ramp, the kinetic energy stays at most 10 % of the internal energy and the hourglass energy at most 10 % of the internal energy; the largest thinning lies within 10 mm of the pole; thinning at nodes that a 90° rotation maps onto each other agrees within 1 % of the largest thinning; Σ A·t over the elements at the end equals its initial value within 1 % (volume); the punch force at the end of the stroke exceeds the force at half the stroke.
+**Plausibility checks** (the coarse dome in the test suite; the full dome in the demo): the run completes; the balance error stays at most 1 % at every history row; after the first ramp, the kinetic energy stays at most 10 % of the internal energy and the hourglass energy at most 10 % of the internal energy; the largest thinning lies within 10 mm of the pole; thinning at nodes that a 90° rotation maps onto each other agrees within 1 % of the largest thinning; Σ A·t over the elements at the end equals its initial value within 1 % (volume); the punch force along the punch axis (the +Z component of the force the punch exerts on the blank, FS-112) is positive at half the stroke and larger at the end of it. These bounds are plausibility limits for a walking skeleton, not accuracy targets: a working loop meets them with a wide margin, and the typical bugs (a lost force, a sign error, an hourglass mode, an asymmetric pass) break one of them by far.
 
 **Pitfalls:**
 - Comparisons with other simulation codes never enter the repository (CLAUDE.md); the validation log records FormSim's own numbers and the checks above.

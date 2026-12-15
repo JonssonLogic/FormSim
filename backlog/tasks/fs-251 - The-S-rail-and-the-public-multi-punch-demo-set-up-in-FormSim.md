@@ -12,13 +12,17 @@ milestone: m-2
 dependencies:
   - FS-241
   - FS-255
+  - FS-211
+  - FS-224
+  - FS-231
+  - FS-232
 ordinal: 251000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The two public forming models in FormSim: the NUMISHEET'96 S-rail and the public multi-punch demo of FS-255, with their tools brought in through the STEP/IGES converter `formsim-occt` (FS-521), their project files and their runs. The plan makes this task depend on FS-521, an M5 task in the converter lane, which runs in parallel after M0; the M2 Preparation session schedules FS-520 and FS-521 in time, or this task uses another public route for the tools. Private models are set up locally only, outside the repository, and are not part of this task. An outline: the Preparation session details it before Ready.
+The two public forming models in FormSim: the NUMISHEET'96 S-rail and the public multi-punch demo of FS-255, with their tools brought in through the STEP/IGES converter `formsim-occt` (FS-521), their setups and their runs. The runs go through `formsim-api`, driven by the models' own scripts or tests, because the project schema v0 has no friction, symmetry plane or sequence of motions; FS-501 adds them to the project file in M5, and the Preparation session decides how the M2 features reach the facade until then. The plan makes this task depend on FS-521, an M5 task in the converter lane, which runs in parallel after M0; the M2 Preparation session schedules FS-520 and FS-521 in time, or this task uses another public route for the tools. Private models are set up locally only, outside the repository, and are not part of this task. An outline: the Preparation session details it before Ready.
 
 **Requirements:** R-PROC-02 (the multi-punch demo runs with sequential and overlapping strokes), R-QA-01 (forming benchmarks).
 
@@ -37,7 +41,7 @@ The two public forming models in FormSim: the NUMISHEET'96 S-rail and the public
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Both public models run to the end in FormSim from their project files
+- [ ] #1 Both public models run to the end in FormSim through formsim-api
 - [ ] #2 cargo xtask check passes
 <!-- AC:END -->
 

@@ -41,10 +41,10 @@ Barlat and Lian's (1989) Yld89 criterion in `formsim-material`, behind FS-201's 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Yld89 for BH250 with M = 6 has a = 0.899942, c = 1.100058, h = 0.960498 and p = 0.904851, and p = 0.919304 with M = 8 (Barlat and Lian 1989; computed in the planning, confirmed by FS-200), within 1e-6 relative
-- [ ] #2 σθ/σ0 at θ = 0°, 15°, 30°, 45°, 60°, 75° and 90° is 1, 1.01676, 1.05505, 1.08350, 1.07854, 1.05396 and 1.04113, and rθ is 1.12, 1.05289, 0.92399, 0.88, 1.00459, 1.22572 and 1.34, within 1e-5
-- [ ] #3 Equibiaxial σb/σ0 = 1.03718 and rb = 0.78520; plane strain σy/σx = 0.53101 and σx/σ0 = 1.13592; pure shear τ/σ0 = 0.60790; each within 1e-5
-- [ ] #4 At σ = (300, 100, 50) MPa, σ̄ = 278.2611 MPa and n = (0.900810, -0.127219, 0.414801), within 1e-6 relative
-- [ ] #5 Consistency: M = 2 reproduces Hill48 within 1e-12 relative at 1000 random stresses; isotropic constants give τ/σ0 = 0.55836 with M = 6 and 0.57735 with M = 2; n·σ = σ̄ within 1e-14 relative
+- [ ] #2 σθ/σ0 at θ = 0°, 15°, 30°, 45°, 60°, 75° and 90° is 1, 1.01676, 1.05505, 1.08350, 1.07854, 1.05396 and 1.04113, and rθ is 1.12, 1.05289, 0.92399, 0.88, 1.00459, 1.22572 and 1.34, within 1e-5 absolute (the values are printed to five decimals, which round to 5e-6; FS-200 prints more digits and may tighten this)
+- [ ] #3 Equibiaxial σb/σ0 = 1.03718 and rb = 0.78520; plane strain σy/σx = 0.53101 and σx/σ0 = 1.13592; pure shear τ/σ0 = 0.60790; each within 1e-5 absolute, for the same reason
+- [ ] #4 At σ = (300, 100, 50) MPa, σ̄ = 278.2611 MPa within 1e-6 relative and n = (0.900810, -0.127219, 0.414801) within 1e-6 absolute per component (the printed digits round to 5e-5 MPa and 5e-7)
+- [ ] #5 Consistency: M = 2 reproduces Hill48 within 1e-12 relative at 1000 random stresses; isotropic constants give τ/σ0 = 0.55836 with M = 6 and 0.57735 with M = 2, within 1e-5 absolute (five decimals); n·σ = σ̄ within 1e-14 relative
 - [ ] #6 The gradient and the second derivative match central differences entry by entry (FS-017's rule) at 100 random stresses
 - [ ] #7 cargo xtask check passes
 <!-- AC:END -->

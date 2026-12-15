@@ -8,6 +8,7 @@ updated_date: '2026-12-13T18:10:18Z'
 labels:
   - tier-a
   - lane-validation
+  - local
 milestone: m-2
 dependencies:
   - FS-252
@@ -29,15 +30,15 @@ The first performance pass on the reference case of ARCHITECTURE.md, the S-rail 
 
 **Interface:** none.
 
-**Pitfalls:** measure on the owner's reference laptop; record before and after numbers for every change.
+**Pitfalls:** measure on the owner's reference laptop, which makes the measuring part a `local` task; record before and after numbers for every change. The budget's fourth number, the springback solve time, needs M3's springback: this task proposes the three forming numbers, and the springback number waits for M3.
 
 **Out of scope:** GPU work; selective mass scaling (phase 2).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The S-rail's cycles per second and wall time at the Lecture and Standard levels are recorded in docs/validation/bench-history.csv
-- [ ] #2 The four numbers of the performance budget are proposed for the owner's approval
+- [ ] #1 The S-rail's cycles per second and wall time at the Lecture and Standard levels, and the peak memory of the Standard-level run, are recorded in docs/validation/bench-history.csv
+- [ ] #2 The three forming numbers of the performance budget (the two wall times and the peak memory) are proposed for the owner's approval; the springback solve time waits for M3
 - [ ] #3 cargo xtask check passes
 <!-- AC:END -->
 

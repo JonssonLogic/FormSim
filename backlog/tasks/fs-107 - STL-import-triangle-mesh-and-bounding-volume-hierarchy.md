@@ -21,7 +21,7 @@ Rigid tools as triangle meshes in `formsim-geom`: reading binary and ASCII STL f
 
 **Requirements:** R-GEO-03 (STL import; the user states the unit), R-GEO-06 (STL tools get their vertex normals from the facets; the crease angle comes with FS-222).
 
-**Owned paths:** `crates/formsim-geom/src/stl.rs`, `trimesh.rs`, `closest.rs` and `bvh.rs` (the function bodies, and private helpers in these files); `crates/formsim-geom/benches/` (new) with its `[[bench]]` entry and the criterion dev-dependency in `crates/formsim-geom/Cargo.toml`; in the root `Cargo.toml`, a criterion entry under `[workspace.dependencies]` if FS-104 has not added it; `Cargo.lock`; `CHANGELOG.md`, one line. `crates/formsim-geom/tests/` may gain tests, but the scaffold's tests are only un-ignored, never changed.
+**Owned paths:** `crates/formsim-geom/src/stl.rs`, `trimesh.rs`, `closest.rs` and `bvh.rs` (the function bodies, and private helpers in these files); `crates/formsim-geom/benches/` (new) with its `[[bench]]` entry in `crates/formsim-geom/Cargo.toml`. `crates/formsim-geom/tests/` may gain tests, but the scaffold's tests are only un-ignored, never changed. Shared files (implementer.md's hard rules): one CHANGELOG line; criterion's lines in Cargo.toml (a dev-dependency of formsim-geom, ADR-0003, and its `[workspace.dependencies]` entry if no merged task has added it yet) and Cargo.lock.
 
 **Contracts:** none (`.fsgeo` comes with FS-221).
 
@@ -58,7 +58,8 @@ pub struct TriMesh { /* vertices, triangles, normals, edges: private */ }
 impl TriMesh {
     /// Welds the f32 corners as geometry.md#welding says, then scales by `scale` to mm.
     pub fn from_f32_corners(corners: &[[[f32; 3]; 3]], scale: f64) -> Result<(TriMesh, WeldReport), GeomError>;
-    /// Checks the edges (manifold, consistently oriented) and computes the normals.
+    /// Checks the triangles (every vertex index in range, no zero area in f64), then the
+    /// edges (manifold, consistently oriented), and computes the normals.
     pub fn new(vertices: Vec<Vec3>, triangles: Vec<[VertexId; 3]>) -> Result<TriMesh, GeomError>;
     pub fn vertices(&self) -> &[Vec3];
     pub fn triangles(&self) -> &[[VertexId; 3]];
@@ -95,6 +96,8 @@ impl Bvh {
 pub enum GeomError {
     Parse { line: usize, message: String },
     NotFinite { triangle: usize },
+    IndexOutOfRange { triangle: usize },
+    ZeroArea { triangle: usize },
     Empty,
     NonManifoldEdges { edges: Vec<(VertexId, VertexId)> },
     InconsistentEdges { edges: Vec<(VertexId, VertexId)> },
@@ -119,7 +122,7 @@ pub enum GeomError {
 - [ ] #2 A cube of 12 triangles (36 corners), as binary and as ASCII: 8 vertices, 12 triangles, 0 boundary edges, the same mesh from both, vertex IDs in the order of first appearance (triangle order, then corner order), and vertex normals (±1, ±1, ±1)/√3 within 1e-15 relative
 - [ ] #3 Units: the same file read in mm, m and inch gives each coordinate as (x as f64)·1, ·1000 and ·25.4 of the f32 value, bit for bit; read_stl has no default unit (R-GEO-03)
 - [ ] #4 Welding: -0.0 and +0.0 weld into one vertex; corners that differ in the last bit of their f32 do not weld; triangles with two corners welded into one, or with zero area in f64, are removed and counted, and the remaining triangles keep their file order
-- [ ] #5 Errors: a NaN or infinite coordinate gives NotFinite naming the triangle in file order; an edge of three triangles gives NonManifoldEdges and two triangles running along an edge in the same direction give InconsistentEdges, each listing the edge; a file with no triangles left gives Empty
+- [ ] #5 Errors: a NaN or infinite coordinate gives NotFinite naming the triangle in file order; an edge of three triangles gives NonManifoldEdges and two triangles running along an edge in the same direction give InconsistentEdges, each listing the edge; a file with no triangles left gives Empty; TriMesh::new with a vertex index out of range gives IndexOutOfRange and with a zero-area triangle ZeroArea, each naming the triangle
 - [ ] #6 Report: an open square of two triangles has 4 boundary edges; facets whose stored normal points against the right-hand-rule normal count as flipped; an edge whose face normals are more than 120° apart counts as sharp, and one at 119° does not
 - [ ] #7 Normals (geometry.md#normals): face normals by the right-hand rule; an interior edge gets the normalised sum of its two face normals and a boundary edge its face normal; at (0, 0, 0), where triangles to (2, 0, 0), (0, 1, 0) and (-1, -1, 1) meet with angles 90°, 125.26° and 125.26°, the vertex normal is the angle-weighted (0.300193840300891, 0.300193840300891, 0.9054100267231451) (computed by the orchestrator), within 1e-14 relative, not the area-weighted or unweighted mean
 - [ ] #8 closest_on_triangle gives the feature, the point and the squared distance of all 14 cases of geometry.md#reference-values (the symmetric and the scalene triangle) within 1e-14 relative, or 1e-15 absolute where the value is 0

@@ -9,6 +9,7 @@ labels:
   - tier-b
   - lane-explicit
   - numerics
+  - contract
 milestone: m-2
 dependencies:
   - FS-106
@@ -25,7 +26,7 @@ An optional symmetry plane in `formsim-explicit`: the boundary conditions on the
 
 **Owned paths:** `crates/formsim-explicit/` (detailed before Ready).
 
-**Contracts:** the mirror flag in the results file goes through FS-102's container rules.
+**Contracts:** the mirror flag changes the results content, which is part of the results contract (ADR-0010 and its rule for changes); the pull request carries the `contract` label.
 
 **Theory:** `docs/theory/explicit.md`, the symmetry section that FS-230 writes.
 
