@@ -100,6 +100,32 @@ steps.
     triangle is known: a search of three million random f32 triangles found none. FS-107's
     note asks the reviewer to read that path.
   - The five-hour usage limit stopped FS-104's reviewer once, and SendMessage resumed it.
+- **After the handoff, the benchmark papers.** The owner could not get the NUMISHEET'93 and
+  NUMISHEET'96 proceedings. Instead the owner fetched three later papers that document the
+  benchmarks:
+  - Eggertsen & Mattiasson (2011);
+  - Eggertsen, Mattiasson & Larsson (2011), on NUMISHEET 2011's benchmark 4;
+  - Schwarze, Vladimirov & Reese (2011).
+
+  What they give:
+  - **The U-channel (FS-307):** together with two open sources, Ponthot et al. (ECCOMAS 2000)
+    and Puso (LLNL report UCRL-MA-140587, 2000), the papers give:
+    - the tools;
+    - the three materials with their r-values;
+    - the measured minimum, maximum and mean of θ1, θ2 and ρ at a blank holder force of
+      2.45 kN.
+
+    At 19.6 kN only the mild steel's average flange angle is known.
+  - **The S-rail (FS-252):**
+    - The papers give the geometry, the process and two of the three materials.
+    - The measured punch force and key points are in figures only.
+    - No source gives measured thinning or the tool cross-section.
+    - FS-252's note proposes how its criteria change.
+  - **The NUMISHEET'93 square cup** is fully specified, with measured draw-in. It is a
+    candidate M2 benchmark, for the owner to decide.
+
+  No further papers are needed now. `papers-needed.md` changes with the validation lane's
+  preparation. Until then, STATUS.md still lists the two proceedings.
 - **Next:**
   1. A Work session at xhigh for the five Ready tasks:
      - FS-017, FS-101 and FS-102 are tier A.
