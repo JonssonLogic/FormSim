@@ -1,11 +1,11 @@
 ---
 id: FS-107
 title: STL import, triangle mesh and bounding-volume hierarchy
-status: In Progress
+status: Review
 assignee:
   - '@implementer-b'
 created_date: '2026-12-13T18:08:09Z'
-updated_date: '2026-12-15T21:04:10Z'
+updated_date: '2026-12-15T21:15:36Z'
 labels:
   - tier-b
   - lane-geometry
@@ -152,4 +152,6 @@ pub enum GeomError {
 Scaffold merged as d8ec6d8 (#12), after three review rounds. It has 34 acceptance tests, and a test of the scale check that runs now. A reference implementation outside the repository passes them all, and 71 of 73 likely mistakes each fail at least one; the two survivors cannot change a result. Owner decisions of 2026-12-15: a surface that folds back on itself is rejected with GeomError::FoldedSurface (geometry.md, "Normals"); a vertex where two fans meet still passes in M1, and FS-222 detects it. For the implementation review: no test reaches step 4 of from_f32_corners, which removes a triangle that becomes zero only after scaling. No such triangle is known (none among three million random f32 triangles), so the reviewer reads that path.
 
 2026-12-15 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-107-stl-bvh. Agent: implementer-b.
+
+2026-12-15 · Sonnet 5.5 · STL reader (binary and ASCII, `stl.rs`), welding, edge checks, normals, folds and flip (`trimesh.rs`), Ericson's region test and brute force (`closest.rs`), BVH build and allocation-free query (`bvh.rs`), criterion benchmark `benches/closest.rs` · all 34 un-ignored scaffold tests, the scale-check test and `tests/bvh_large.rs` pass; `cargo xtask check` green · baseline for FS-235: about 0.71 µs per query at radius t0 on a 19 800-triangle sphere, 10.6 ms to build · no follow-up tasks found; the reviewer should read step 4 of `from_f32_corners`, which no test reaches · none · `cargo test -p formsim-geom`, `cargo bench -p formsim-geom --bench closest`
 <!-- SECTION:NOTES:END -->
