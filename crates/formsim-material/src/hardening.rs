@@ -97,7 +97,8 @@ impl Hardening {
     ///
     /// Never panics. A valid state has ε̄p >= 0; below 0, which only a caller's error gives, a
     /// table continues its first segment (so a lookup that subtracts 1 from an index must
-    /// saturate at 0), and Swift's law is evaluated as written, NaN when ε0 + ε̄p < 0.
+    /// saturate at 0), and Swift's law is evaluated as written: when ε0 + ε̄p < 0, σy is NaN
+    /// for n > 0 and K for n = 0.
     ///
     /// M1 continues a table's last segment beyond it; FS-204 (M2) defines the general rule.
     /// The caller writes the warning to the log (material.md, "Hardening").
