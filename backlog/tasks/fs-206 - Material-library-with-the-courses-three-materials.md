@@ -4,7 +4,7 @@ title: Material library with the course's three materials
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:33Z'
-updated_date: '2026-12-13T18:09:49Z'
+updated_date: '2026-12-15T13:56:28Z'
 labels:
   - tier-c
   - lane-material
@@ -52,3 +52,9 @@ A material library in `formsim-material`, stored as JSON (serde_json, which ADR-
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From FS-104's scaffold review (#11): Swift has no getters for K, ε0 and n. The library's JSON needs them, or serde on Swift; decide when FS-206 is detailed.
+<!-- SECTION:NOTES:END -->

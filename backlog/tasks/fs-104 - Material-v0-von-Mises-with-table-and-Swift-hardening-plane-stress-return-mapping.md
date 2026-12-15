@@ -3,10 +3,10 @@ id: FS-104
 title: >-
   Material v0: von Mises with table and Swift hardening, plane-stress return
   mapping
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-13T18:08:02Z'
-updated_date: '2026-12-13T18:09:28Z'
+updated_date: '2026-12-15T13:56:28Z'
 labels:
   - tier-b
   - lane-material
@@ -137,3 +137,9 @@ The material does not know the element or the integration point: the element add
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Scaffold merged as f7c195a (#11), after two review rounds: 26 acceptance tests; a reference implementation outside the repository passes them, and 26 likely mistakes each fail one. For the implementation review: no test can force NotConverged, so the reviewer reads that path (an unconverged result is never returned).
+<!-- SECTION:NOTES:END -->
