@@ -100,7 +100,6 @@ fn scalene() -> ([Vec3; 3], Vec<Case>) {
 /// within 1e-14 relative, or 1e-15 absolute where the value is 0; and the squared distance is
 /// computed from the point.
 #[test]
-#[ignore = "FS-107"]
 fn the_region_test_gives_the_reference_values_of_geometry_md() {
     for (name, ([a, b, c], cases)) in [("symmetric", symmetric()), ("scalene", scalene())] {
         for case in cases {
@@ -153,7 +152,6 @@ fn enumerated_distance_squared(x: Vec3, a: Vec3, b: Vec3, c: Vec3) -> f64 {
 /// On random triangles and points (SplitMix64 seed 1), the squared distance agrees with the
 /// enumeration within 1e-12 relative, and the feature's point lies on that feature.
 #[test]
-#[ignore = "FS-107"]
 fn random_points_agree_with_an_enumeration_of_the_features() {
     let mut rng = SplitMix64::new(1);
     let mut point = || {

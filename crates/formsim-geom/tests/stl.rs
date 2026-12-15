@@ -51,7 +51,6 @@ type Corners = [[f32; 3]; 3];
 /// The size decides, not the word `solid`: a binary file whose header starts with it reads as
 /// binary.
 #[test]
-#[ignore = "FS-107"]
 fn a_binary_file_whose_header_starts_with_solid_reads_as_binary() {
     let import = read(&binary_stl(
         b"solid cube, written as binary",
@@ -65,7 +64,6 @@ fn a_binary_file_whose_header_starts_with_solid_reads_as_binary() {
 /// any encoding or none, a byte-order mark and keywords in any case, they give the mesh of
 /// the binary file of the same values.
 #[test]
-#[ignore = "FS-107"]
 fn ascii_files_read_as_ascii() {
     let facets = cube_facets();
     let plain = ascii_stl(&[("cube", &facets)]);
@@ -103,7 +101,6 @@ fn ascii_files_read_as_ascii() {
 /// for, since it may be a binary file cut short or padded. A text file gets neither, since its
 /// bytes 80 to 83 are text.
 #[test]
-#[ignore = "FS-107"]
 fn a_file_whose_size_does_not_match_its_count_is_parsed_as_ascii() {
     let mut one_byte_more = binary_stl(b"solid", &cube_facets());
     one_byte_more.push(b'\n');
@@ -142,7 +139,6 @@ fn a_file_whose_size_does_not_match_its_count_is_parsed_as_ascii() {
 /// A token in a parse error's message is cut to its first 40 bytes and escaped, so the
 /// message stays short and printable whatever the file holds.
 #[test]
-#[ignore = "FS-107"]
 fn a_parse_error_shows_the_token_cut_and_escaped() {
     // A binary file cut short, whose header holds "solid", a line feed and 69 zero bytes: the
     // zeros are the token where `facet` or `endsolid` belongs, on line 2.
@@ -179,7 +175,6 @@ fn a_parse_error_shows_the_token_cut_and_escaped() {
 /// line ends, and 2 000 copies of these files with one to three bytes changed at random
 /// (SplitMix64 seed 1).
 #[test]
-#[ignore = "FS-107"]
 fn no_file_makes_the_reader_panic() {
     let facets = cube_facets();
     let ascii = ascii_stl(&[("cube", &facets)]);
@@ -217,7 +212,6 @@ fn no_file_makes_the_reader_panic() {
 /// Text that is not STL gives a parse error on its line, counted from 1 by the line feeds; a
 /// file that ends too early fails on the line after its last line feed.
 #[test]
-#[ignore = "FS-107"]
 fn text_that_is_not_stl_gives_a_parse_error_with_its_line() {
     let start = "solid t\n  facet normal 0 0 1\n    outer loop\n      vertex 0 0 0\n";
     assert_eq!(parse_error_line(start.as_bytes()), 5, "the end of the file");
@@ -246,7 +240,6 @@ fn text_that_is_not_stl_gives_a_parse_error_with_its_line() {
 /// A cube as binary and as ASCII: the same mesh of 8 vertices numbered by first appearance
 /// and 12 triangles, closed, with vertex normals along the diagonals.
 #[test]
-#[ignore = "FS-107"]
 fn a_cube_reads_the_same_from_binary_and_ascii() {
     let facets = cube_facets();
     let binary = read(&binary_stl(b"cube", &facets));
@@ -332,7 +325,6 @@ impl ImportCounts {
 /// The unit scales the welded f32 coordinates: (x as f64)·1, ·1000 and ·25.4, bit for bit.
 /// The unit has no default: `LengthUnit`'s doc test fails to compile `LengthUnit::default()`.
 #[test]
-#[ignore = "FS-107"]
 fn units_scale_the_f32_coordinates_bit_for_bit() {
     // Values that are not exact in binary, so that scaling in f32, or through text, rounds
     // differently.
@@ -382,7 +374,6 @@ fn a_scale_that_is_not_positive_and_finite_panics() {
 /// counted, and the rest keep their file order; their vertices are numbered by first
 /// appearance.
 #[test]
-#[ignore = "FS-107"]
 fn welding_is_exact_on_the_f32_values_and_removes_degenerate_triangles() {
     let next_after_10 = f32::from_bits(10.0_f32.to_bits() + 1);
     let corners: [Corners; 6] = [
@@ -444,7 +435,6 @@ fn welding_is_exact_on_the_f32_values_and_removes_degenerate_triangles() {
 /// decide which triangles remain: the corners (1, 2, 0), (2, 3, 0) and (3, 4, 0) lie on a
 /// line, although their cross product after scaling to mm from inch is not zero.
 #[test]
-#[ignore = "FS-107"]
 fn the_unit_does_not_decide_which_triangles_are_removed() {
     let on_a_line = [[1.0, 2.0, 0.0], [2.0, 3.0, 0.0], [3.0, 4.0, 0.0]];
     let in_mm = on_a_line.map(|corner| to_vec3(corner) * 25.4);
@@ -473,7 +463,6 @@ fn the_unit_does_not_decide_which_triangles_are_removed() {
 /// A NaN or infinite coordinate names its triangle in file order, counting the degenerate
 /// triangles before it, in binary and in ASCII files.
 #[test]
-#[ignore = "FS-107"]
 fn a_coordinate_that_is_not_finite_names_its_triangle_in_file_order() {
     for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
         let facets = [
@@ -500,7 +489,6 @@ fn a_coordinate_that_is_not_finite_names_its_triangle_in_file_order() {
 /// the same way: that edge is inconsistent, but the non-manifold error comes first and lists
 /// only the edge (0, 1).
 #[test]
-#[ignore = "FS-107"]
 fn an_edge_of_three_triangles_is_non_manifold() {
     let (o, x) = ([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
     let (b0, b1) = ([5.0, 0.0, 0.0], [6.0, 0.0, 0.0]);
@@ -523,7 +511,6 @@ fn an_edge_of_three_triangles_is_non_manifold() {
 /// listed, as (lower, higher) in ascending order: here the edge found first, from triangles 1
 /// and 2, is (3, 4), and the one found second is (0, 1).
 #[test]
-#[ignore = "FS-107"]
 fn triangles_running_the_same_way_along_an_edge_are_inconsistent() {
     let (a0, a1) = ([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
     let (b0, b1) = ([5.0, 0.0, 0.0], [6.0, 0.0, 0.0]);
@@ -544,7 +531,6 @@ fn triangles_running_the_same_way_along_an_edge_are_inconsistent() {
 
 /// No triangle left: none in the file, or only degenerate ones.
 #[test]
-#[ignore = "FS-107"]
 fn a_file_with_no_triangles_left_is_empty() {
     let degenerate = [
         facet([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]),
@@ -563,7 +549,6 @@ fn a_file_with_no_triangles_left_is_empty() {
 /// `TriMesh::new` names the first triangle that fails, with the first check it fails: the
 /// index, then the coordinates, then the area.
 #[test]
-#[ignore = "FS-107"]
 fn tri_mesh_new_names_the_triangle_that_fails() {
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
@@ -607,7 +592,6 @@ fn tri_mesh_new_names_the_triangle_that_fails() {
 /// Vertices that no triangle uses are kept, but they are not checked and do not count in L;
 /// a finite one leaves the mesh equal to itself, since its normal is not NaN.
 #[test]
-#[ignore = "FS-107"]
 fn unused_vertices_are_kept_and_ignored() {
     let mut vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
@@ -629,7 +613,6 @@ fn unused_vertices_are_kept_and_ignored() {
 /// whose box runs from (9, 19, 30) to (12, 21, 31), √14; not the fan's diameter √11, nor the
 /// diagonal of a box that includes the origin.
 #[test]
-#[ignore = "FS-107"]
 fn l_is_the_diagonal_of_the_bounding_box() {
     let (vertices, triangles) = fan();
     let moved = vertices
@@ -644,7 +627,6 @@ fn l_is_the_diagonal_of_the_bounding_box() {
 
 /// An open square of two triangles has 4 boundary edges.
 #[test]
-#[ignore = "FS-107"]
 fn an_open_square_has_four_boundary_edges() {
     let square = [
         facet([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]]),
@@ -660,7 +642,6 @@ fn an_open_square_has_four_boundary_edges() {
 /// stored normal of zero, NaN or infinity does not count, nor does one of another length that
 /// agrees.
 #[test]
-#[ignore = "FS-107"]
 fn facets_whose_stored_normal_points_the_other_way_count_as_flipped() {
     let up = |dx: f32| [[dx, 0.0, 0.0], [dx + 1.0, 0.0, 0.0], [dx, 1.0, 0.0]];
     let down = |dx: f32| [[dx, 0.0, 0.0], [dx, 1.0, 0.0], [dx + 1.0, 0.0, 0.0]];
@@ -705,7 +686,6 @@ fn facets_whose_stored_normal_points_the_other_way_count_as_flipped() {
 
 /// An edge whose two face normals are 121° apart is sharp; one at 119° is not.
 #[test]
-#[ignore = "FS-107"]
 fn an_edge_whose_face_normals_are_more_than_120_degrees_apart_is_sharp() {
     for (degrees, sharp) in [(121.0_f64, 1), (119.0, 0)] {
         let phi = degrees.to_radians();
