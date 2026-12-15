@@ -3,11 +3,11 @@ id: FS-104
 title: >-
   Material v0: von Mises with table and Swift hardening, plane-stress return
   mapping
-status: In Progress
+status: Review
 assignee:
   - '@implementer-b'
 created_date: '2026-12-13T18:08:02Z'
-updated_date: '2026-12-15T21:04:08Z'
+updated_date: '2026-12-15T21:14:08Z'
 labels:
   - tier-b
   - lane-material
@@ -145,4 +145,6 @@ The material does not know the element or the integration point: the element add
 Scaffold merged as f7c195a (#11), after two review rounds: 26 acceptance tests; a reference implementation outside the repository passes them, and 26 likely mistakes each fail one. For the implementation review: no test can force NotConverged, so the reviewer reads that path (an unconverged result is never returned).
 
 2026-12-15 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-104-material-v0. Agent: implementer-b. Verifier started at the claim (numerics).
+
+2026-12-15 · Sonnet 5.5 · von Mises material of M1 in formsim-material: Elastic, HardeningTable and Swift validation, Hardening::at (partition_point), VonMises::update with the rtsafe corrector (von_mises.rs), the criterion benchmark `benches/return_mapping.rs`, and tests/overflow.rs · all 29 formsim-material tests pass (26 scaffold acceptance tests un-ignored, 3 added); cargo xtask check green; baseline 32.6 ns elastic and 742 ns plastic update with BH250 · follow-up: none required; FS-203 replaces the corrector with the general return mapping and adds the consistent tangent; the added overflow tests are the only ones that reach `NotConverged` · none · cargo test -p formsim-material; cargo bench -p formsim-material --bench return_mapping
 <!-- SECTION:NOTES:END -->
