@@ -4,7 +4,7 @@ title: 'formsim-api facade v0: open and validate projects, mesh, run, open resul
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:17Z'
-updated_date: '2026-12-13T18:09:37Z'
+updated_date: '2026-12-15T18:55:29Z'
 labels:
   - tier-a
   - lane-api
@@ -83,3 +83,9 @@ let results = Results::open(run.forming_results())?;             // memory-mappe
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From FS-107's scaffold (#12): GeomError names edges and vertices by VertexId, numbered after welding, and a user cannot find such numbers in the CAD model. The diagnostics should give positions in mm. That needs either positions in GeomError (a change to FS-107's interface) or a second weld that maps the IDs back to positions. FS-111's design decides, and the owner approves it with the contract.
+<!-- SECTION:NOTES:END -->

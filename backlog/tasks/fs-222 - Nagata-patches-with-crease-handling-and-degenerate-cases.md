@@ -4,7 +4,7 @@ title: Nagata patches with crease handling and degenerate cases
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:48Z'
-updated_date: '2026-12-13T18:09:59Z'
+updated_date: '2026-12-15T18:55:29Z'
 labels:
   - tier-a
   - lane-geometry
@@ -52,3 +52,9 @@ Smooth tool surfaces in `formsim-geom`: Nagata (2005) patches over the tool tria
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Owner decision of 2026-12-15 (FS-107's scaffold, #12): detect a vertex where two fans of triangles meet, such as the common tip of two cones. FS-107 accepts such a vertex in M1, with a pseudo-normal that mixes the two fans (geometry.md, "Normals"). A pinch on the open boundary is already safe, since contact treats a vertex on a boundary edge as no contact.
+<!-- SECTION:NOTES:END -->

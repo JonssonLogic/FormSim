@@ -4,7 +4,7 @@ title: 'Contact v0: penalty contact of the blank nodes against rigid tools'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:19Z'
-updated_date: '2026-12-13T18:09:39Z'
+updated_date: '2026-12-15T18:55:29Z'
 labels:
   - tier-b
   - lane-explicit
@@ -95,3 +95,9 @@ pub enum ContactError {
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From FS-107's scaffold (#12): Bvh::closest must get the mesh the hierarchy was built from, so FS-112's scaffold keeps each tool's TriMesh and Bvh in one value. Every accepted mesh meets the fold rule (geometry.md, "Normals"), so the pseudo-normals of its interior edges and vertices have a direction. The exception in M1 is a vertex where two fans meet: its normal mixes the two (FS-222 detects such vertices in M2).
+<!-- SECTION:NOTES:END -->
