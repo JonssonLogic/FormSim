@@ -1,10 +1,11 @@
 ---
 id: FS-107
 title: STL import, triangle mesh and bounding-volume hierarchy
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-b'
 created_date: '2026-12-13T18:08:09Z'
-updated_date: '2026-12-15T18:55:29Z'
+updated_date: '2026-12-15T21:04:10Z'
 labels:
   - tier-b
   - lane-geometry
@@ -149,4 +150,6 @@ pub enum GeomError {
 
 <!-- SECTION:NOTES:BEGIN -->
 Scaffold merged as d8ec6d8 (#12), after three review rounds. It has 34 acceptance tests, and a test of the scale check that runs now. A reference implementation outside the repository passes them all, and 71 of 73 likely mistakes each fail at least one; the two survivors cannot change a result. Owner decisions of 2026-12-15: a surface that folds back on itself is rejected with GeomError::FoldedSurface (geometry.md, "Normals"); a vertex where two fans meet still passes in M1, and FS-222 detects it. For the implementation review: no test reaches step 4 of from_f32_corners, which removes a triangle that becomes zero only after scaling. No such triangle is known (none among three million random f32 triangles), so the reviewer reads that path.
+
+2026-12-15 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-107-stl-bvh. Agent: implementer-b.
 <!-- SECTION:NOTES:END -->
