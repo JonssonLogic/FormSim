@@ -37,7 +37,10 @@ to 8.
 Claim a task only while fewer than 3 implementers are active, fix rounds included, and only
 while main's CI is green.
 
-- Its owned paths must not overlap those of any task In Progress or in Review.
+- Its owned paths must not overlap those of any task In Progress or in Review. The shared
+  files of implementer.md's hard rules (CHANGELOG.md, Cargo.toml and Cargo.lock for a named
+  dependency, and the ADR rows in docs/decisions/README.md) do not count: tasks only add to
+  them.
 - Prefer the critical path (ARCHITECTURE.md), then the board order.
 - Skip `local` tasks unless the owner says they are at their PC.
 - Skip `needs-owner` tasks.
@@ -153,8 +156,8 @@ commit it reviewed.
 
 1. Check that CI is green (`gh pr checks N`) and that the branch's head is the one the
    approving verdict reviewed. If the branch changed since, the reviewer re-reviews the change
-   first; only a merge of origin/main whose conflicts were all in CHANGELOG.md needs no
-   re-review. For a `numerics` task, merge the verifier's pull request first, the same way.
+   first; only a merge of origin/main whose conflicts were all in CHANGELOG.md or
+   docs/decisions/README.md (lists that tasks only add to) needs no re-review. For a `numerics` task, merge the verifier's pull request first, the same way.
 2. Write the squash message in a file: one paragraph on what changed, then a `Co-Authored-By`
    line for every model that wrote code in the branch. Check it with
    `cargo xtask deny-scan --file`.

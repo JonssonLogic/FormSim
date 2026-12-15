@@ -1,0 +1,66 @@
+---
+id: FS-113
+title: 'App v0: a results viewer with the thinning fringe and animation'
+status: To Do
+assignee: []
+created_date: '2026-12-13T18:08:21Z'
+updated_date: '2026-12-13T18:09:40Z'
+labels:
+  - tier-b
+  - lane-results
+milestone: m-1
+dependencies:
+  - FS-109
+  - FS-111
+ordinal: 113000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The first version of `formsim-app`, the eframe desktop app, as a results viewer: it opens a results file through `formsim-api`, shows the formed blank with the thinning fringe in % and the tools (their meshes and positions from the results file, FS-102) through FS-109's renderer, with a colour bar, a state slider and an animation, and refuses bad files with dialogs that give the cause and the fix. It is the "shown in the viewer" of M1's milestone; the setup UI comes in M5. This task was split from the plan's FS-109, which held both the renderer and the app. The scaffold (`FS-113: Scaffold`) is written once FS-109 and FS-111 are merged; until then this task stays To Do.
+
+**Requirements:** R-RES-01 (animation over the states), R-RES-03 (thinning in %), R-UX-01 (dialogs with cause and fix), R-UX-03 (units shown), R-UX-04 (every UI string in the facade's string table).
+
+**Owned paths:** `crates/formsim-app/` (the function bodies of the scaffold's modules); the app section of `formsim-api`'s string table, the file FS-111 creates for it. Shared files (implementer.md's hard rules): one CHANGELOG line; the Cargo.toml lines and Cargo.lock for eframe and rfd (ADR-0003), where the scaffold has not added them.
+
+**Contracts:** none of its own; it uses `formsim-api` v0 (ADR-0011) as published. Its new entries in the string table's app section are a compatible change under ADR-0011, so the task carries no `contract` label.
+
+**Theory:** ARCHITECTURE.md: "Components" (the app depends on api and render only), "Threads and determinism" (the UI thread never blocks: results load on a background thread), "Error handling" (diagnostics as dialogs); ADR-0002; ADR-0005 (thinning as a derived variable; the nodal value is the area-weighted mean).
+
+**Interface:** the scaffold, written after FS-109 and FS-111 merge. Planned:
+- `formsim-app [results file]`; File → Open through rfd's file dialog (ADR-0003).
+- A view model that the tests drive without a window: the loaded results, the current state, play and pause at a fixed rate, the fringe range (per state or over all states, the user's choice), the colour bar's labels with the unit (%), and the camera with fit, orbit, pan and zoom.
+- The 3-D view through FS-109's `Renderer` on eframe's wgpu device.
+- Loading on a background thread, with a progress note; a failure becomes a dialog.
+
+**Pitfalls:**
+- eframe's wgpu version must match FS-109's; the renderer gets eframe's device, not its own.
+- Never block the UI thread: opening a large file, or a file on a slow drive, happens on a worker thread, and the UI polls for the result.
+- Strings: none in the app's code; every label and message comes from the string table by ID.
+- A truncated results file (a crashed run) opens with the states it has, and the app says so (R-EXP-03), instead of refusing it.
+
+**Out of scope:** the setup UI, the mesh preview and the run manager (FS-502 to FS-505); other fringes, probing, curves and the checks panel (FS-401 to FS-406); exports (FS-407).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The view model opens the scaffold's test results file on a background thread and reports the number of states, the time of each, the thinning range of each state and of all states, and each tool's mesh and its position at each state
+- [ ] #2 Stepping, playing and pausing move the current state within 0 to n - 1, and the animation wraps or stops as the user chose
+- [ ] #3 The colour bar shows the range's minimum and maximum thinning in % with the unit, and switching between per-state and global range changes them as expected
+- [ ] #4 A missing file, a file that is not a results file and a file of an unknown version each give a dialog with a message ID, cause and fix from the string table; a truncated file opens with its complete states and a note that the run did not finish
+- [ ] #5 Every string the app shows comes from the string table, its app section or, for diagnostics, the API section: a test checks that every ID in the app section is used by formsim-app, and the app's sources contain no user-facing string literal (checked in review)
+- [ ] #6 The app starts and shows a results file passed on the command line (checked by the owner in the M1 demo, FS-110)
+- [ ] #7 cargo xtask check passes
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Acceptance tests pass, with the evidence in the pull request
+- [ ] #2 cargo xtask check is green
+- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [ ] #4 Public items documented; the theory chapter updated if a formula changed
+- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+- [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
+<!-- DOD:END -->

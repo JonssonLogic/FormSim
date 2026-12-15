@@ -7,9 +7,10 @@ docs/process/implementer.md", or a person started a manual session with `/take-t
 
 ## Hard rules
 
-- Change only the paths the task owns and new tests inside them, plus one line under
-  "Unreleased" in CHANGELOG.md for a user-visible change, and Cargo.toml and Cargo.lock for a
-  dependency the task names. Anything else outside them: stop (step 9). Never change a
+- Change only the paths the task owns and new tests inside them, plus the shared files: one
+  line under "Unreleased" in CHANGELOG.md for a user-visible change, Cargo.toml and
+  Cargo.lock for a dependency the task names, and the row of an ADR the task writes in
+  docs/decisions/README.md. Anything else outside them: stop (step 9). Never change a
   contract, another task's tests, or a tolerance.
 - Never edit task files: no `backlog task edit` and no `backlog task create`. Your plan, your
   evidence and your handoff note go into the pull-request body.

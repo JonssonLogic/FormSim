@@ -1,0 +1,54 @@
+---
+id: FS-235
+title: >-
+  Parallel performance: two-pass gather, whole-solver determinism test,
+  profiling baseline
+status: To Do
+assignee: []
+created_date: '2026-12-13T18:09:02Z'
+updated_date: '2026-12-13T18:10:08Z'
+labels:
+  - tier-a
+  - lane-explicit
+milestone: m-2
+dependencies:
+  - FS-224
+ordinal: 235000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The solver's parallel performance in `formsim-explicit` and the crates it calls: the two-pass gather everywhere, a determinism test of the whole solver, the speed-up with the thread count, and a profiling baseline that FS-253 and FS-601 build on. The baseline covers `formsim_core::par::ordered_sum_n`, which allocates one vector of len/1024 chunk sums per call (FS-006, note 13). An outline: the lane's Preparation session details it before Ready.
+
+**Requirements:** R-EXP-02 (bit-identical for any thread count), R-QA-02 (runtime tracked from the start).
+
+**Owned paths:** `crates/formsim-explicit/` and benchmarks in the crates with hot code (detailed before Ready).
+
+**Contracts:** none.
+
+**Theory:** ARCHITECTURE.md, "Threads and determinism" and "Performance"; ADR-0005.
+
+**Interface:** detailed before Ready.
+
+**Pitfalls:** measure before changing; a change to hot code shows its before and after numbers (DoD).
+
+**Out of scope:** the S-rail performance pass (FS-253); GPU work.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A whole forming run gives bit-identical results files in pools of 1, 2, 3, 7 and 16 threads
+- [ ] #2 The speed-up for 1 to 16 threads is recorded, with the profile's hot spots, including the allocation in ordered_sum_n
+- [ ] #3 cargo xtask check passes
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Acceptance tests pass, with the evidence in the pull request
+- [ ] #2 cargo xtask check is green
+- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [ ] #4 Public items documented; the theory chapter updated if a formula changed
+- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+<!-- DOD:END -->

@@ -31,8 +31,8 @@ No task is blocked.
 | Milestone | Done | Tasks |
 |---|---|---|
 | M0 Foundation and process | 9 | 10 |
-| M1 Walking skeleton | 0 | 1 |
-| M2 Forming solver | 0 | 0 |
+| M1 Walking skeleton | 0 | 14 |
+| M2 Forming solver | 0 | 33 |
 | M3 Springback | 0 | 0 |
 | M4 Viewer and scripting | 0 | 0 |
 | M5 Setup app and SolidWorks add-in | 0 | 0 |
