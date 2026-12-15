@@ -186,34 +186,36 @@ fn a_triangle_at_exactly_the_radius_is_a_candidate() {
     }
 }
 
-/// A point above the edge that two triangles share is equally near both: the lower triangle
-/// index wins, whichever subtree holds it.
+/// A point above the edge that two triangles share, or on it, is equally near both: the lower
+/// triangle index wins, whichever subtree holds it. On the edge both are at squared distance
+/// 0, so the query must still visit a box at exactly the best squared distance so far.
 #[test]
 #[ignore = "FS-107"]
 fn on_a_tie_the_lower_triangle_index_wins() {
     for reversed in [false, true] {
         let (mesh, square_4, square_5) = strip(reversed);
         let bvh = Bvh::build(&mesh);
-        let x = Vec3::new(5.0, 0.5, 1.0);
         let corners = |t: TriId| mesh.triangles()[t.index()].map(|v| mesh.vertices()[v.index()]);
         let ([a, b, c], [d, e, f]) = (corners(square_4), corners(square_5));
-        let (p1, d1, _) = closest_on_triangle(x, a, b, c);
-        let (p2, d2, _) = closest_on_triangle(x, d, e, f);
-        assert_eq!(
-            (bits(p1), d1.to_bits()),
-            (bits(p2), d2.to_bits()),
-            "the test needs an exact tie"
-        );
-        let lower = square_4.min(square_5);
-        for (what, result) in [
-            ("brute force", closest_brute_force(&mesh, x, 2.0)),
-            ("hierarchy", bvh.closest(&mesh, x, 2.0)),
-        ] {
+        for x in [Vec3::new(5.0, 0.5, 1.0), Vec3::new(5.0, 0.5, 0.0)] {
+            let (p1, d1, _) = closest_on_triangle(x, a, b, c);
+            let (p2, d2, _) = closest_on_triangle(x, d, e, f);
             assert_eq!(
-                result.map(|c| c.triangle),
-                Some(lower),
-                "{what}, reversed numbering: {reversed}"
+                (bits(p1), d1.to_bits()),
+                (bits(p2), d2.to_bits()),
+                "the test needs an exact tie"
             );
+            let lower = square_4.min(square_5);
+            for (what, result) in [
+                ("brute force", closest_brute_force(&mesh, x, 2.0)),
+                ("hierarchy", bvh.closest(&mesh, x, 2.0)),
+            ] {
+                assert_eq!(
+                    result.map(|c| c.triangle),
+                    Some(lower),
+                    "{what}, x = {x:?}, reversed numbering: {reversed}"
+                );
+            }
         }
     }
 }
