@@ -300,8 +300,10 @@ fn two_triangles_folded_by_180_degrees_fold_at_their_edge() {
 }
 
 /// A vertex folds when |Σ θi ni| <= 10⁻⁶ Σ θi, also where no edge folds: the apex of the
-/// needle folds at 0.875·10⁻⁶ (s = 0.95·10⁻⁶), not at 1.15·10⁻⁶ (s = 1.25·10⁻⁶). Without the
-/// angles as weights, |Σ ni| / 3 would be 0.058.
+/// needle folds at 0.875·10⁻⁶ (s = 0.95·10⁻⁶), not at 1.15·10⁻⁶ (s = 1.25·10⁻⁶), with the
+/// angles θi = atan2(|e1 × e2|, e1 · e2) of `TriMesh::feature_normal`. With `acos`, which keeps
+/// only about 5 digits of these angles of about 2·10⁻⁶ rad, the ratio would be about 4.8·10⁻⁶;
+/// without the angles as weights, |Σ ni| / 3 would be 0.058.
 #[test]
 #[ignore = "FS-107"]
 fn the_tip_of_a_needle_folds_at_its_vertex() {

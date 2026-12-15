@@ -63,7 +63,10 @@ nf = (v1 − v0) × (v2 − v0) / |(v1 − v0) × (v2 − v0)|,    Af = |(v1 −
 - an edge: the normalised sum of the face normals of its two triangles, or the face normal on
   a boundary edge;
 - a vertex: the normalised sum of the face normals of its triangles, each weighted by the
-  triangle's angle at that vertex.
+  triangle's angle at that vertex, θ = atan2(|e1 × e2|, e1 · e2) for the triangle's two
+  edges e1 and e2 out of the vertex. Not acos(e1 · e2 / (|e1| |e2|)): near 0, where
+  1 − cos θ ≈ θ²/2, it keeps only about half the digits of θ. At the tip of a thin
+  triangle, the vertex normal and the fold rule below would then follow rounding noise.
 
 **The contact normal** of a closest point p is the normal of the feature p lies on: the face
 normal in a triangle's interior, otherwise the pseudo-normal of the edge or vertex. With these
@@ -75,12 +78,12 @@ errors. A surface can still fold back on itself and pass both checks: a double-s
 edge or a vertex cancel, so their sum has no direction (0/0, or a random direction left by
 rounding). The mesh is rejected where they cancel: at an interior edge with
 |n1 + n2| ≤ 2·10⁻⁶, faces within 2·10⁻⁶ rad of opposite, and at a vertex with
-|Σ θi ni| ≤ 10⁻⁶ Σ θi. So every interior edge meets that condition, and so does every
-interior vertex whose triangles form one fan. A vertex where two fans meet, such as the
-common tip of two cones, still passes in M1, with a normal that mixes the two; M2 detects it
-(FS-222). Tool surfaces are open, though: for a boundary edge, or a vertex on one, the side
-of a point beside the surface is not defined, and contact treats such a feature as no
-contact ([explicit.md](explicit.md#contact-in-m1)).
+|Σ θi ni| ≤ 10⁻⁶ Σ θi, with the angles θi computed as above. So every interior edge meets
+that condition, and so does every interior vertex whose triangles form one fan. A vertex
+where two fans meet, such as the common tip of two cones, still passes in M1, with a normal
+that mixes the two; M2 detects it (FS-222). Tool surfaces are open, though: for a boundary
+edge, or a vertex on one, the side of a point beside the surface is not defined, and contact
+treats such a feature as no contact ([explicit.md](explicit.md#contact-in-m1)).
 
 **Orientation:** a tool's contact side is the side its normals point to. The project can flip
 a tool; that is the user's explicit choice (CLAUDE.md, "No hidden conventions"). Automatic

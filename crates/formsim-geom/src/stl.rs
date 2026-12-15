@@ -87,10 +87,11 @@ pub struct StlImport {
 ///   ends too early, the line feeds before its end, plus 1, so an empty file fails on line 1.
 ///   The message says what was expected and what was found. A token in the message is cut
 ///   to its first 40 bytes and escaped with `<[u8]>::escape_ascii`, so the message stays
-///   short and printable. When a file of at least 84 bytes fails to parse as ASCII, the
-///   message also gives its size S and the size E = 84 + 50n of a binary file with the
-///   triangle count n in bytes 80 to 83, both in bytes as decimal numbers, since such a file
-///   may be a binary file cut short or padded.
+///   short and printable. When a file of at least 84 bytes that holds a zero byte fails to
+///   parse as ASCII, the message also gives its size S and the size E = 84 + 50n of a binary
+///   file with the triangle count n in bytes 80 to 83, both in bytes as decimal numbers:
+///   text holds no zero byte, so such a file is likely a binary file cut short or padded. A
+///   text file gets no such hint, since its bytes 80 to 83 give a meaningless n.
 /// - **Facet normals** in the file are not used, except to count
 ///   [`ImportReport::flipped_facet_normals`].
 /// - **Welding and units:** [`TriMesh::from_f32_corners`] with the factor `unit.to_mm()`.

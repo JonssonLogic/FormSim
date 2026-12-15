@@ -98,9 +98,10 @@ fn ascii_files_read_as_ascii() {
 }
 
 /// A file whose size is not 84 + 50n, for the count n stored in bytes 80 to 83, is parsed as
-/// ASCII, and fails as text that is not STL. From 84 bytes on, the message gives the file's
-/// size and the size that its count calls for, since it may be a binary file cut short or
-/// padded.
+/// ASCII, and fails as text that is not STL. From 84 bytes on, a file that holds a zero byte,
+/// as binary files do, gets a message with the file's size and the size that its count calls
+/// for, since it may be a binary file cut short or padded. A text file gets neither, since its
+/// bytes 80 to 83 are text.
 #[test]
 #[ignore = "FS-107"]
 fn a_file_whose_size_does_not_match_its_count_is_parsed_as_ascii() {
@@ -123,6 +124,17 @@ fn a_file_whose_size_does_not_match_its_count_is_parsed_as_ascii() {
                 "{number} in: {message}"
             );
         }
+    }
+    // A text file with a typo: its bytes 80 to 83, as a count, would call for some 10¹⁰ bytes.
+    let typo = ascii_stl(&[("cube", &cube_facets())]).replacen("vertex", "vertx", 1);
+    let bytes = typo.as_bytes();
+    let n = u32::from_le_bytes(bytes[80..84].try_into().expect("4 bytes"));
+    let (_, message) = parse_error(bytes);
+    for number in [bytes.len() as u64, 84 + 50 * u64::from(n)] {
+        assert!(
+            !message.contains(&number.to_string()),
+            "{number} in: {message}"
+        );
     }
     parse_error_line(b"solid");
 }

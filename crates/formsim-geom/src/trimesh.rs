@@ -120,8 +120,9 @@ impl TriMesh {
     ///    |n1 + n2| <= 2·10⁻⁶ for the face normals n1 and n2 of its two triangles, that is
     ///    when the faces are within 2·10⁻⁶ rad of opposite (a double-sided sheet, or a fold of
     ///    180°). A vertex folds when |Σ θi ni| <= 10⁻⁶ Σ θi over its triangles i, with θi the
-    ///    triangle's angle at the vertex. The error lists every such edge as (lower vertex,
-    ///    higher vertex) and every such vertex, each in ascending order.
+    ///    triangle's angle at the vertex, computed as for the vertex normal
+    ///    ([`feature_normal`](Self::feature_normal)). The error lists every such edge as
+    ///    (lower vertex, higher vertex) and every such vertex, each in ascending order.
     ///
     /// Vertices that no triangle uses are kept in [`vertices`](Self::vertices) but are not
     /// checked, and play no part in the normals, the queries or
@@ -166,7 +167,10 @@ impl TriMesh {
     ///   triangles, or `t`'s face normal on a boundary edge;
     /// - [`Feature::Vertex`]: the normalised sum of the face normals of the vertex's
     ///   triangles, each weighted by the triangle's angle at the vertex (Thürmer and Wüthrich
-    ///   1998), not by its area and not unweighted.
+    ///   1998), not by its area and not unweighted. The angle is
+    ///   θ = atan2(|e1 × e2|, e1 · e2), with e1 and e2 the triangle's two edges out of the
+    ///   vertex; not `acos` of the normalised dot product, which keeps only about half the
+    ///   digits of a small angle (geometry.md, "Normals").
     ///
     /// Hot code: contact calls it for every node in contact in every time step.
     ///
