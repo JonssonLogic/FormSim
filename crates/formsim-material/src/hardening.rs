@@ -1,6 +1,6 @@
 //! Isotropic hardening σy(ε̄p): a table or Swift's law (material.md, "Hardening").
 
-use crate::MaterialError;
+use crate::{MaterialError, TableRule};
 
 /// A hardening curve as a table of points (ε̄p, σy), with σy in MPa.
 ///
@@ -28,12 +28,62 @@ impl HardeningTable {
     /// - σy > 0 (`StressNotPositive`);
     /// - σy non-decreasing (`StressDecreasing`); a flat segment is allowed.
     pub fn new(points: Vec<(f64, f64)>) -> Result<Self, MaterialError> {
-        todo!("FS-104: validate the {} points", points.len())
+        if points.len() < 2 {
+            return Err(table_error(points.len(), TableRule::TooFewPoints));
+        }
+        for (index, &(eps_p, sigma_y)) in points.iter().enumerate() {
+            let rule = if !eps_p.is_finite() || !sigma_y.is_finite() {
+                Some(TableRule::NotFinite)
+            } else if index == 0 && eps_p != 0.0 {
+                Some(TableRule::FirstStrainNotZero)
+            } else if index > 0 && eps_p <= points[index - 1].0 {
+                Some(TableRule::StrainNotIncreasing)
+            } else if sigma_y <= 0.0 {
+                Some(TableRule::StressNotPositive)
+            } else if index > 0 && sigma_y < points[index - 1].1 {
+                Some(TableRule::StressDecreasing)
+            } else {
+                None
+            };
+            if let Some(rule) = rule {
+                return Err(table_error(index, rule));
+            }
+        }
+        Ok(Self { points })
     }
 
     /// The points (ε̄p, σy), as given to [`HardeningTable::new`].
     pub fn points(&self) -> &[(f64, f64)] {
-        todo!("FS-104")
+        &self.points
+    }
+
+    /// σy and H at `eps_p`, by binary search for the segment.
+    fn at(&self, eps_p: f64) -> YieldPoint {
+        let points = &self.points;
+        let last = points.len() - 1;
+        // The number of points at or before ε̄p; NaN is before none, so it uses segment 0.
+        let started = points.partition_point(|&(x, _)| x <= eps_p);
+        let beyond_table = eps_p > points[last].0;
+        if started > last && !beyond_table {
+            // Exactly the last point: its own σy, the slope of the last segment.
+            let ((x0, y0), (_, y1)) = (points[last - 1], points[last]);
+            let slope = (y1 - y0) / (points[last].0 - x0);
+            return YieldPoint {
+                stress: y1,
+                slope,
+                beyond_table,
+            };
+        }
+        // Segment k runs from point k to point k + 1; below 0 the first continues, past the
+        // last point the last.
+        let k = started.saturating_sub(1).min(last - 1);
+        let ((x0, y0), (x1, y1)) = (points[k], points[k + 1]);
+        let slope = (y1 - y0) / (x1 - x0);
+        YieldPoint {
+            stress: y0 + slope * (eps_p - x0),
+            slope,
+            beyond_table,
+        }
     }
 }
 
@@ -59,8 +109,28 @@ impl Swift {
     /// [`MaterialError::InvalidSwift`] with the values as given, unless K > 0, ε0 > 0 and
     /// 0 <= n < 1, all finite.
     pub fn new(k: f64, eps0: f64, n: f64) -> Result<Self, MaterialError> {
-        todo!("FS-104: validate and store K, ε0 and n ({k}, {eps0}, {n})")
+        // Comparisons with NaN are false, so NaN fails here.
+        if k.is_finite() && k > 0.0 && eps0.is_finite() && eps0 > 0.0 && (0.0..1.0).contains(&n) {
+            Ok(Self { k, eps0, n })
+        } else {
+            Err(MaterialError::InvalidSwift { k, eps0, n })
+        }
     }
+
+    /// σy and H at `eps_p`, evaluated as written.
+    fn at(&self, eps_p: f64) -> YieldPoint {
+        let base = self.eps0 + eps_p;
+        YieldPoint {
+            stress: self.k * base.powf(self.n),
+            slope: self.n * self.k * base.powf(self.n - 1.0),
+            beyond_table: false,
+        }
+    }
+}
+
+/// The error for point `index` of a table that breaks `rule`.
+fn table_error(index: usize, rule: TableRule) -> MaterialError {
+    MaterialError::InvalidTable { index, rule }
 }
 
 /// An isotropic hardening law.
@@ -103,6 +173,9 @@ impl Hardening {
     /// M1 continues a table's last segment beyond it; FS-204 (M2) defines the general rule.
     /// The caller writes the warning to the log (material.md, "Hardening").
     pub fn at(&self, eps_p: f64) -> YieldPoint {
-        todo!("FS-104: σy and H at ε̄p = {eps_p}")
+        match self {
+            Self::Table(table) => table.at(eps_p),
+            Self::Swift(swift) => swift.at(eps_p),
+        }
     }
 }
