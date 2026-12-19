@@ -3,10 +3,11 @@ id: FS-017
 title: >-
   formsim-core follow-ups: tangent checks that catch wrong small entries, a
   determinism helper and Voigt vectors
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-a'
 created_date: '2026-12-13T12:38:57Z'
-updated_date: '2026-12-13T18:20:06Z'
+updated_date: '2026-12-19T21:22:03Z'
 labels:
   - tier-a
   - lane-core
@@ -131,4 +132,6 @@ pub mod math {
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-13 · Opus 5.5 (orchestrator) · Detailed: a per-entry scale, not a per-row one, because a wrong coupling term shares its row with the diagonal; the Voigt conversions of FS-006's note 10 are added here; a rayon pool that cannot be built panics, since no test can recover from it. Ready: tier A, and FS-005 is Done.
+
+2026-12-19 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-017-core-follow-ups. Agent: implementer-a.
 <!-- SECTION:NOTES:END -->
