@@ -32,17 +32,19 @@ fn a_large_mesh_gives_brute_forces_answer_in_a_shallow_tree() {
         }
     }
     assert_eq!(covered, 19_800);
-    // Each split halves a node: 19 800 triangles need at most 13 levels above the leaves.
-    assert!(depth.iter().all(|&d| d <= 14), "{:?}", depth.iter().max());
+    // Each split halves a node: 19 800 triangles need at most 13 levels below the root.
+    assert!(depth.iter().all(|&d| d <= 13), "{:?}", depth.iter().max());
 
+    // Points in the shell 0.97 to 1.03 around the unit sphere, so that every radius finds
+    // some triangles and the smallest one misses some points.
     let mut rng = SplitMix64::new(1);
-    for point in 0..40 {
-        let x = Vec3::new(
-            rng.uniform(-1.2, 1.2),
-            rng.uniform(-1.2, 1.2),
-            rng.uniform(-1.2, 1.2),
-        );
-        for radius in [0.01, 0.1, f64::INFINITY] {
+    let mut found = [0_usize; 3];
+    for point in 0..60 {
+        let z = rng.uniform(-1.0, 1.0);
+        let phi = rng.uniform(0.0, 2.0 * std::f64::consts::PI);
+        let r = (1.0 - z * z).sqrt();
+        let x = rng.uniform(0.97, 1.03) * Vec3::new(r * phi.cos(), r * phi.sin(), z);
+        for (i, radius) in [0.01, 0.1, f64::INFINITY].into_iter().enumerate() {
             let expected = closest_brute_force(&mesh, x, radius);
             let actual = bvh.closest(&mesh, x, radius);
             assert_eq!(
@@ -60,6 +62,9 @@ fn a_large_mesh_gives_brute_forces_answer_in_a_shallow_tree() {
                 )),
                 "point {point}, x = {x:?}, radius {radius}"
             );
+            found[i] += usize::from(expected.is_some());
         }
     }
+    assert!(found[0] > 5 && found[0] < 55, "{found:?}");
+    assert_eq!(found[1..], [60, 60], "{found:?}");
 }

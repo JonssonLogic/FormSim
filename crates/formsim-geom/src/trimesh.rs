@@ -26,8 +26,6 @@ pub struct WeldReport {
 /// A rigid tool's surface: a consistently oriented triangle mesh in which every edge belongs
 /// to one triangle (a boundary edge) or two, with the face normals and the pseudo-normals of
 /// its edges and vertices (geometry.md, "Normals").
-///
-/// The private fields are the scaffold's suggestion; the implementer may change them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TriMesh {
     /// The vertices in mm.
@@ -68,13 +66,16 @@ impl TriMesh {
     ///    of equal corners: never a hash map, never a tolerance.
     /// 3. A triangle with two corners welded into one vertex, or whose cross product
     ///    (v1 − v0) × (v2 − v0) of the unscaled corners `x as f64` is zero, is degenerate: it
-    ///    is removed and counted. So whether a triangle is removed does not depend on the
-    ///    unit.
+    ///    is removed and counted. So this step does not depend on the unit.
     /// 4. Each coordinate becomes `(x as f64) * scale`, bit for bit. A remaining triangle
-    ///    whose cross product of the scaled corners is zero is removed and counted too. No
-    ///    such triangle is known for the three units; the rule makes sure that every triangle
-    ///    of the mesh has a normal, so that [`GeomError::ZeroArea`] never comes from here.
-    ///    The other triangles keep their order. With none left, [`GeomError::Empty`].
+    ///    whose cross product of the scaled corners is zero is removed and counted too. Such
+    ///    triangles exist: slivers of f32 corners whose cross product is not zero before the
+    ///    scaling and rounds to exactly zero after it, in one unit and not in the others (the
+    ///    test `a_sliver_that_scaling_makes_degenerate_is_removed_in_that_unit_only`). So,
+    ///    for such slivers, the unit decides which triangles remain. The rule makes sure that
+    ///    every triangle of the mesh has a normal, so that [`GeomError::ZeroArea`] never comes
+    ///    from here. The other triangles keep their order. With none left,
+    ///    [`GeomError::Empty`].
     /// 5. The vertices are numbered in order of first appearance in the remaining triangles
     ///    (triangle order, then corner order), so every vertex belongs to a triangle and the
     ///    numbering does not depend on the sort.
@@ -305,6 +306,7 @@ impl TriMesh {
         // 4. The vertex normals, and the folds at the vertices.
         let mut weighted = vec![Vec3::zeros(); vertices.len()];
         let mut angle_sums = vec![0.0; vertices.len()];
+        let mut used = vec![false; vertices.len()];
         for (t, ids) in triangles.iter().enumerate() {
             for k in 0..3 {
                 let v = ids[k].index();
@@ -313,12 +315,13 @@ impl TriMesh {
                 let angle = e1.cross(&e2).norm().atan2(e1.dot(&e2));
                 weighted[v] += angle * face_normals[t];
                 angle_sums[v] += angle;
+                used[v] = true;
             }
         }
         let mut folded_vertices = Vec::new();
         let mut vertex_normals = vec![Vec3::zeros(); vertices.len()];
         for (v, (sum, &angles)) in weighted.iter().zip(&angle_sums).enumerate() {
-            if angles == 0.0 {
+            if !used[v] {
                 continue; // no triangle uses the vertex
             }
             let norm = sum.norm();

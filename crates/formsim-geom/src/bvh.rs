@@ -39,8 +39,6 @@ pub enum BvhNodeKind {
 /// The bounding-volume hierarchy of one mesh: a binary tree of axis-aligned boxes over its
 /// triangles (geometry.md, "Bounding-volume hierarchy"). It is built once per tool, in the
 /// tool's own frame; a query moves the point, not the tree.
-///
-/// The private fields are the scaffold's suggestion; the implementer may change them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bvh {
     /// The nodes, depth first; the root is node 0.
@@ -188,7 +186,8 @@ const ETA_FRACTION: f64 = 1e-9;
 /// The most triangles in a leaf.
 const LEAF_SIZE: usize = 4;
 
-/// The size of the query's stack, as the scaffold's documentation says.
+/// The size of the query's stack. Each split halves a node, so a tree over at most 2³²
+/// triangles is at most 30 levels deep below the root, and the stack holds at most 31 entries.
 const STACK_SIZE: usize = 64;
 
 /// The squared distance from `x` to a node's box: Σ over the axes of max(lo − x, 0, x − hi)².
