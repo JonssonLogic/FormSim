@@ -4,7 +4,7 @@ title: 'Contact v0: penalty contact of the blank nodes against rigid tools'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:19Z'
-updated_date: '2026-12-15T18:55:29Z'
+updated_date: '2026-12-19T21:18:29Z'
 labels:
   - tier-b
   - lane-explicit
@@ -100,4 +100,6 @@ pub enum ContactError {
 
 <!-- SECTION:NOTES:BEGIN -->
 From FS-107's scaffold (#12): Bvh::closest must get the mesh the hierarchy was built from, so FS-112's scaffold keeps each tool's TriMesh and Bvh in one value. Every accepted mesh meets the fold rule (geometry.md, "Normals"), so the pseudo-normals of its interior edges and vertices have a direction. The exception in M1 is a vertex where two fans meet: its normal mixes the two (FS-222 detects such vertices in M2).
+
+2026-12-19 · Opus 5.5 (orchestrator) · From FS-107's review: Bvh::closest returns None for a NaN radius or a NaN query point, without a signal, and treats a negative radius as its absolute value. The contact pass checks that node positions are finite (see also FS-257).
 <!-- SECTION:NOTES:END -->
