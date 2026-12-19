@@ -68,14 +68,15 @@ impl TriMesh {
     ///    (v1 − v0) × (v2 − v0) of the unscaled corners `x as f64` is zero, is degenerate: it
     ///    is removed and counted. So this step does not depend on the unit.
     /// 4. Each coordinate becomes `(x as f64) * scale`, bit for bit. A remaining triangle
-    ///    whose cross product of the scaled corners is zero is removed and counted too. Such
-    ///    triangles exist: slivers of f32 corners whose cross product is not zero before the
-    ///    scaling and rounds to exactly zero after it, in one unit and not in the others (the
-    ///    test `a_sliver_that_scaling_makes_degenerate_is_removed_in_that_unit_only`). So,
-    ///    for such slivers, the unit decides which triangles remain. The rule makes sure that
-    ///    every triangle of the mesh has a normal, so that [`GeomError::ZeroArea`] never comes
-    ///    from here. The other triangles keep their order. With none left,
-    ///    [`GeomError::Empty`].
+    ///    whose cross product of the scaled corners is exactly zero is removed and counted
+    ///    too. Such slivers exist: f32 corners whose cross product is not zero before the
+    ///    scaling and rounds to zero after it, in one unit and not in the others (the test
+    ///    `a_sliver_that_scaling_makes_degenerate_is_removed_in_that_unit_only`). For them
+    ///    the unit decides the outcome (geometry.md, "Welding"): the sliver is removed in one
+    ///    unit, and in another it stays, and its vertex angles can round to zero, which gives
+    ///    [`GeomError::FoldedSurface`] in step 6. The rule makes sure that every triangle of
+    ///    the mesh has a normal, so that [`GeomError::ZeroArea`] never comes from here. The
+    ///    remaining triangles keep their file order. With none left, [`GeomError::Empty`].
     /// 5. The vertices are numbered in order of first appearance in the remaining triangles
     ///    (triangle order, then corner order), so every vertex belongs to a triangle and the
     ///    numbering does not depend on the sort.
