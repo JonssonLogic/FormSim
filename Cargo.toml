@@ -14,6 +14,8 @@ publish = false
 
 [workspace.dependencies]
 # Versions are kept here, and crates refer to them with `workspace = true`.
+# Benchmarks (ADR-0003). Without the default features, which add plotting and rayon.
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 nalgebra = "0.35"
 rayon = "1.12"
 regex = "1.13"

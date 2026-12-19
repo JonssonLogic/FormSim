@@ -100,7 +100,6 @@ fn separate(corners: &[(f64, f64)]) -> TriMesh {
 /// infinite radius, and at the finite radii for every tenth point, which keeps the test fast
 /// in a debug build.
 #[test]
-#[ignore = "FS-107"]
 fn the_query_equals_brute_force_bit_for_bit() {
     let mut rng = SplitMix64::new(1);
     let surfaces = [
@@ -150,7 +149,6 @@ fn the_query_equals_brute_force_bit_for_bit() {
 /// A triangle at squared distance exactly 1 is a candidate with radius 1, and not with
 /// radius 1 − 1e-12.
 #[test]
-#[ignore = "FS-107"]
 fn a_triangle_at_exactly_the_radius_is_a_candidate() {
     // A half-size copy of geometry.md's symmetric triangle first, then four far ones, so that
     // the root is split.
@@ -210,7 +208,6 @@ fn a_triangle_at_exactly_the_radius_is_a_candidate() {
 /// triangle index wins, whichever subtree holds it. On the edge both are at squared distance
 /// 0, so the query must still visit a box at exactly the best squared distance so far.
 #[test]
-#[ignore = "FS-107"]
 fn on_a_tie_the_lower_triangle_index_wins() {
     for reversed in [false, true] {
         let (mesh, square_4, square_5) = strip(reversed);
@@ -382,7 +379,6 @@ fn assert_matches_reference(name: &str, mesh: &TriMesh, bvh: &Bvh) {
 /// the triangles sorted by centroid with `f64::total_cmp` and then by index, with ⌊n/2⌋ to
 /// the left, and the nodes in pre-order. Building twice gives the same hierarchy.
 #[test]
-#[ignore = "FS-107"]
 fn the_build_follows_the_rules_of_geometry_md() {
     let mut rng = SplitMix64::new(1);
     let meshes = [
