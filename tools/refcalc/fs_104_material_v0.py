@@ -47,6 +47,16 @@ The two ways for the cases:
   and Δε33 found by bisection so that σ33 = 0. It uses neither the eigenbasis, P, ξ nor step
   5's formula for Δε33, so it checks all of them. Δγ = 3Δλ/(2σ̄) (material.md#reference-values).
 
+Every check the script prints is also enforced by check(), so a rerun stops when a value
+drifts. The thresholds:
+- 1e-40 where two 50-digit computations must agree (way 1 and way 2, identities, values
+  worked out by hand);
+- 1e-14 against values printed to 15 or 16 digits (material.md's table, the task's values);
+- the acceptance criteria's own tolerances for the f64 runs;
+- material.md's tolerance figures (4.9e-13, 7.5e-13, 1.2e-11) to their two printed digits,
+  because the unrounded maxima lie slightly above them; plus AC #1's 1e-12 as a hard bound.
+The last line of the output counts the checks that held.
+
 Run: python tools/refcalc/fs_104_material_v0.py   (numpy and mpmath; about 10 s)
 """
 
@@ -63,6 +73,10 @@ mpf = mp.mpf
 SQ2 = mp.sqrt(2)
 TINY = mpf(10) ** -45  # the bisections stop at this relative width
 MASK64 = (1 << 64) - 1
+# Thresholds of the checks: a rerun stops when a value drifts past one
+AGREE = mpf("1e-40")  # two 50-digit computations of one value (way 1 and way 2, identities)
+PRINTED_TOL = mpf("1e-14")  # values printed to 15 or 16 digits (material.md, the task)
+CHECKED = []  # the checks that held
 
 # Inputs of material.md#reference-values
 E = mpf("207000")  # MPa
@@ -113,6 +127,13 @@ def rel(a, b):
 def norm_rel(v, ref):
     """|v - ref| / |ref|, Euclidean norm of the three stress components (AC #1)."""
     return mp.sqrt(sum((a - b) ** 2 for a, b in zip(v, ref))) / mp.sqrt(sum(b**2 for b in ref))
+
+
+def check(ok, what):
+    """Stop the run when a check fails; unlike assert, this also runs under python -O."""
+    if not ok:
+        raise AssertionError(f"check failed: {what}")
+    CHECKED.append(what)
 
 
 def elastic(e, nu):
@@ -296,9 +317,10 @@ def section_elastic():
     q12 = lam - lam**2 / (lam + 2 * g)
     # Third: C⁻¹ (ε11 = (σ11 − ν σ22)/E, ε22 = (σ22 − ν σ11)/E, γ12 = σ12/G) gives the strains back
     back = ((tension[0] - nu * tension[1]) / e, (tension[1] - nu * tension[0]) / e, shear / g)
-    assert (q11, q12) == (c11, c12) and back == (d, 0, d)
+    check((q11, q12) == (c11, c12), "elasticity: condensed 3-D Hooke's law gives C11 and C12")
+    check(back == (d, 0, d), "elasticity: C^-1 gives the strains back")
     values = [g, shear, tension[0], tension[1]]
-    assert all(Fraction(float(v)) == v for v in values)  # dyadic, so the floats print them exactly
+    check(all(Fraction(float(v)) == v for v in values), "elasticity: the values are dyadic, so they print exactly")
     print(f"  G              = {float(g)!r} MPa (exact)")
     print(f"  C (0, 0, 1e-3) = (0, 0, {float(shear)!r}) MPa (exact)")
     print(f"  C (1e-3, 0, 0) = ({float(tension[0])!r}, {float(tension[1])!r}, 0) MPa (exact)")
@@ -313,6 +335,7 @@ def section_elastic():
         (ef / (1.0 - nf * nf) * nf * 1e-3, tension[1]), (nf * (ef / (1.0 - nf * nf) * 1e-3), tension[1]),
     ]
     worst = max(abs(Fraction(x) - y) / y for x, y in orders)
+    check(worst <= Fraction(1, 10**15), "elasticity: f64 evaluation orders within AC #4's 1e-15")
     print(f"  f64: {len(orders)} evaluation orders of these values in f64 differ from the exact values")
     print(f"       by at most {float(worst):.2e} relative (AC #4 allows 1e-15)")
 
@@ -320,17 +343,31 @@ def section_elastic():
 def section_table():
     print("\n2. Table hardening (AC #5): material.md's table (0, 300), (0.01, 340), (0.05, 400), (0.2, 480)")
     h = mpf("1e-25")
+    # By hand from material.md's table: σy by linear interpolation, H of the segment that
+    # starts at or before ε̄p, and past 0.2 the last segment, 480 + (1600/3)(ε̄p − 0.2)
+    last = mpf(1600) / 3
+    by_hand = {
+        "0": (300, 4000, False), "0.005": (320, 4000, False), "0.01": (340, 1500, False),
+        "0.03": (370, 1500, False), "0.05": (400, last, False), "0.125": (440, last, False),
+        "0.2": (480, last, False), "0.25": (mpf(1520) / 3, last, True),
+    }
     print("  eps_p   sigma_y (MPa)        H (MPa)              beyond_table")
     worst_slope, worst_jump = mpf(0), mpf(0)
-    for ep in ["0", "0.005", "0.01", "0.03", "0.05", "0.125", "0.2", "0.25"]:
+    for ep, (sy_hand, h_hand, beyond_hand) in by_hand.items():
         x = mpf(ep)
         sy, hh, beyond = TABLE.at(x)
+        check(rel(sy, sy_hand) <= AGREE and rel(hh, h_hand) <= AGREE and beyond == beyond_hand,
+              f"table: sigma_y, H and beyond_table at eps_p = {ep}, by hand")
         right = (TABLE.at(x + h)[0] - sy) / h  # one-sided difference: the segment that starts at x
         worst_slope = max(worst_slope, rel(right, hh))
         if x > 0:
             worst_jump = max(worst_jump, abs(sy - TABLE.at(x - h)[0]))  # σy is continuous
         print(f"  {ep:<7} {num(sy, 17):<20} {num(hh, 17):<20} {beyond}")
-    print(f"  check: the right-hand difference quotient equals H within {num(worst_slope, 2)} relative;")
+    # A continuous σy changes by at most H·h = 4e-22 MPa over h = 1e-25; a jump would be far larger
+    check(worst_slope <= mpf("1e-20"), "table: the right-hand difference quotient equals H")
+    check(worst_jump <= mpf("1e-20"), "table: sigma_y is continuous at the points")
+    print("  check: every row equals the value worked out by hand from material.md's table;")
+    print(f"         the right-hand difference quotient equals H within {num(worst_slope, 2)} relative;")
     print(f"         sigma_y(eps_p) - sigma_y(eps_p - 1e-25) <= {num(worst_jump, 2)} MPa at every point (continuous)")
     print("  The slope jumps at the points: 4000 -> 1500 -> 1600/3 MPa; past 0.2 the last segment continues.")
 
@@ -338,8 +375,10 @@ def section_table():
 def section_swift():
     print("\n3. Swift hardening (AC #6): K = 609 MPa, eps0 = 0.0101, n = 0.167")
     sw = Swift("609", "0.0101", "0.167")
-    task = {"0": ("282.708562321901", "4674.488109678957"), "0.5": ("544.2466088368976", "178.1791485507977")}
-    for ep, (sy_task, h_task) in task.items():
+    # The task's values (AC #6), and the research note's, rounded to 0.01 MPa
+    task = {"0": ("282.708562321901", "4674.488109678957", "282.71"),
+            "0.5": ("544.2466088368976", "178.1791485507977", "544.25")}
+    for ep, (sy_task, h_task, sy_note) in task.items():
         x = mpf(ep)
         sy, hh, _ = sw.at(x)
         ident = sw.n * sy / (sw.e0 + x)  # the identity H = n σy/(ε0 + ε̄p), from σy alone
@@ -347,6 +386,13 @@ def section_swift():
         central = (sw.at(x + dx)[0] - sw.at(x - dx)[0]) / (2 * dx)  # central difference, error O(dx²)
         b = 0.0101 + float(ep)
         f64 = (609.0 * b**0.167, 0.167 * 609.0 * b ** (0.167 - 1.0))
+        check(rel(mpf(sy_task), sy) <= PRINTED_TOL and rel(mpf(h_task), hh) <= PRINTED_TOL,
+              f"Swift: the task's sigma_y and H at eps_p = {ep}")
+        check(rel(ident, hh) <= AGREE and rel(central, hh) <= mpf("1e-20"),
+              f"Swift: H at eps_p = {ep} by the identity and by a central difference")
+        check(rel(mpf(f64[0]), sy) <= mpf("1e-14") and rel(mpf(f64[1]), hh) <= mpf("1e-14"),
+              f"Swift: f64 pow at eps_p = {ep} well within AC #6's 1e-12")
+        check(abs(sy - mpf(sy_note)) <= mpf("0.005"), f"Swift: the research note's {sy_note} MPa")
         print(f"  eps_p = {ep}: sigma_y = {num(sy, 20)} MPa, H = {num(hh, 20)} MPa")
         print(f"    task: {sy_task}, {h_task}; relative difference {num(rel(mpf(sy_task), sy), 2)}, "
               f"{num(rel(mpf(h_task), hh), 2)}")
@@ -379,33 +425,53 @@ def section_cases():
         print(f"    yield: sigma_bar(sigma_n+1) = {num(sbar)} MPa, sigma_y(eps_p_n+1) = {num(r.sy)} MPa")
         w12 = max(norm_rel(r2.sig, r.sig), rel(r2.d_eps_p, r.d_eps_p), rel(r2.d_eps33, r.d_eps33),
                   rel(r2.d_gamma, r.d_gamma))
+        check(w12 <= AGREE and abs(s33) <= mpf("1e-35"), f"case {name}: way 2 agrees with way 1, with sigma33 = 0")
+        check(r.beyond == (name == "E") and r2.beyond == r.beyond, f"case {name}: beyond_table only in case E")
         print(f"    check, way 2: largest difference {num(w12, 2)} (stress normwise, scalars relative); "
               f"sigma33 = {num(s33, 2)} MPa")
         p_sig, p_dep, p_d33, p_dg = PRINTED[name]
         p_sig = tuple(mpf(v) for v in p_sig)
         diffs = [norm_rel(p_sig, r.sig), rel(mpf(p_dep), r.d_eps_p), rel(mpf(p_d33), r.d_eps33),
                  rel(mpf(p_dg), r.d_gamma)]
+        check(max(diffs) <= PRINTED_TOL, f"case {name}: material.md's printed values")
         print(f"    check, material.md's printed table: stress {num(diffs[0], 2)} normwise, d_eps_p "
               f"{num(diffs[1], 2)}, d_eps33 {num(diffs[2], 2)}, d_gamma {num(diffs[3], 2)}")
         if r.d_gamma > 0:
-            print(f"           printed values: yield residual sigma_bar/sigma_y - 1 = "
-                  f"{num(mises(*p_sig) / hard.at(ep_n + mpf(p_dep))[0] - 1, 2)}")
+            printed_residual = mises(*p_sig) / hard.at(ep_n + mpf(p_dep))[0] - 1
+            check(abs(sbar / r.sy - 1) <= AGREE, f"case {name}: sigma_bar(sigma_n+1) = sigma_y(eps_p_n+1)")
+            # material.md#reference-values: the printed values lie on the yield surface to 1e-15
+            check(abs(printed_residual) <= mpf("1e-15"), f"case {name}: material.md's values on the yield surface")
+            print(f"           printed values: yield residual sigma_bar/sigma_y - 1 = {num(printed_residual, 2)}")
         if name == "D":
-            print(f"    D: sigma_bar(sigma*) = {num(mises(*way1.trial))} MPa; sigma_y(0) = "
+            sbar_star = mises(*way1.trial)
+            check(not way1.plastic() and r.d_eps_p == 0 and r.d_gamma == 0 and r.sig[2] == 60,
+                  "case D: elastic, with exact zeros and sigma12 = 60")
+            check(rel(r.d_eps33, mpf(-7) / 36000) <= AGREE, "case D: d_eps33 = -7/36000")
+            check(rel(sbar_star, mpf("331.859944319954")) <= PRINTED_TOL and abs(sbar_star - mpf("331.86")) <= mpf("0.005"),
+                  "case D: sigma_bar* of material.md and of the task")
+            check(TABLE.at(mpf(0))[0] < sbar_star < TABLE.at(ep_n)[0], "case D: sigma_y(0) < sigma_bar* < sigma_y(0.03)")
+            print(f"    D: sigma_bar(sigma*) = {num(sbar_star)} MPa; sigma_y(0) = "
                   f"{num(TABLE.at(mpf(0))[0])} MPa < sigma_bar* < sigma_y(0.03) = {num(TABLE.at(ep_n)[0])} MPa")
             print(f"       sigma12 = {num(r.sig[2])} exactly, d_eps_p = d_gamma = 0 exactly; d_eps33 = "
                   f"-7/36000 = {num(mpf(-7) / 36000)} (= -nu/(1 - nu) d_eps11)")
             print("       task, AC #3: sigma_bar* = 331.86 MPa")
         if name == "E":
             cont = 480 + mpf(1600) / 3 * (r.eps_p - mpf("0.2"))  # material.md#hardening: the last segment continues
+            check(rel(mpf("0.219900887922152"), r.eps_p) <= PRINTED_TOL, "case E: the task's eps_p_n+1")
+            check(rel(cont, sbar) <= AGREE, "case E: on the continued last segment")
             print(f"    E: task eps_p_n+1 = 0.219900887922152, relative difference "
                   f"{num(rel(mpf('0.219900887922152'), r.eps_p), 2)}; sigma_y on the continued segment "
                   f"480 + (1600/3)(eps_p - 0.2) = {num(cont)} MPa")
-    # AC #3: a state on the yield surface with a zero and with an unloading increment
+    # AC #3: a state on the yield surface with a zero and with an unloading increment; by hand,
+    # σ* = σn + C Δε and Δε33 = −(ν/E)(Δσ11 + Δσ22) = (0.28/207000)·28.75 = 7/180000
     print("\n  AC #3 examples on material.md's table at eps_p_n = 0 (sigma_y = 300 MPa):")
-    for d_eps in [("0", "0", "0"), ("-0.0001", "0", "0")]:
+    by_hand = {("0", "0", "0"): ((300, 0, 0), 0),
+               ("-0.0001", "0", "0"): ((mpf("277.5390625"), mpf("-6.2890625"), 0), mpf(7) / 180000)}
+    for d_eps, (sig_hand, d33_hand) in by_hand.items():
         sr = ScalarReturn((mpf(300), mpf(0), mpf(0)), mpf(0), tuple(mpf(v) for v in d_eps), TABLE, E, NU)
         r = sr.solve()
+        check(not sr.plastic() and r.d_gamma == 0 and norm_rel(r.sig, sig_hand) <= AGREE
+              and rel(r.d_eps33, d33_hand) <= AGREE, f"AC #3: d_eps = ({', '.join(d_eps)}) from the yield surface is elastic")
         print(f"    sigma_n = (300, 0, 0), d_eps = ({', '.join(d_eps)}): elastic = {not sr.plastic()}, "
               f"sigma_n+1 = {vec(r.sig, 12)} MPa, d_eps33 = {num(r.d_eps33, 12)}")
     return refs
@@ -433,15 +499,25 @@ def section_tolerance(refs):
         tops = [max(a, b) for a, b in zip(tops, dev)]
         print(f"   {name}     " + "  ".join(f"{num(v, 2):<8}" for v in dev))
     print("   max   " + "  ".join(f"{num(v, 2):<8}" for v in tops))
-    print(f"   So the stress moves at most {num(tops[0], 2)} normwise and the scalars at most "
-          f"{num(max(tops[1:4]), 2)} (material.md: 4.9e-13 and 7.5e-13);")
-    print(f"   E's sigma22 alone moves {num(rel_e22(refs), 2)} (material.md: up to 1.2e-11), so a componentwise 1e-12 would fail.")
+    stress_top, scalar_top, e22 = tops[0], max(tops[1:4]), rel_e22(refs)
+    # material.md#reference-values prints these maxima to two digits as 4.9e-13, 7.5e-13 and
+    # 1.2e-11; the unrounded values lie a little above them, so the check is the rounding,
+    # together with the acceptance criteria's 1e-12 for the stress, the scalars and the yield condition
+    check(f"{float(stress_top):.1e}" == "4.9e-13" and f"{float(scalar_top):.1e}" == "7.5e-13"
+          and f"{float(e22):.1e}" == "1.2e-11", "tolerance: the maxima round to material.md's 4.9e-13, 7.5e-13, 1.2e-11")
+    check(stress_top < 1e-12 and scalar_top < 1e-12 and tops[5] < 1e-12,
+          "tolerance: any stop within the criterion meets AC #1's and AC #2's 1e-12")
+    check(e22 > 1e-12, "tolerance: case E's sigma22 alone exceeds 1e-12, so the stress is compared normwise")
+    print(f"   So the stress moves at most {num(stress_top, 3)} normwise and the scalars at most "
+          f"{num(scalar_top, 3)} (material.md, to two digits: 4.9e-13 and 7.5e-13);")
+    print(f"   E's sigma22 alone moves {num(e22, 3)} (material.md: up to 1.2e-11), so a componentwise 1e-12 would fail.")
     worst = mpf(0)
     for case in CASES:
         r = ScalarReturn(*case_inputs(case, rounded=True), mpf(207000.0), mpf(0.28)).solve()
         ref = refs[case[0]]
         worst = max(worst, norm_rel(r.sig, ref.sig), rel(r.d_eps_p, ref.d_eps_p),
                     rel(r.d_eps33, ref.d_eps33), rel(r.d_gamma, ref.d_gamma))
+    check(worst <= mpf("1e-15"), "tolerance: rounding the inputs to f64 moves the values by at most 1e-15")
     print(f"   Rounding every input to f64 (0.28, 0.01, 0.0005, ...) moves the values by at most {num(worst, 2)}.")
 
 
@@ -462,6 +538,12 @@ def section_uniaxial():
         return p[1] / p[0], 1 / sbar, mp.sqrt(2 * xi / 3) / p[0]
 
     exact, tilt = ratios(mpf(0)), ratios(mpf("1e-9"))
+    check(rel(exact[0], mpf(-1) / 2) <= AGREE and rel(exact[1], 1) <= AGREE and rel(exact[2], 1) <= AGREE,
+          "uniaxial: d_eps22_p/d_eps11_p = -1/2, |sigma11| = sigma_bar, d_eps_p = |d_eps11_p|")
+    # AC #7: a residual of 1e-9 σ11 "tilts the flow direction by about 1e-9"; its limits are
+    # 1e-6, 1e-8 and 1e-9
+    check(abs(tilt[0] + mpf(1) / 2) <= mpf("1e-9") and abs(tilt[1] - 1) <= mpf("1e-9")
+          and abs(tilt[2] - 1) <= mpf("1e-15"), "uniaxial: a sigma22 residual of 1e-9 sigma11 stays within AC #7")
     print(f"  sigma22 = 0: d_eps22_p/d_eps11_p = {num(exact[0])}, |sigma11|/sigma_bar = {num(exact[1])}, "
           f"d_eps_p/|d_eps11_p| = {num(exact[2])}")
     print(f"  sigma22 = 1e-9 sigma11 (the driver's residual): ratio + 0.5 = {num(tilt[0] + 0.5, 3)} "
@@ -665,17 +747,24 @@ def section_f64(refs):
         worst_s = max(worst_s, norm_rel(tuple(mpf(v) for v in r["sig"]), ref.sig))
         worst_x = max(worst_x, *(rel(mpf(r[k]), getattr(ref, k)) for k in ("d_eps_p", "d_eps33", "d_gamma")))
         most = max(most, r["evals"])
+    check(worst_s <= mpf("1e-12") and worst_x <= mpf("1e-12") and most <= 50,
+          "f64: cases A to F within AC #1's 1e-12, within the budget of 50")
     print(f"  Cases A to F: stress within {num(worst_s, 2)} normwise, scalars within {num(worst_x, 2)} "
           f"(AC #1: 1e-12); at most {most} evaluations of F")
     # Stand-in for the BH250 curve: 251 points, eps_p = 0 to 0.5, from the Swift fit through the
     # published end points (K 608.84, eps0 0.0101, n 0.16399; docs/research/02-materials-and-fld.md)
     stand_in = [(k / 500, round(608.84 * (0.0101 + k / 500) ** 0.16399, 2)) for k in range(251)]
-    assert all(b2 >= b1 for (_, b1), (_, b2) in zip(stand_in, stand_in[1:]))
+    check(all(b2 >= b1 for (_, b1), (_, b2) in zip(stand_in, stand_in[1:])), "f64: the stand-in curve does not fall")
     print(f"  Stand-in for BH250: 251 points, eps_p = 0 to 0.5, sigma_y from {stand_in[0][1]} to "
           f"{stand_in[-1][1]} MPa, rounded to 0.01 MPa")
     hard = table_f64(stand_in)
     for sign, label in ((1.0, "tension"), (-1.0, "compression")):
         u = uniaxial_f64(hard, sign)
+        check(u["stress"] <= 1e-8 and u["ratio"] <= 1e-6 and u["sum"] <= 1e-9,
+              f"f64 uniaxial {label}: AC #7's 1e-8, 1e-6 and 1e-9")
+        check(u["first_beyond"] is not None and u["first_beyond"][1] <= 0.5 < u["first_beyond"][2],
+              f"f64 uniaxial {label}: beyond_table from the first step past eps_p = 0.5")
+        check(u["min_dp"] > 1e-4, f"f64 uniaxial {label}: no plastic step has a small plastic part")
         step, ep_before, ep_after = u["first_beyond"]
         print(f"  Uniaxial {label}: {u['steps']} steps, {u['plastic']} plastic; |sigma11|/sigma_y - 1 <= "
               f"{u['stress']:.1e}, |ratio + 0.5| <= {u['ratio']:.1e}, eps_p vs sum |d_eps11_p| <= {u['sum']:.1e};")
@@ -685,10 +774,13 @@ def section_f64(refs):
               ("Swift K 609, eps0 0.0101, n 0.167", swift_f64(609.0, 0.0101, 0.167))]
     for label, h in curves:
         ev, worst, failures, decreases = robustness_f64(h)
+        check(failures == 0 and ev.max() <= 50 and worst <= 1e-12 and decreases == 0,
+              f"f64 robustness, {label}: AC #8 (converges, yield within 1e-12, eps_p never falls)")
         print(f"  1000 random states (SplitMix64 seed 1; not the test's mapping), {label}: {failures} not converged,")
         print(f"    evaluations of F: median {np.median(ev):.0f}, 99th percentile {np.percentile(ev, 99):.0f}, "
               f"max {ev.max()} of 50; max sigma_bar/sigma_y - 1 = {worst:.1e}; eps_p decreased {decreases} times")
     r = return_map_f64((0.0, 0.0, 0.0), 0.0, (0.05, -0.05, 0.05), hard)
+    check(r["evals"] <= 50, "f64: the largest trial within the budget of 50")
     print(f"  Largest trial, d_eps = (0.05, -0.05, 0.05) from zero on the stand-in: {r['evals']} evaluations of F")
 
 
@@ -701,6 +793,7 @@ def main():
     section_tolerance(refs)
     section_uniaxial()
     section_f64(refs)
+    print(f"\nAll {len(CHECKED)} checks hold.")
 
 
 if __name__ == "__main__":
