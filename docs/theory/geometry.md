@@ -32,12 +32,19 @@ one, so that triangles share vertices and edges:
    runs of equal coordinates. Equality is exact: exporters write a shared vertex with the same
    bits each time.
 3. Remove degenerate triangles: two corners welded into one vertex, or zero area after
-   conversion to f64 and before the unit is applied, so that the unit does not decide which
-   triangles remain. The remaining triangles keep their file order and are numbered in it.
-4. Number the welded vertices in order of first appearance in the remaining triangles
+   conversion to f64, before the unit is applied.
+4. Apply the unit: each coordinate becomes `(x as f64) · factor`. A remaining triangle whose
+   cross product is exactly zero after the scaling is removed too, and counted with the
+   others, so that every triangle of the mesh has a normal. Such slivers exist: f32 corners
+   whose cross product is not zero before the scaling and rounds to zero after it, in one
+   unit and not in the others. For them the unit decides the outcome: the sliver is removed
+   in one unit, and in another it stays, and then the angles at its vertices can round to
+   zero, which makes the surface fold at that vertex ([Normals](#normals)) and stops the
+   import. The remaining triangles keep their file order and are numbered in it.
+5. Number the welded vertices in order of first appearance in the remaining triangles
    (triangle order, then corner order). The numbering does not depend on the sort, and every
    vertex belongs to a triangle, so none is left without a normal.
-5. Build the edge list by sorting the triangles' undirected edges, again with no hash order.
+6. Build the edge list by sorting the triangles' undirected edges, again with no hash order.
 
 No welding within a tolerance is done in M1.
 

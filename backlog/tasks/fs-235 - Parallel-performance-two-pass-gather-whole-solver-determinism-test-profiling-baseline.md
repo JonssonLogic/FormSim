@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:09:02Z'
-updated_date: '2026-12-13T18:10:08Z'
+updated_date: '2026-12-19T21:18:29Z'
 labels:
   - tier-a
   - lane-explicit
@@ -52,3 +52,9 @@ The solver's parallel performance in `formsim-explicit` and the crates it calls:
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-19 · Opus 5.5 (orchestrator) · From FS-107's review: add a test with a counting global allocator for Bvh::closest's promise that the query allocates nothing. FS-107's baseline: about 0.71 µs per query at radius t0 on a 19 800-triangle sphere, 1.09 µs at an infinite radius, 10.6 ms to build (benches/closest.rs).
+<!-- SECTION:NOTES:END -->

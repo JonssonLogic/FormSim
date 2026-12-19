@@ -1,10 +1,11 @@
 ---
 id: FS-101
 title: Project schema v0
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-a'
 created_date: '2026-12-13T18:07:48Z'
-updated_date: '2026-12-15T10:11:33Z'
+updated_date: '2026-12-15T21:14:31Z'
 labels:
   - tier-a
   - lane-api
@@ -107,3 +108,9 @@ Validation rules, each a `ProblemKind`: every number finite; t0, h and the blank
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-15 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-101-project-schema. Agent: implementer-a.
+<!-- SECTION:NOTES:END -->

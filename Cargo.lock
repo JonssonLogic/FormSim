@@ -252,6 +252,7 @@ version = "0.0.0"
 name = "formsim-geom"
 version = "0.0.0"
 dependencies = [
+ "criterion",
  "formsim-core",
  "thiserror",
 ]

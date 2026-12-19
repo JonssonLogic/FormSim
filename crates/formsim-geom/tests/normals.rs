@@ -37,7 +37,6 @@ fn meshes() -> Vec<(&'static str, Parts)> {
 /// (0.300193840300891, 0.300193840300891, 0.9054100267231451) (computed by the orchestrator),
 /// within 1e-14 relative, which neither the area-weighted nor the unweighted mean meets.
 #[test]
-#[ignore = "FS-107"]
 fn the_vertex_normal_is_weighted_by_the_angles() {
     let (vertices, triangles) = fan();
     let mesh = mesh((vertices.clone(), triangles.clone()));
@@ -71,7 +70,6 @@ fn the_vertex_normal_is_weighted_by_the_angles() {
 /// Face normals follow the right-hand rule; an interior edge gets the normalised sum of its
 /// two face normals, a boundary edge its face normal.
 #[test]
-#[ignore = "FS-107"]
 fn face_normals_follow_the_right_hand_rule_and_edges_sum_their_two_faces() {
     let mesh = mesh(fan());
     let s = 0.5_f64.sqrt();
@@ -117,7 +115,6 @@ fn face_normals_follow_the_right_hand_rule_and_edges_sum_their_two_faces() {
 /// Every feature of every triangle has the normal and the boundary flag of an independent
 /// model of geometry.md's definitions, on the fan, an open height field and a closed sphere.
 #[test]
-#[ignore = "FS-107"]
 fn feature_normals_and_the_boundary_match_an_independent_model() {
     for (name, (vertices, triangles)) in meshes() {
         let mesh = mesh((vertices.clone(), triangles.clone()));
@@ -178,7 +175,6 @@ fn feature_normals_and_the_boundary_match_an_independent_model() {
 /// `flipped` turns (v0, v1, v2) into (v0, v2, v1) and negates every normal, with the features
 /// renumbered accordingly; flipping twice gives back the original mesh.
 #[test]
-#[ignore = "FS-107"]
 fn flipping_reverses_the_triangles_and_negates_every_normal() {
     for (name, parts) in meshes() {
         let mesh: TriMesh = mesh(parts);
@@ -255,7 +251,6 @@ fn needle(s: f64) -> Parts {
 /// surface whose face normals cancel at every edge and vertex: FoldedSurface lists them all,
 /// from `TriMesh::new` and from an STL file.
 #[test]
-#[ignore = "FS-107"]
 fn a_double_sided_triangle_folds_at_every_edge_and_vertex() {
     let expected = Err(GeomError::FoldedSurface {
         edges: vec![edge(0, 1), edge(0, 2), edge(1, 2)],
@@ -283,7 +278,6 @@ fn a_double_sided_triangle_folds_at_every_edge_and_vertex() {
 /// one at |n1 + n2| = 1.8·10⁻⁶ (z = 3.6·10⁻⁶) fold at their edge, and not at their vertices,
 /// whose angles differ; at 2.2·10⁻⁶ (z = 4.4·10⁻⁶) the mesh is accepted.
 #[test]
-#[ignore = "FS-107"]
 fn two_triangles_folded_by_180_degrees_fold_at_their_edge() {
     for z in [0.0, 3.6e-6] {
         let (vertices, triangles) = fold(z);
@@ -305,7 +299,6 @@ fn two_triangles_folded_by_180_degrees_fold_at_their_edge() {
 /// only about 5 digits of these angles of about 2·10⁻⁶ rad, the ratio would be about 4.8·10⁻⁶;
 /// without the angles as weights, |Σ ni| / 3 would be 0.058.
 #[test]
-#[ignore = "FS-107"]
 fn the_tip_of_a_needle_folds_at_its_vertex() {
     let (vertices, triangles) = needle(0.95e-6);
     assert_eq!(
@@ -321,7 +314,6 @@ fn the_tip_of_a_needle_folds_at_its_vertex() {
 /// The edge checks come before the folds: a double-sided triangle beside two triangles that
 /// run along their shared edge (3, 4) the same way gives InconsistentEdges.
 #[test]
-#[ignore = "FS-107"]
 fn the_edge_checks_come_before_the_folds() {
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
