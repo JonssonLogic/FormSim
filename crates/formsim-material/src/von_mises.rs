@@ -54,16 +54,20 @@ impl VonMises {
     /// 3. Otherwise solve F(Δγ) = 0 for Δγ > 0 in the eigenbasis of C and P, with σy and H at
     ///    ε̄pn + Δε̄p, by Newton's method safeguarded by bisection (`rtsafe`, material.md,
     ///    "Solving F(Δγ) = 0"):
-    ///    - the bracket [Δγlo, Δγhi] holds the root: it starts with Δγlo = 0, and Δγhi, with
-    ///      F(Δγhi) < 0, is found by doubling from the first Newton step;
+    ///    - the bracket [Δγlo, Δγhi] holds the root: it starts with Δγlo = 0. Until an
+    ///      iterate has F < 0, which becomes Δγhi, each step is Newton's step to the right, or
+    ///      a doubling when Newton's step is not to the right;
     ///    - after each evaluation of F, the bracket shrinks to the side where F changes sign;
-    ///    - a Newton step that leaves the bracket is replaced by bisection;
-    ///    - converged when |F| <= 10⁻¹² σy²/3;
-    ///    - every evaluation of F counts toward the 50 iterations, the doubling's too, so the
-    ///      iteration always ends, even when F is NaN (for example when C Δε overflows).
+    ///    - with a bracket, Newton's step is taken from either side of the root when it lies
+    ///      inside the bracket and is less than half the last step; otherwise it is replaced
+    ///      by bisection;
+    ///    - converged when |F| <= 10⁻¹² σy²/3, with F finite;
+    ///    - every evaluation of F counts toward the 50 iterations, the one at Δγ = 0 and the
+    ///      doubling's too, so the iteration always ends, even when F is NaN (for example
+    ///      when C Δε overflows).
     ///    - when σ̄(σ*) > σy(ε̄pn) but the roundings of the eigenbasis give F(0) <= 0, the trial
-    ///      stress lies on the yield surface to the precision of the arithmetic: Δγ = 0, and
-    ///      σn+1 = σ*;
+    ///      stress lies on the yield surface to the precision of the arithmetic, and the step
+    ///      returns what an elastic step returns (σn+1 = σ*, Δε̄p = Δγ = 0);
     /// 4. σn+1 from the scaled components, ε̄pn+1 = ε̄pn + Δε̄p.
     /// 5. Δε33 = −(ν/E)(Δσ11 + Δσ22) − Δγ (σ11 + σ22)n+1 / 3, with Δσ = σn+1 − σn.
     ///
@@ -110,18 +114,18 @@ impl VonMises {
         // Yield check against the hardening at the start of the step, without tolerance. A NaN
         // (an overflow in C Δε) is not <=, and goes on to the corrector, which cannot converge.
         let start = self.hardening.at(state.eps_p);
-        let elastic_d_eps33 = -(nu / e) * (d_sigma.s11 + d_sigma.s22);
+        let elastic = Update {
+            state: PointState {
+                stress: trial,
+                eps_p: state.eps_p,
+            },
+            d_eps_p: 0.0,
+            d_eps33: -(nu / e) * (d_sigma.s11 + d_sigma.s22),
+            d_gamma: 0.0,
+            beyond_table: start.beyond_table,
+        };
         if trial.von_mises() <= start.stress {
-            return Ok(Update {
-                state: PointState {
-                    stress: trial,
-                    eps_p: state.eps_p,
-                },
-                d_eps_p: 0.0,
-                d_eps33: elastic_d_eps33,
-                d_gamma: 0.0,
-                beyond_table: start.beyond_table,
-            });
+            return Ok(elastic);
         }
 
         // Plastic corrector: F(Δγ) = 0 in the eigenbasis of C and P.
@@ -137,7 +141,12 @@ impl VonMises {
             state: *state,
             d_eps: *d_eps,
         };
-        let (d_gamma, at) = self.solve(&corrector).ok_or_else(not_converged)?;
+        let (d_gamma, at) = match self.solve(&corrector).ok_or_else(not_converged)? {
+            Solution::Root(d_gamma, at) => (d_gamma, at),
+            // The trial stress lies on the yield surface to the precision of the arithmetic:
+            // the result of an elastic step.
+            Solution::OnSurface => return Ok(elastic),
+        };
 
         // The new stress, from the scaled components.
         let a1 = corrector.a1 / (1.0 + corrector.c1 * d_gamma);
@@ -157,43 +166,46 @@ impl VonMises {
             d_eps_p,
             d_eps33,
             d_gamma,
-            beyond_table: self.hardening.at(eps_p).beyond_table,
+            beyond_table: at.beyond_table,
         })
     }
 
     /// Solves F(Δγ) = 0 for Δγ > 0 by Newton's method safeguarded by bisection (`rtsafe`,
-    /// Press et al. 2007, §9.4). Returns Δγ and its evaluation, or `None` when F has not
-    /// converged after [`MAX_ITERATIONS`] evaluations, those of the doubling included.
-    fn solve(&self, corrector: &Corrector) -> Option<(f64, Evaluation)> {
-        // F decreases from F(0) > 0, so the root lies to the right of `lo` and, once found, to
-        // the left of `hi`, where F < 0.
+    /// Press et al. 2007, §9.4). Returns the root with its evaluation, or `None` when F has
+    /// not converged after [`MAX_ITERATIONS`] evaluations, the evaluation at Δγ = 0 included.
+    fn solve(&self, corrector: &Corrector) -> Option<Solution> {
+        // F decreases from F(0) > 0, so the root lies to the right of `lo`, where F > 0, and,
+        // once an iterate has F < 0, to the left of `hi`.
         let mut lo = 0.0;
         let mut hi: Option<f64> = None;
         let at_zero = self.evaluate(corrector, 0.0);
         if at_zero.f <= 0.0 {
-            // σ̄(σ*) > σy(ε̄pn), but the roundings of the eigenbasis put F(0) at or below 0:
-            // the trial stress is on the surface to the precision of the arithmetic.
-            return Some((0.0, at_zero));
+            // σ̄(σ*) > σy(ε̄pn), but the roundings of the eigenbasis put F(0) at or below 0.
+            return Some(Solution::OnSurface);
         }
         let mut x = newton_or_double(0.0, &at_zero);
-        // The last two steps, for rtsafe's test that Newton's method converges fast enough.
-        let (mut step, mut previous_step) = (f64::INFINITY, f64::INFINITY);
-        for _ in 0..MAX_ITERATIONS {
+        // The last step taken, for rtsafe's test that Newton's method converges fast enough.
+        let mut step = x;
+        for _ in 1..MAX_ITERATIONS {
             let at = self.evaluate(corrector, x);
-            if at.f.abs() <= CONVERGED * at.sigma_y * at.sigma_y / 3.0 {
-                return Some((x, at));
+            // A non-finite F (σy = ∞, or NaN) never counts as converged.
+            if at.f.is_finite() && at.f.abs() <= CONVERGED * at.sigma_y * at.sigma_y / 3.0 {
+                return Some(Solution::Root(x, at));
             }
             if at.f > 0.0 {
                 lo = x;
             } else {
                 hi = Some(x);
             }
-            let newton = newton_or_double(x, &at);
             let next = match hi {
                 // No upper end yet: Newton's step to the right, or doubling.
-                None => newton,
+                None => newton_or_double(x, &at),
+                // With a bracket: Newton's step, from either side of the root, if it lies
+                // inside the bracket and converges fast enough; else bisection. A NaN step
+                // fails both comparisons.
                 Some(hi) => {
-                    let fast = 2.0 * at.f.abs() <= (previous_step * at.f_prime).abs();
+                    let newton = x - at.f / at.f_prime;
+                    let fast = 2.0 * at.f.abs() <= (step * at.f_prime).abs();
                     if newton > lo && newton < hi && fast {
                         newton
                     } else {
@@ -201,7 +213,6 @@ impl VonMises {
                     }
                 }
             };
-            previous_step = step;
             step = next - x;
             x = next;
         }
@@ -227,11 +238,12 @@ impl VonMises {
                 - (2.0 / 3.0) * yield_point.stress * yield_point.slope * d_eps_p_prime,
             sigma_y: yield_point.stress,
             d_eps_p,
+            beyond_table: yield_point.beyond_table,
         }
     }
 }
 
-/// The most evaluations of F that the corrector may use.
+/// The most evaluations of F that the corrector may use, the one at Δγ = 0 included.
 const MAX_ITERATIONS: usize = 50;
 
 /// The corrector has converged when |F| <= CONVERGED · σy²/3 (material.md, "Solving
@@ -254,18 +266,29 @@ struct Corrector {
     eps_p: f64,
 }
 
-/// F and F′ at one Δγ, with σy there and Δε̄p.
+/// F and F′ at one Δγ, with σy there, Δε̄p and whether ε̄pn + Δε̄p lies past the table.
 struct Evaluation {
     f: f64,
     f_prime: f64,
     sigma_y: f64,
     d_eps_p: f64,
+    beyond_table: bool,
+}
+
+/// The result of the corrector.
+enum Solution {
+    /// The root Δγ > 0 and the evaluation there.
+    Root(f64, Evaluation),
+    /// F(0) is not positive although σ̄(σ*) > σy(ε̄pn): the trial stress lies on the yield
+    /// surface to the precision of the arithmetic, and the step is returned as an elastic one.
+    OnSurface,
 }
 
 /// Newton's step from `x` where F = `at.f`, or twice `x` when that is not a step to the right
 /// (F′ not negative, or not finite), so that a bracket is found. At x = 0, where F > 0
-/// and F′ < 0 always give a step to the right, a step that is not to the right means a NaN,
-/// which no iteration resolves: the smallest positive step keeps the loop going to its end.
+/// and F′ < 0 always give a step to the right, a step that is not to the right means a NaN or
+/// an infinity, which no iteration resolves: the smallest positive step keeps the loop going
+/// to its end.
 fn newton_or_double(x: f64, at: &Evaluation) -> f64 {
     let newton = x - at.f / at.f_prime;
     if newton > x && newton.is_finite() {

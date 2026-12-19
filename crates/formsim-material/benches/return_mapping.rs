@@ -42,7 +42,8 @@ fn return_mapping(c: &mut Criterion) {
         e22: -5e-5,
         g12: 1e-4,
     };
-    // The same kind of point with a large increment, which yields and crosses table points.
+    // The same kind of point with a large increment, which yields and crosses one table point
+    // (at 0.102).
     let plastic = Strain2 {
         e11: 4e-3,
         e22: -1e-3,

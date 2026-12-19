@@ -64,7 +64,9 @@ fn an_overflow_in_the_elastic_predictor_is_not_converged_with_the_input() {
 }
 
 /// Very large but representable increments either converge to a finite state on the yield
-/// surface or return an error; they never return a state with NaN or infinity.
+/// surface or return an error; they never return a state with NaN or infinity. The scales
+/// 3.5e150 to 4.5e150 are the window where ξ is finite but 2ξ overflows, which the corrector
+/// must not accept as converged (F = −∞ with σy = ∞).
 #[test]
 fn large_increments_give_a_finite_state_or_an_error() {
     let state = PointState {
@@ -75,22 +77,46 @@ fn large_increments_give_a_finite_state_or_an_error() {
         },
         eps_p: 0.05,
     };
-    for scale in [1.0, 1e3, 1e6, 1e9, 1e12, 1e20, 1e100] {
+    let table_points = [(0.0, 300.0), (0.01, 340.0), (0.05, 400.0), (0.2, 480.0)];
+    for scale in [
+        1.0, 1e3, 1e6, 1e9, 1e12, 1e20, 1e100, 3.5e150, 4e150, 4.5e150,
+    ] {
         let d_eps = Strain2 {
             e11: 0.01 * scale,
             e22: -0.003 * scale,
             g12: 0.02 * scale,
         };
-        for material in [table_material(), swift_material()] {
-            if let Ok(update) = material.update(&state, &d_eps) {
+        for (name, material) in [("table", table_material()), ("Swift", swift_material())] {
+            let result = material.update(&state, &d_eps);
+            if scale == 1.0 {
+                assert!(result.is_ok(), "{name}, scale 1: {result:?}");
+            }
+            if let Ok(update) = result {
                 let s = update.state.stress;
                 assert!(
                     [s.s11, s.s22, s.s12, update.state.eps_p, update.d_eps33]
                         .iter()
                         .all(|x| x.is_finite()),
-                    "scale {scale}: {update:?}"
+                    "{name}, scale {scale}: {update:?}"
                 );
-                assert!(update.d_gamma > 0.0, "scale {scale}: plastic");
+                assert!(update.d_gamma > 0.0, "{name}, scale {scale}: plastic");
+                // On the yield surface of the new ε̄p, with σy computed here.
+                let eps_p = update.state.eps_p;
+                let sigma_y = if name == "table" {
+                    let (k, slope) = match eps_p {
+                        x if x < 0.01 => (0, 4000.0),
+                        x if x < 0.05 => (1, 1500.0),
+                        _ => (2, 1600.0 / 3.0),
+                    };
+                    table_points[k].1 + slope * (eps_p - table_points[k].0)
+                } else {
+                    550.0 * (0.01 + eps_p).powf(0.22)
+                };
+                let sigma_bar = update.state.stress.von_mises();
+                assert!(
+                    (sigma_bar - sigma_y).abs() <= 1e-12 * sigma_y,
+                    "{name}, scale {scale}: σ̄ = {sigma_bar}, σy = {sigma_y}"
+                );
             }
         }
     }
