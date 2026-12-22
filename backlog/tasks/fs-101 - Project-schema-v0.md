@@ -1,11 +1,11 @@
 ---
 id: FS-101
 title: Project schema v0
-status: In Progress
+status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:07:48Z'
-updated_date: '2026-12-15T21:14:31Z'
+updated_date: '2026-12-22T14:03:00Z'
 labels:
   - tier-a
   - lane-api
@@ -113,4 +113,6 @@ Validation rules, each a `ProblemKind`: every number finite; t0, h and the blank
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-15 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-101-project-schema. Agent: implementer-a.
+
+2026-12-22 · Opus 5.5 · `formsim-project.json` version 0 in formsim-model: types (`project.rs`), an order-keeping JSON tree on serde_json's parser (`json.rs`), `Project::from_json` (`read.rs`), `Project::to_json` (`write.rs`), and `Project::validate` with 28 `ProblemKind`s and English messages (`validate.rs`); `docs/formats/project.md`, ADR-0009, SPEC.md's defaults · all 77 tests pass and `cargo xtask check` is green; ADR-0009 is Proposed and needs the owner's approval before the merge; the PR lacks the `contract` label because the repository has none · follow-up: a warning when the density looks like kg/m³ (ρ > 1e-6 t/mm³) needs a warning channel, which suits FS-111's diagnostics; FS-111 decides whether an absolute STL path or one with `\` is an error; STATUS.md lists ADR-0009 once regenerated · open questions for the owner: the proposed defaults (ramp time 1 ms, 20 output states, hourglass coefficients 0.05) and the hourglass range 0 < r ≤ 0.1 · `cargo test -p formsim-model`; `cargo xtask check -q`
 <!-- SECTION:NOTES:END -->
