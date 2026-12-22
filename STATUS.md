@@ -21,12 +21,11 @@ No task is blocked.
 | FS-017 | formsim-core follow-ups: tangent checks that catch wrong small entries, a determinism helper and Voigt vectors | In Progress | @implementer-a | task/FS-017-core-follow-ups |
 | FS-101 | Project schema v0 | Review | @implementer-a | task/FS-101-project-schema |
 | FS-102 | Results container v0 and its memory-mapped reader | In Progress | @implementer-a | task/FS-102-results-container |
+| FS-105 | Element v0: the one-point BT shell with hourglass control, lumped mass and time step | In Progress | @implementer-a | task/FS-105-element-v0 |
 
 ## Ready queue
 
-| Task | Title | Tier | Lane |
-|---|---|---|---|
-| FS-105 | Element v0: the one-point BT shell with hourglass control, lumped mass and time step | A | element |
+No task is ready.
 
 ## Milestone progress
 

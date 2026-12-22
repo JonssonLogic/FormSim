@@ -3,10 +3,11 @@ id: FS-105
 title: >-
   Element v0: the one-point BT shell with hourglass control, lumped mass and
   time step
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-a'
 created_date: '2026-12-13T18:08:05Z'
-updated_date: '2026-12-22T14:16:10Z'
+updated_date: '2026-12-22T14:16:12Z'
 labels:
   - tier-a
   - lane-element
@@ -109,4 +110,6 @@ Gauss–Legendre points come from Newton's method on the Legendre polynomial (sh
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-22 · Opus 5.5 (orchestrator) · Ready: FS-104 merged (6b79759), and a tier-A task needs no scaffold.
+
+2026-12-22 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-105-element-v0. Agent: implementer-a. Verifier started at the claim (numerics).
 <!-- SECTION:NOTES:END -->
