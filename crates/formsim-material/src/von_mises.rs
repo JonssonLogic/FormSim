@@ -59,8 +59,9 @@ impl VonMises {
     ///      a doubling when Newton's step is not to the right;
     ///    - after each evaluation of F, the bracket shrinks to the side where F changes sign;
     ///    - with a bracket, Newton's step is taken from either side of the root when it lies
-    ///      inside the bracket and is less than half the last step; otherwise it is replaced
-    ///      by bisection;
+    ///      inside the bracket and is at most half the last step, a variant of rtsafe's test,
+    ///      which compares it with the step before the last; otherwise it is replaced by
+    ///      bisection;
     ///    - converged when |F| <= 10⁻¹² σy²/3, with F finite;
     ///    - every evaluation of F counts toward the 50 iterations, the one at Δγ = 0 and the
     ///      doubling's too, so the iteration always ends, even when F is NaN (for example
@@ -184,7 +185,8 @@ impl VonMises {
             return Some(Solution::OnSurface);
         }
         let mut x = newton_or_double(0.0, &at_zero);
-        // The last step taken, for rtsafe's test that Newton's method converges fast enough.
+        // The last step taken, for the test that Newton's method converges fast enough: a
+        // variant of rtsafe's test, which compares Newton's step with the step before the last.
         let mut step = x;
         for _ in 1..MAX_ITERATIONS {
             let at = self.evaluate(corrector, x);

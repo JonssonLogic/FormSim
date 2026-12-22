@@ -1,6 +1,6 @@
-//! Tests of the plastic corrector beyond the scaffold's (FS-104, review round 1): a kink of the
-//! table where the bracketed Newton iteration must take Newton's steps from the right of the
-//! root, and the rounding case F(0) <= 0.
+//! Tests of the plastic corrector beyond the scaffold's (FS-104, review rounds 1 and 2): steps
+//! over a kink of the table that need Newton's steps from the right of the root, and the
+//! rounding case F(0) <= 0.
 
 use formsim_core::math::{Strain2, Stress2};
 use formsim_core::testing::SplitMix64;
@@ -44,43 +44,99 @@ fn material(points: &[(f64, f64)]) -> VonMises {
     }
 }
 
-/// An admissible step on the kink table for which the iteration of the first review round, with
-/// Newton's step never taken from the right of the root, returned `NotConverged`: it forced a
-/// bisection after every overshoot, and the 50 evaluations did not reach the tolerance.
+/// Admissible steps over the kink that an iteration without Newton's steps from the right of
+/// the root does not finish in 50 evaluations of F: it bisects after every overshoot and
+/// converges only linearly. Which steps show this depends on the test of Newton's speed. With
+/// rtsafe's test, which compares Newton's step with the step before the last, the step of
+/// review round 1 fails. With the corrector's variant, which compares it with the last step,
+/// that step converges in 33 evaluations, but the two steps of review round 2 fail. With
+/// Newton's steps from either side of the root, each step needs at most 17 evaluations, with
+/// either test.
 #[test]
-fn a_step_over_the_kink_that_needs_newton_steps_from_the_right_converges() {
-    let start = PointState {
-        stress: Stress2 {
-            s11: -71.482_892_093_352_7,
-            s22: 166.755_611_734_821_14,
-            s12: -74.587_158_957_263_16,
-        },
-        eps_p: 0.001_018_891_241_485_113_7,
-    };
-    let d_eps = Strain2 {
-        e11: 0.001_473_978_677_847_265_2,
-        e22: -0.013_391_666_514_274_57,
-        g12: 0.031_787_670_136_891_31,
-    };
-    let update = material(&KINK_TABLE)
-        .update(&start, &d_eps)
-        .expect("the update converges");
-    assert!(update.d_gamma > 0.0, "plastic: {update:?}");
-    assert_eq!(update.state.eps_p, start.eps_p + update.d_eps_p, "ε̄pn+1");
-    assert_rel(
-        update.state.stress.von_mises(),
-        table_sigma_y(&KINK_TABLE, update.state.eps_p),
-        1e-12,
-        "σ̄ = σy(ε̄pn+1)",
-    );
+fn steps_over_the_kink_that_need_newton_steps_from_the_right_converge() {
+    let steps = [
+        (
+            "the step of review round 1",
+            PointState {
+                stress: Stress2 {
+                    s11: -71.482_892_093_352_7,
+                    s22: 166.755_611_734_821_14,
+                    s12: -74.587_158_957_263_16,
+                },
+                eps_p: 0.001_018_891_241_485_113_7,
+            },
+            Strain2 {
+                e11: 0.001_473_978_677_847_265_2,
+                e22: -0.013_391_666_514_274_57,
+                g12: 0.031_787_670_136_891_31,
+            },
+        ),
+        (
+            "the first step of review round 2",
+            PointState {
+                stress: Stress2 {
+                    s11: 44.721_474_780_713_04,
+                    s22: 15.011_672_998_118_717,
+                    s12: -39.700_280_534_307_88,
+                },
+                eps_p: 0.000_980_565_092_015_352,
+            },
+            Strain2 {
+                e11: -0.001_455_460_653_613_752,
+                e22: 0.014_432_388_845_620_217,
+                g12: -0.026_583_315_245_022_276,
+            },
+        ),
+        (
+            "the second step of review round 2",
+            PointState {
+                stress: Stress2 {
+                    s11: -7.792_942_129_818_217_5,
+                    s22: 55.899_985_936_714_515,
+                    s12: 48.626_847_546_390_294,
+                },
+                eps_p: 0.002_830_905_102_340_448,
+            },
+            Strain2 {
+                e11: 0.001_949_030_788_965_064_3,
+                e22: 0.017_075_396_821_983_668,
+                g12: 0.002_512_611_032_180_367_4,
+            },
+        ),
+    ];
+    let material = material(&KINK_TABLE);
+    for (what, start, d_eps) in steps {
+        assert!(
+            start.stress.von_mises() <= table_sigma_y(&KINK_TABLE, start.eps_p),
+            "{what}: the start is admissible"
+        );
+        let update = material
+            .update(&start, &d_eps)
+            .unwrap_or_else(|error| panic!("{what}: {error}"));
+        assert!(update.d_gamma > 0.0, "{what}: plastic: {update:?}");
+        assert_eq!(
+            update.state.eps_p,
+            start.eps_p + update.d_eps_p,
+            "{what}: ε̄pn+1"
+        );
+        assert_rel(
+            update.state.stress.von_mises(),
+            table_sigma_y(&KINK_TABLE, update.state.eps_p),
+            1e-12,
+            &format!("{what}: σ̄ = σy(ε̄pn+1)"),
+        );
+    }
 }
 
-/// Random admissible steps on the kink table, as in the review: every one converges.
+/// 100 000 random admissible steps on the kink table: every one converges. Without Newton's
+/// steps from the right of the root, 38 of them fail with rtsafe's speed test (the code of
+/// review round 1), and 2 with the corrector's variant: steps 41 117 and 96 766, the steps of
+/// review round 2 above.
 #[test]
 fn random_steps_on_the_kink_table_converge() {
     let material = material(&KINK_TABLE);
     let mut rng = SplitMix64::new(7);
-    for i in 0..5000 {
+    for i in 0..100_000 {
         let eps_p = rng.uniform(0.0, 0.037);
         let direction = loop {
             let u = Stress2 {
