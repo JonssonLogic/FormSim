@@ -3,11 +3,11 @@ id: FS-104
 title: >-
   Material v0: von Mises with table and Swift hardening, plane-stress return
   mapping
-status: Review
+status: Done
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:02Z'
-updated_date: '2026-12-22T13:56:23Z'
+updated_date: '2026-12-22T14:14:33Z'
 labels:
   - tier-b
   - lane-material
@@ -118,25 +118,25 @@ The material does not know the element or the integration point: the element add
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Cases A to F of material.md#reference-values give σn+1 within 1e-12 normwise (|σ - σref| <= 1e-12 |σref|, Euclidean norm of the three components), and Δε̄p, Δε33 and Δγ within 1e-12 relative; in case D, Δε̄p and Δγ are exactly 0 and σ12 is exactly 60 MPa
-- [ ] #2 In every plastic case σ̄(σn+1) = σy(ε̄pn + Δε̄p) within 1e-12 relative and ε̄pn+1 = ε̄pn + Δε̄p; only case E reports beyond_table, with ε̄pn+1 = 0.219900887922152 within 1e-12 relative (material.md#reference-values)
-- [ ] #3 The yield check has no tolerance and uses σy(ε̄pn): case D stays elastic although σ̄* = 331.86 MPa exceeds σy(0) = 300 MPa; a state on the yield surface with a zero increment, and one with an unloading increment, stay elastic with Δγ = 0 and the state unchanged except for the elastic stress change
-- [ ] #4 Elastic: G = 80859.375 MPa for E 207000 and ν 0.28, within 1e-15 relative; C applied to (0, 0, 1e-3) gives (0, 0, G·1e-3) and to (1e-3, 0, 0) gives (1, ν, 0)·E·1e-3/(1 - ν²), within 1e-15 relative; Elastic::new rejects E 0 and -1, ν -0.01 and 0.5, and NaN or infinite values
-- [ ] #5 Table hardening: at() returns the table values exactly at the points and linear interpolation between them; the slope at a point is that of the segment that starts there; at the last point beyond_table is false, past it the last segment continues with beyond_table true; HardeningTable::new rejects, naming the index and the rule, one point, a first ε̄p of 0.001, a repeated ε̄p, a decreasing ε̄p, σy of 0, a decreasing σy and a NaN, and accepts a flat segment
-- [ ] #6 Swift with K 609 MPa, ε0 0.0101 and n 0.167 gives σy = 282.708562321901 MPa and H = 4674.488109678957 MPa at ε̄p = 0, and σy = 544.2466088368976 MPa and H = 178.1791485507977 MPa at ε̄p = 0.5 (Swift 1952, computed by the orchestrator), within 1e-12 relative; Swift::new rejects K 0, ε0 0, n -0.1, n 1 and NaN
-- [ ] #7 Uniaxial driver (material.md#uniaxial-check) with the BH250 curve from tests/data/bh250.csv, in tension and in compression, in steps of Δε11 = ±0.001 up to ε̄p = 0.6: at every plastic step |σ11| = σy(ε̄p) within 1e-8 relative, Δε22ᵖ/Δε11ᵖ = -0.5 within 1e-6 absolute (the driver leaves |σ22| ≤ 1e-9 |σ11|, which tilts the flow direction by about 1e-9; the rest is room for the cancellation in Δεᵖ = Δε − C⁻¹Δσ when the plastic part of a step is small), ε̄p = Σ|Δε11ᵖ| within 1e-9 relative, and beyond_table from the first step past ε̄p = 0.5
-- [ ] #8 Robustness: from 1000 random admissible states (SplitMix64 seed 1) with increments of up to 0.05 per component, which cross many points of the BH250 curve, every update converges, σ̄(σn+1) <= σy(ε̄pn+1)·(1 + 1e-12), and ε̄p never decreases; a NaN or infinite component in the state or the increment returns NotFinite with the input
-- [ ] #9 cargo xtask check passes
+- [x] #1 Cases A to F of material.md#reference-values give σn+1 within 1e-12 normwise (|σ - σref| <= 1e-12 |σref|, Euclidean norm of the three components), and Δε̄p, Δε33 and Δγ within 1e-12 relative; in case D, Δε̄p and Δγ are exactly 0 and σ12 is exactly 60 MPa
+- [x] #2 In every plastic case σ̄(σn+1) = σy(ε̄pn + Δε̄p) within 1e-12 relative and ε̄pn+1 = ε̄pn + Δε̄p; only case E reports beyond_table, with ε̄pn+1 = 0.219900887922152 within 1e-12 relative (material.md#reference-values)
+- [x] #3 The yield check has no tolerance and uses σy(ε̄pn): case D stays elastic although σ̄* = 331.86 MPa exceeds σy(0) = 300 MPa; a state on the yield surface with a zero increment, and one with an unloading increment, stay elastic with Δγ = 0 and the state unchanged except for the elastic stress change
+- [x] #4 Elastic: G = 80859.375 MPa for E 207000 and ν 0.28, within 1e-15 relative; C applied to (0, 0, 1e-3) gives (0, 0, G·1e-3) and to (1e-3, 0, 0) gives (1, ν, 0)·E·1e-3/(1 - ν²), within 1e-15 relative; Elastic::new rejects E 0 and -1, ν -0.01 and 0.5, and NaN or infinite values
+- [x] #5 Table hardening: at() returns the table values exactly at the points and linear interpolation between them; the slope at a point is that of the segment that starts there; at the last point beyond_table is false, past it the last segment continues with beyond_table true; HardeningTable::new rejects, naming the index and the rule, one point, a first ε̄p of 0.001, a repeated ε̄p, a decreasing ε̄p, σy of 0, a decreasing σy and a NaN, and accepts a flat segment
+- [x] #6 Swift with K 609 MPa, ε0 0.0101 and n 0.167 gives σy = 282.708562321901 MPa and H = 4674.488109678957 MPa at ε̄p = 0, and σy = 544.2466088368976 MPa and H = 178.1791485507977 MPa at ε̄p = 0.5 (Swift 1952, computed by the orchestrator), within 1e-12 relative; Swift::new rejects K 0, ε0 0, n -0.1, n 1 and NaN
+- [x] #7 Uniaxial driver (material.md#uniaxial-check) with the BH250 curve from tests/data/bh250.csv, in tension and in compression, in steps of Δε11 = ±0.001 up to ε̄p = 0.6: at every plastic step |σ11| = σy(ε̄p) within 1e-8 relative, Δε22ᵖ/Δε11ᵖ = -0.5 within 1e-6 absolute (the driver leaves |σ22| ≤ 1e-9 |σ11|, which tilts the flow direction by about 1e-9; the rest is room for the cancellation in Δεᵖ = Δε − C⁻¹Δσ when the plastic part of a step is small), ε̄p = Σ|Δε11ᵖ| within 1e-9 relative, and beyond_table from the first step past ε̄p = 0.5
+- [x] #8 Robustness: from 1000 random admissible states (SplitMix64 seed 1) with increments of up to 0.05 per component, which cross many points of the BH250 curve, every update converges, σ̄(σn+1) <= σy(ε̄pn+1)·(1 + 1e-12), and ε̄p never decreases; a NaN or infinite component in the state or the increment returns NotFinite with the input
+- [x] #9 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
-- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -149,4 +149,12 @@ Scaffold merged as f7c195a (#11), after two review rounds: 26 acceptance tests; 
 2026-12-15 · Sonnet 5.5 · von Mises material of M1 in formsim-material: Elastic, HardeningTable and Swift validation, Hardening::at (partition_point), VonMises::update with the rtsafe corrector (von_mises.rs), the criterion benchmark `benches/return_mapping.rs`, and tests/overflow.rs · all 29 formsim-material tests pass (26 scaffold acceptance tests un-ignored, 3 added); cargo xtask check green; baseline 32.6 ns elastic and 742 ns plastic update with BH250 · follow-up: none required; FS-203 replaces the corrector with the general return mapping and adds the consistent tangent; the added overflow tests are the only ones that reach `NotConverged` · none · cargo test -p formsim-material; cargo bench -p formsim-material --bench return_mapping
 
 2026-12-22 · Opus 5.5 (orchestrator) · Escalation: two consecutive 'changes requested' verdicts on tier B's work (#13, rounds 1 and 2), so implementer-a takes over on task/FS-104-material-v0, and the count starts again. Round 2's Must fix: tests whose inputs make the round-1 arm run out of evaluations (the round-1 input no longer tells the arms apart). The verifier's #15 is approved at be8f37f. FS-017's implementer waits while this fix round runs, to keep three implementers.
+
+2026-12-22 · Opus 5.5 (orchestrator) · The scaffold's note that no test can force NotConverged is out of date: tests/overflow.rs and tests/corrector.rs reach it.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as 6b79759 (#13), after three review rounds and an escalation from tier B to tier A; the verifier's reference values merged as 08ec0c4 (#15). Elasticity, table and Swift hardening, and the plane-stress von Mises return mapping with a bracketed Newton corrector in formsim-material; cases A to F agree with the verifier within 3.9e-15. Follow-ups: FS-258 (input checks, contract), and notes on FS-200 (material.md) and FS-203.
+<!-- SECTION:FINAL_SUMMARY:END -->

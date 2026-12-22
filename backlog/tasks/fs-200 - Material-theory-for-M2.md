@@ -4,7 +4,7 @@ title: Material theory for M2
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:22Z'
-updated_date: '2026-12-13T18:09:41Z'
+updated_date: '2026-12-22T14:14:23Z'
 labels:
   - tier-a
   - lane-material
@@ -50,3 +50,9 @@ The M2 sections of `docs/theory/material.md`, written before FS-201 starts: the 
 - [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
 - [ ] #4 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22 · Opus 5.5 (orchestrator) · From FS-104's review (#13, #15), for material.md: (1) 'Solving F(Δγ) = 0' says Δγhi is found by doubling from the first Newton step, and error.rs's NotConverged doc says the same; the code takes Newton's steps from the left until one overshoots, doubling only when Newton's step is not to the right, and its speed test is a variant of rtsafe's (the last step, not the one before). Make the chapter and error.rs describe the method. (2) #reference-values calls the tolerance figures 'at most 4.9·10⁻¹³', 'at most 7.5·10⁻¹³' and 'up to 1.2·10⁻¹¹'; the unrounded maxima are 4.94e-13, 7.54e-13 and 1.24e-11 (the verifier's script asserts them). (3) Very steep table segments reach f64 precision: see FS-258 for the options.
+<!-- SECTION:NOTES:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:28Z'
-updated_date: '2026-12-13T18:09:45Z'
+updated_date: '2026-12-22T14:14:24Z'
 labels:
   - tier-a
   - lane-material
@@ -59,3 +59,9 @@ The closest-point return mapping for any yield function behind FS-201's interfac
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22 · Opus 5.5 (orchestrator) · FS-104's review left input checks for the corrector (negative ε̄pn, overflow, constants that overflow, steep segments at f64 precision) in FS-258. They apply to the general return mapping too; decide at the detailing whether FS-203 takes them over.
+<!-- SECTION:NOTES:END -->
