@@ -3,11 +3,11 @@ id: FS-017
 title: >-
   formsim-core follow-ups: tangent checks that catch wrong small entries, a
   determinism helper and Voigt vectors
-status: In Progress
+status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T12:38:57Z'
-updated_date: '2026-12-19T21:22:03Z'
+updated_date: '2026-12-22T14:20:39Z'
 labels:
   - tier-a
   - lane-core
@@ -134,4 +134,6 @@ pub mod math {
 2026-12-13 · Opus 5.5 (orchestrator) · Detailed: a per-entry scale, not a per-row one, because a wrong coupling term shares its row with the diagonal; the Voigt conversions of FS-006's note 10 are added here; a rayon pool that cannot be built panics, since no test can recover from it. Ready: tier A, and FS-005 is Done.
 
 2026-12-19 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-017-core-follow-ups. Agent: implementer-a.
+
+2026-12-22 · Opus 5.5 · formsim-core's `testing` gains `FdScale` as `FdOptions::scale`: `Global`, the default and FS-005's rule, and `Entry`, which allows each entry atol + rtol·max(|a|, |d|) and reports the worst error/allowed. It also gains `THREAD_COUNTS`, `check_thread_counts` and `ThreadMismatch`. `math` gains `to_voigt` and `from_voigt` for `Stress2` and `Strain2`, with γ12 as stored · all 10 criteria met; 110 tests pass in formsim-core, 35 of them new in `tests/fd_scale.rs`, `tests/thread_counts.rs` and `tests/voigt.rs` plus one doctest, and FS-005's tests are unchanged; `cargo xtask check` is green · follow-up: (1) FS-201, FS-203 and FS-207 check tangents with `FdOptions { scale: FdScale::Entry, atol, .. }`, with atol above the rounding of the finite differences (see `FdScale::Entry`'s doc comment); FS-105's pitfall and FS-006's note 12, which say not to rely on `check_jacobian` alone while FS-017 is open, can now point to `FdScale::Entry`. (2) The crate summary in `lib.rs` describes `testing` without the thread-count check; `lib.rs` is outside this task's paths. (3) FS-005's `tests/par.rs` keeps its own loop over the thread counts; moving it to the helper was out of scope · open questions: none · `cargo test -p formsim-core --test fd_scale --test thread_counts --test voigt`; `cargo xtask check -q`
 <!-- SECTION:NOTES:END -->
