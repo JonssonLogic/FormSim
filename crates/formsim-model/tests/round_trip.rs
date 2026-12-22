@@ -210,6 +210,22 @@ fn every_choice_round_trips() {
     }
 }
 
+/// A project built in code has no end time (`Forming::default`): `to_json` writes the end of
+/// the last motion, the largest S/V + tr, here the punch's 20/2000 + 0.001 s.
+#[test]
+fn end_time_left_out_is_written_as_the_end_of_the_last_motion() {
+    let mut project = example();
+    project.forming.end_time = None;
+    let written: serde_json::Value =
+        serde_json::from_str(&project.to_json()).expect("the written text is JSON");
+    assert_eq!(
+        written
+            .pointer("/forming/end_time")
+            .and_then(serde_json::Value::as_f64),
+        Some(20.0 / 2000.0 + 0.001)
+    );
+}
+
 #[test]
 fn names_and_files_keep_every_character() {
     let mut project = example();

@@ -330,6 +330,34 @@ fn duplicate_field_is_rejected_with_the_path_of_its_second_appearance() {
     );
 }
 
+/// Inside a choice between kinds too, a repeated field is an error, also a repeated `type`,
+/// and it is found before the type is read.
+#[test]
+fn duplicate_field_in_a_choice_between_kinds_is_rejected() {
+    let cases = [
+        (
+            "\"stroke\": 20.0,",
+            "\"stroke\": 20.0,\n        \"stroke\": 2.0,",
+            "/tools/0/motion/stroke",
+        ),
+        (
+            "\"type\": \"table\",",
+            "\"type\": \"table\",\n      \"type\": \"swift\",",
+            "/material/hardening/type",
+        ),
+    ];
+    for (once, twice, path) in cases {
+        assert_eq!(example_text().matches(once).count(), 1, "{once}");
+        let text = example_text().replacen(once, twice, 1);
+        assert_eq!(
+            read(&text),
+            Err(ReadError::DuplicateField {
+                path: path.to_owned()
+            })
+        );
+    }
+}
+
 // --- Missing fields ---
 
 /// Every required field, removed, gives MissingField with its path.

@@ -588,6 +588,77 @@ fn missing_end_time_follows_the_motions() {
     assert_problems(&huge, &[("/forming/end_time", K::NotFinite { value: INF })]);
 }
 
+/// Verifies FS-101 AC #8 without an end time: a motion whose stroke, speed or ramp time
+/// breaks a rule has no end, so the end time stays `None` and the one problem is at the
+/// motion, also after writing the project and reading it back.
+#[test]
+fn broken_motion_timing_leaves_no_end_time_and_one_problem() {
+    let cases = [
+        (
+            0.0,
+            2000.0,
+            1e-3,
+            "stroke",
+            K::StrokeNotPositive { stroke: 0.0 },
+        ),
+        (
+            20.0,
+            -2000.0,
+            1e-3,
+            "speed",
+            K::SpeedNotPositive { speed: -2000.0 },
+        ),
+        (
+            20.0,
+            2000.0,
+            -1e-3,
+            "ramp_time",
+            K::RampTimeNegative { ramp_time: -1e-3 },
+        ),
+        // S/V + tr = 0.01 - 0.02 s: used as an end time, it would give a second problem.
+        (
+            20.0,
+            2000.0,
+            -0.02,
+            "ramp_time",
+            K::RampTimeNegative { ramp_time: -0.02 },
+        ),
+        // S < V·tr: S/V + tr = 0.0015 s would look like a valid end time.
+        (
+            1.0,
+            2000.0,
+            1e-3,
+            "ramp_time",
+            K::StrokeShorterThanRamps {
+                stroke: 1.0,
+                speed: 2000.0,
+                ramp_time: 1e-3,
+            },
+        ),
+    ];
+    for (stroke, speed, ramp_time, field, kind) in cases {
+        let mut project = example();
+        project.forming.end_time = None;
+        *prescribed(&mut project, 0) = PrescribedMotion {
+            axis: [0.0, 0.0, 1.0],
+            stroke,
+            speed,
+            ramp_time,
+        };
+        let path = format!("/tools/0/motion/{field}");
+        let expected = [(path.as_str(), kind)];
+        assert_eq!(project.end_time(), None, "{path}");
+        assert_problems(&project, &expected);
+
+        let written = project.to_json();
+        assert!(!written.contains("end_time"), "{written}");
+        let reread = Project::from_json(&written).expect("the project reads");
+        assert_eq!(reread.forming.end_time, None, "{path}");
+        assert_eq!(reread.end_time(), None, "{path}");
+        assert_problems(&reread, &expected);
+    }
+}
+
 /// Verifies FS-101 AC #7: time-step factors 0 and 1.01, NIP 2 and 10, a negative hourglass
 /// coefficient and 0 output states give one problem each.
 #[test]
@@ -671,14 +742,18 @@ fn project_a() -> (Project, Vec<(&'static str, ProblemKind, &'static str)>) {
     project.material.density = 0.0;
     project.material.youngs_modulus = -207000.0;
     project.material.poissons_ratio = 0.5;
-    project.material.hardening = table(&[(0.001, 300.0), (0.05, 340.0), (0.05, 330.0), (0.2, 0.0)]);
+    // The table's problems alternate between the columns, so checking all the strains
+    // before all the stresses gives the wrong order.
+    project.material.hardening = table(&[(0.001, 300.0), (0.05, 0.0), (0.05, 330.0), (0.2, 320.0)]);
     *prescribed(&mut project, 0) = PrescribedMotion {
         axis: [0.0; 3],
         stroke: 0.0,
         speed: 0.0,
         ramp_time: -1e-3,
     };
-    project.tools[1].name = "Dome punch".to_owned();
+    // Tool 2 has motion problems too, so checking a tool's motion before its name gives the
+    // wrong order.
+    project.tools[2].name = "Dome punch".to_owned();
     *prescribed(&mut project, 2) = PrescribedMotion {
         axis: [0.0, -INF, 0.0],
         stroke: 1.0,
@@ -740,6 +815,11 @@ fn project_a() -> (Project, Vec<(&'static str, ProblemKind, &'static str)>) {
             "plastic strain",
         ),
         (
+            "/material/hardening/points/1/1",
+            K::YieldStressNotPositive { stress: 0.0 },
+            "yield stress",
+        ),
+        (
             "/material/hardening/points/2/0",
             K::PlasticStrainNotIncreasing {
                 strain: 0.05,
@@ -748,16 +828,11 @@ fn project_a() -> (Project, Vec<(&'static str, ProblemKind, &'static str)>) {
             "plastic strain",
         ),
         (
-            "/material/hardening/points/2/1",
-            K::YieldStressDecreasing {
-                stress: 330.0,
-                previous: 340.0,
-            },
-            "yield stress",
-        ),
-        (
             "/material/hardening/points/3/1",
-            K::YieldStressNotPositive { stress: 0.0 },
+            K::YieldStressDecreasing {
+                stress: 320.0,
+                previous: 330.0,
+            },
             "yield stress",
         ),
         ("/tools/0/motion/axis", K::ZeroAxis, "axis"),
@@ -777,7 +852,7 @@ fn project_a() -> (Project, Vec<(&'static str, ProblemKind, &'static str)>) {
             "ramp time",
         ),
         (
-            "/tools/1/name",
+            "/tools/2/name",
             K::DuplicateToolName {
                 name: "Dome punch".to_owned(),
                 first: 0,
