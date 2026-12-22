@@ -1,10 +1,11 @@
-//! Test utilities: a seeded random generator and finite-difference checks of gradients and
-//! Jacobians.
+//! Test utilities: a seeded random generator, finite-difference checks of gradients and
+//! Jacobians, and a check that a result does not depend on the number of threads.
 //!
 //! Tests across FormSim draw their random inputs from [`SplitMix64`], so that a failure can be
 //! reproduced from its seed (ADR-0005), and check tangents and gradients against central
 //! differences with [`check_gradient`] and [`check_jacobian`] (ARCHITECTURE.md, "Testing and
-//! validation").
+//! validation"). Each crate with parallel code compares its results for 1 to 16 threads bit
+//! for bit with [`check_thread_counts`] (ADR-0005, "Determinism").
 
 use nalgebra::DMatrix;
 
@@ -365,4 +366,118 @@ pub struct FdMismatch {
     /// [`FdScale::Global`], and with the entry's own scale, max(|a|, |d|), under
     /// [`FdScale::Entry`].
     pub allowed: f64,
+}
+
+/// The thread counts of the determinism tests: ADR-0005's 1 and 16, and 2, 3 and 7.
+pub const THREAD_COUNTS: [usize; 5] = [1, 2, 3, 7, 16];
+
+// check_thread_counts takes the first run as the 1-thread reference.
+const _: () = assert!(THREAD_COUNTS[0] == 1);
+
+/// Runs `f` once in a new rayon pool of each size in THREAD_COUNTS, in that order, and
+/// compares each result with the 1-thread result bit for bit (f64::to_bits). Returns the
+/// 1-thread result.
+///
+/// The helper for the determinism test that ADR-0005 asks of every crate with parallel code.
+/// The comparison is of bits, not values: −0.0 differs from +0.0, and a NaN equals a NaN only
+/// when their bits are equal. Each pool is built for the call and `f` runs in it through
+/// `install`, never in the global pool, so tests that run at the same time in one process
+/// cannot change each other's pools.
+///
+/// ```
+/// use formsim_core::par::ordered_sum;
+/// use formsim_core::testing::check_thread_counts;
+///
+/// let values: Vec<f64> = (1..=10_000).map(|i| 1.0 / f64::from(i)).collect();
+/// let sum = check_thread_counts(|| vec![ordered_sum(values.len(), |i| values[i])])
+///     .expect("ordered_sum gives the same bits for every number of threads");
+/// assert_eq!(sum.len(), 1);
+/// ```
+///
+/// # Errors
+///
+/// The first difference found, as a [`ThreadMismatch`]: in the first pool of THREAD_COUNTS
+/// whose result differs, its length if that differs, or else its first value that differs.
+/// The pools after it are not run.
+///
+/// # Panics
+///
+/// If a pool cannot be built. A panic in `f` propagates.
+pub fn check_thread_counts(f: impl Fn() -> Vec<f64> + Sync) -> Result<Vec<f64>, ThreadMismatch> {
+    let run = |threads: usize| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .unwrap_or_else(|error| {
+                panic!(
+                    "check_thread_counts: cannot build a rayon pool of {threads} threads: {error}"
+                )
+            })
+            .install(&f)
+    };
+    let reference = run(THREAD_COUNTS[0]);
+    for threads in THREAD_COUNTS.into_iter().skip(1) {
+        if let Some(mismatch) = first_difference(threads, &reference, &run(threads)) {
+            return Err(mismatch);
+        }
+    }
+    Ok(reference)
+}
+
+/// The first difference of `found`, the result with `threads` threads, from `expected`, the
+/// 1-thread result: a length that differs, or else the first value whose bits differ.
+fn first_difference(threads: usize, expected: &[f64], found: &[f64]) -> Option<ThreadMismatch> {
+    if expected.len() != found.len() {
+        return Some(ThreadMismatch::Length {
+            threads,
+            expected: expected.len(),
+            found: found.len(),
+        });
+    }
+    let index = expected
+        .iter()
+        .zip(found)
+        .position(|(e, f)| e.to_bits() != f.to_bits())?;
+    Some(ThreadMismatch::Value {
+        threads,
+        index,
+        expected: expected[index],
+        found: found[index],
+    })
+}
+
+/// How a result of [`check_thread_counts`] differs from the 1-thread result.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum ThreadMismatch {
+    /// The result with `threads` threads has another length than the 1-thread result.
+    #[error(
+        "{threads} threads give {found} values where 1 thread gives {expected}: the result \
+         depends on the number of threads (ADR-0005)"
+    )]
+    Length {
+        /// The number of threads of the pool.
+        threads: usize,
+        /// The length of the 1-thread result.
+        expected: usize,
+        /// The length of the result with `threads` threads.
+        found: usize,
+    },
+    /// The first index whose bits differ from the 1-thread result.
+    #[error(
+        "{threads} threads give value {index} = {found:e} (bits {found_bits:#018x}) where \
+         1 thread gives {expected:e} (bits {expected_bits:#018x}): sum in a fixed order, with \
+         formsim_core::par (ADR-0005)",
+        found_bits = .found.to_bits(),
+        expected_bits = .expected.to_bits()
+    )]
+    Value {
+        /// The number of threads of the pool.
+        threads: usize,
+        /// The index of the value.
+        index: usize,
+        /// The value with 1 thread.
+        expected: f64,
+        /// The value with `threads` threads.
+        found: f64,
+    },
 }
