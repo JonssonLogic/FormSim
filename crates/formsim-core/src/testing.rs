@@ -61,17 +61,51 @@ impl SplitMix64 {
     }
 }
 
+/// How [`check_gradient`] and [`check_jacobian`] scale the allowed error.
+///
+/// Both compare each analytic entry a with its finite difference d and allow the error
+/// atol + rtol·scale. This sets the scale.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FdScale {
+    /// One scale for every entry: the largest |a| or |d| of all entries (FS-005's rule).
+    ///
+    /// Every entry is then checked to rtol of the largest one, so an entry far smaller than
+    /// the largest is hardly checked: a coupling term several orders of magnitude below the
+    /// diagonal of a tangent can be wrong, even have the wrong sign, and pass. Check such
+    /// tangents with [`Entry`](Self::Entry).
+    #[default]
+    Global,
+    /// Each entry against its own size: allowed = atol + rtol·max(|a|, |d|) of the entry.
+    ///
+    /// A value that is not finite is left out of max(|a|, |d|), which is 0 when neither value
+    /// is finite, so the allowed error stays finite.
+    ///
+    /// atol is not 0 in practice. The rounding error of the central difference at entry
+    /// (i, j) is up to about ε·|f_i|/h_j, with ε = 2.2e-16 and the step h_j: it is set by the
+    /// size of the value f_i, not by the entry, so a small entry of a large value carries a
+    /// rounding error far above rtol·|entry|. For F(x) = (1e3·x0 + 1e-4·x1·x2,
+    /// 1e3·x1 − 1e-4·x0², 1e3·x2 + 1e-4·sin x0) at x = (0.5, −0.3, 1.2) and the default step,
+    /// it is about 1.2e-8 at the entries of about 1e-4, where rtol 1e-6 allows only 1e-10;
+    /// atol 1e-6 covers it and still rejects such an entry with the wrong sign (FS-017). With
+    /// atol 0, an entry whose derivative is 0 passes only when its finite difference is
+    /// exactly 0.
+    Entry,
+}
+
 /// Options of [`check_gradient`] and [`check_jacobian`].
 ///
-/// Default: rel_step 1e-6, rtol 1e-6, atol 0.
+/// Default: rel_step 1e-6, rtol 1e-6, atol 0, scale [`FdScale::Global`].
 #[derive(Clone, Copy, Debug)]
 pub struct FdOptions {
     /// The relative step: variable j is perturbed by ±rel_step · max(|x_j|, 1).
     pub rel_step: f64,
-    /// The relative tolerance, a fraction of the largest entry.
+    /// The relative tolerance, a fraction of the scale: the largest entry of all, or the
+    /// entry's own size ([`FdScale`]).
     pub rtol: f64,
     /// The absolute tolerance.
     pub atol: f64,
+    /// The scale that rtol is a fraction of.
+    pub scale: FdScale,
 }
 
 impl Default for FdOptions {
@@ -80,6 +114,7 @@ impl Default for FdOptions {
             rel_step: 1e-6,
             rtol: 1e-6,
             atol: 0.0,
+            scale: FdScale::Global,
         }
     }
 }
@@ -157,7 +192,9 @@ pub fn fd_jacobian(f: impl Fn(&[f64]) -> Vec<f64>, x: &[f64], rel_step: f64) -> 
 }
 
 /// Passes when |a − d| <= atol + rtol·scale for every entry, where a is the analytic
-/// and d the finite-difference value, and scale is the largest |a| or |d| of all entries.
+/// and d the finite-difference value. The scale is the largest |a| or |d| of all entries under
+/// [`FdScale::Global`], the default, and max(|a|, |d|) of the entry itself under
+/// [`FdScale::Entry`].
 ///
 /// The finite differences are those of [`fd_gradient`] with `options.rel_step`. An entry where
 /// a or d is not finite never passes, and the scale leaves out every value that is not finite
@@ -165,8 +202,10 @@ pub fn fd_jacobian(f: impl Fn(&[f64]) -> Vec<f64>, x: &[f64], rel_step: f64) -> 
 ///
 /// # Errors
 ///
-/// [`FdMismatch`] for the worst entry, the one with the largest error, when an entry does not
-/// pass; `row` is 0. A NaN error counts as infinite, and of equal errors the first is reported.
+/// [`FdMismatch`] for the worst entry when an entry does not pass; `row` is 0. The worst entry
+/// is the one with the largest error under `Global`, and the one with the largest
+/// error/allowed under `Entry`. A NaN error, and under `Entry` an allowed error of 0, count as
+/// infinite, and of equal ranks the first is reported.
 ///
 /// # Panics
 ///
@@ -195,12 +234,13 @@ pub fn check_gradient(
     )
 }
 
-/// [`check_gradient`] for a Jacobian: the same test for every entry, with the scale taken over
-/// the whole matrix and the finite differences of [`fd_jacobian`].
+/// [`check_gradient`] for a Jacobian: the same test for every entry, with the finite
+/// differences of [`fd_jacobian`]. Under [`FdScale::Global`] the scale is taken over the whole
+/// matrix.
 ///
 /// # Errors
 ///
-/// [`FdMismatch`] for the worst entry, as for [`check_gradient`]; of equal errors, the first in
+/// [`FdMismatch`] for the worst entry, as for [`check_gradient`]; of equal ranks, the first in
 /// row-major order is reported.
 ///
 /// # Panics
@@ -242,36 +282,69 @@ fn compare(
     entries: impl Iterator<Item = (usize, usize, f64, f64)> + Clone,
     options: FdOptions,
 ) -> Result<(), FdMismatch> {
-    let scale = entries
-        .clone()
-        .flat_map(|(_, _, a, d)| [a, d])
-        .filter(|value| value.is_finite())
-        .fold(0.0_f64, |scale, value| scale.max(value.abs()));
-    let allowed = options.atol + options.rtol * scale;
+    // Under Global, one allowed error for every entry.
+    let global_allowed = match options.scale {
+        FdScale::Global => {
+            let scale = largest_finite_magnitude(entries.clone().flat_map(|(_, _, a, d)| [a, d]));
+            Some(options.atol + options.rtol * scale)
+        }
+        FdScale::Entry => None,
+    };
 
-    // A NaN error counts as infinite: it ranks above every finite error and ties with an
-    // infinite one. Of equal ranks, the first entry is kept.
-    let rank = |error: f64| if error.is_nan() { f64::INFINITY } else { error };
-    let mut worst: Option<FdMismatch> = None;
+    let mut worst: Option<(f64, FdMismatch)> = None;
     for (row, col, analytic, finite_difference) in entries {
         let error = (analytic - finite_difference).abs();
+        let allowed = global_allowed.unwrap_or_else(|| {
+            options.atol + options.rtol * largest_finite_magnitude([analytic, finite_difference])
+        });
         let passes = analytic.is_finite() && finite_difference.is_finite() && error <= allowed;
-        if passes || worst.as_ref().is_some_and(|w| rank(error) <= rank(w.error)) {
+        if passes {
             continue;
         }
-        worst = Some(FdMismatch {
+        // Of equal ranks, the first entry is kept.
+        let entry_rank = rank(options.scale, error, allowed);
+        if worst
+            .as_ref()
+            .is_some_and(|(worst_rank, _)| entry_rank <= *worst_rank)
+        {
+            continue;
+        }
+        let mismatch = FdMismatch {
             row,
             col,
             analytic,
             finite_difference,
             error,
             allowed,
-        });
+        };
+        worst = Some((entry_rank, mismatch));
     }
-    worst.map_or(Ok(()), Err)
+    worst.map_or(Ok(()), |(_, mismatch)| Err(mismatch))
 }
 
-/// The worst entry (largest error / allowed); row is 0 for a gradient.
+/// The largest |value| of the finite values; 0 when none is finite.
+fn largest_finite_magnitude(values: impl IntoIterator<Item = f64>) -> f64 {
+    values
+        .into_iter()
+        .filter(|value| value.is_finite())
+        .fold(0.0_f64, |largest, value| largest.max(value.abs()))
+}
+
+/// How bad a failing entry is: its error under Global, its error/allowed under Entry. A NaN
+/// error, and under Entry an allowed error of 0, rank as infinite: above every finite rank and
+/// equal to an infinite one.
+fn rank(scale: FdScale, error: f64, allowed: f64) -> f64 {
+    let rank = match scale {
+        FdScale::Global => error,
+        FdScale::Entry if allowed == 0.0 => f64::INFINITY,
+        FdScale::Entry => error / allowed,
+    };
+    if rank.is_nan() { f64::INFINITY } else { rank }
+}
+
+/// The worst entry of a failed check: the one with the largest error under
+/// [`FdScale::Global`], the one with the largest error/allowed under [`FdScale::Entry`]. `row`
+/// is 0 for a gradient.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 #[error(
     "entry ({row}, {col}): analytic {analytic:e}, finite difference {finite_difference:e}, \
@@ -288,6 +361,8 @@ pub struct FdMismatch {
     pub finite_difference: f64,
     /// |analytic − finite_difference|.
     pub error: f64,
-    /// atol + rtol·scale, the same for every entry.
+    /// The allowed error of this entry, atol + rtol·scale: the same for every entry under
+    /// [`FdScale::Global`], and with the entry's own scale, max(|a|, |d|), under
+    /// [`FdScale::Entry`].
     pub allowed: f64,
 }
