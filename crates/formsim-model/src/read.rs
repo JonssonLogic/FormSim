@@ -1,19 +1,21 @@
-//! Reading `formsim-project.json`: the format and the version first, then the rest, with the
-//! JSON path of every error (ADR-0009).
+//! Reading `formsim-project.json`: the format and the version first, then the rest
+//! (ADR-0009). Each error names its place: the line and the column of a syntax error, the
+//! `format` or the `version` field, or else the JSON path of its field.
 
 use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::json::{self, Json, Number, Pointer};
 use crate::project::{
-    Blank, BlankShape, Boundary, Clamp, Forming, Hardening, Hourglass, LengthUnit, Material,
-    Motion, PrescribedMotion, Project, Role, Tool, ToolGeometry, YieldFunction,
+    Blank, BlankShape, Boundary, Clamp, EndTime, Forming, Hardening, Hourglass, LengthUnit,
+    Material, Motion, PrescribedMotion, Project, Role, Tool, ToolGeometry, YieldFunction,
 };
 
 /// Why a project file could not be read. Each message names the place, the cause and the fix.
 ///
 /// Paths are JSON pointers (RFC 6901), such as `/tools/1/motion/stroke`; the empty path is
-/// the whole document.
+/// the whole document. A syntax error has a line and a column instead, and the format and
+/// the version errors name their field in the message.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ReadError {
     /// The text is not JSON, or holds a number too large for f64.
@@ -24,7 +26,8 @@ pub enum ReadError {
     Syntax {
         /// The line of the error, from 1.
         line: usize,
-        /// The column of the error, from 1.
+        /// The column of the error, in characters from 1; at the end of the text, the column
+        /// of the last character, or 1 on an empty line.
         column: usize,
         /// The parser's description of the error.
         message: String,
@@ -46,12 +49,29 @@ pub enum ReadError {
 
     /// A field that this version of the format does not have.
     #[error(
-        "{path}: formsim-project version 0 has no such field. Fix: remove it, or correct its \
-         name if it is misspelt"
+        "{path}: formsim-project version {} has no such field. Fix: remove it, or correct its \
+         name if it is misspelt",
+        Project::VERSION
     )]
     UnknownField {
         /// The field's path.
         path: String,
+    },
+
+    /// A field that the object's kind does not have, but another kind of the same choice
+    /// has, such as `axis` in a fixed motion.
+    #[error("{}", field_of_another_kind(.path, .choice, .kind, .field, .kinds))]
+    FieldOfAnotherKind {
+        /// The field's path.
+        path: String,
+        /// The choice between kinds, as messages name it, such as `motion`.
+        choice: &'static str,
+        /// The object's kind, the value of its `type`, such as `fixed`.
+        kind: &'static str,
+        /// The field, such as `axis`.
+        field: &'static str,
+        /// The kinds that have the field, such as `prescribed`.
+        kinds: Vec<&'static str>,
     },
 
     /// A field that appears more than once in the same object.
@@ -69,7 +89,7 @@ pub enum ReadError {
     },
 
     /// A value of the wrong JSON type, or a name that is not one of the allowed ones.
-    #[error("{}: expected {expected}, found {found}. Fix: give {expected} there", place(.path))]
+    #[error("{}: expected {expected}, found {found}. Fix: replace it with {expected}", place(.path))]
     WrongType {
         /// The value's path.
         path: String,
@@ -91,7 +111,7 @@ pub enum Expected {
     Array,
     /// A number.
     Number,
-    /// A whole number from 0 to 4294967295, written without a decimal point.
+    /// A whole number from 0 to 4294967295, written without a decimal point or exponent.
     Count,
     /// A string.
     String,
@@ -101,6 +121,8 @@ pub enum Expected {
     Numbers(usize),
     /// One of these strings.
     OneOf(&'static [&'static str]),
+    /// A number, or one of these strings.
+    NumberOr(&'static [&'static str]),
 }
 
 impl fmt::Display for Expected {
@@ -109,23 +131,48 @@ impl fmt::Display for Expected {
             Expected::Object => f.write_str("an object"),
             Expected::Array => f.write_str("an array"),
             Expected::Number => f.write_str("a number"),
-            Expected::Count => f.write_str("a whole number from 0 to 4294967295"),
+            Expected::Count => f.write_str(
+                "a whole number from 0 to 4294967295, written without a decimal point or \
+                 exponent, such as 7",
+            ),
             Expected::String => f.write_str("a string"),
             Expected::Bool => f.write_str("true or false"),
             Expected::Numbers(n) => write!(f, "an array of {n} numbers"),
-            Expected::OneOf(names) => {
-                for (i, name) in names.iter().enumerate() {
-                    let separator = match i {
-                        0 => "",
-                        _ if i + 1 == names.len() => " or ",
-                        _ => ", ",
-                    };
-                    write!(f, "{separator}\"{name}\"")?;
-                }
-                Ok(())
-            }
+            Expected::OneOf(names) => f.write_str(&one_of(names)),
+            Expected::NumberOr(names) => write!(f, "a number or {}", one_of(names)),
         }
     }
+}
+
+/// The names quoted, as a list: `"a"`, `"a" or "b"`, `"a", "b" or "c"`.
+fn one_of(names: &[&str]) -> String {
+    let mut text = String::new();
+    for (i, name) in names.iter().enumerate() {
+        let separator = match i {
+            0 => "",
+            _ if i + 1 == names.len() => " or ",
+            _ => ", ",
+        };
+        text.push_str(separator);
+        text.push('"');
+        text.push_str(name);
+        text.push('"');
+    }
+    text
+}
+
+fn field_of_another_kind(
+    path: &str,
+    choice: &str,
+    kind: &str,
+    field: &str,
+    kinds: &[&str],
+) -> String {
+    let kinds = one_of(kinds);
+    format!(
+        "{path}: a \"{kind}\" {choice} has no field \"{field}\"; a {kinds} {choice} has. Fix: \
+         remove it, or set \"type\" to {kinds}"
+    )
 }
 
 /// The path, or "the project file" for the whole document.
@@ -159,7 +206,7 @@ fn unsupported_version(found: &Option<String>) -> String {
     format!(
         "{cause}, but this FormSim reads formsim-project version {}. Fix: open the file with \
          the FormSim that wrote it, or a newer one; in a file written by hand for version {}, \
-         set \"version\" to the number {}",
+         set \"version\" to {}, written without a decimal point or exponent",
         Project::VERSION,
         Project::VERSION,
         Project::VERSION
@@ -173,16 +220,17 @@ impl Project {
     /// that a newer file gives [`ReadError::UnsupportedVersion`] and not an error about a
     /// field that a newer version added. Then reads the rest, rejecting unknown and duplicate
     /// fields at every level, and fills in the defaults of omitted optional fields
-    /// (SPEC.md, Defaults); an omitted end time becomes the end of the last motion
-    /// ([`Project::end_time`]). It does not validate values: [`Project::validate`] does.
+    /// (SPEC.md, Defaults); an omitted end time is the rule [`EndTime::EndOfLastMotion`], as
+    /// `"end_of_last_motion"` is. It does not validate values: [`Project::validate`] does.
     ///
     /// A UTF-8 byte order mark at the start is ignored.
     ///
     /// # Errors
     ///
-    /// The first [`ReadError`] found: syntax, then format and version, then for each object
-    /// from the top down, its duplicate fields, the `type` of a choice between kinds, its
-    /// unknown fields, and its fields in the order of the format.
+    /// The first [`ReadError`] found: syntax; then a top level that is not an object; then
+    /// format and version; then for each object from the top down, its duplicate fields, the
+    /// `type` of a choice between kinds, its unknown fields and fields of another kind, and
+    /// its fields in the order of the format.
     pub fn from_json(text: &str) -> Result<Project, ReadError> {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let document = json::parse(text)?;
@@ -191,7 +239,7 @@ impl Project {
         root.plain(&[
             "format", "version", "blank", "material", "tools", "boundary", "forming",
         ])?;
-        let mut project = Project {
+        Ok(Project {
             blank: blank(root.object("blank")?)?,
             material: material(root.object("material")?)?,
             tools: root
@@ -200,11 +248,15 @@ impl Project {
                 .collect::<Result<_, _>>()?,
             boundary: boundary(root.object("boundary")?)?,
             forming: forming(root.optional_object("forming")?)?,
-        };
-        project.forming.end_time = project.end_time();
-        Ok(project)
+        })
     }
 }
+
+/// The name in the file of the end time [`EndTime::EndOfLastMotion`].
+pub(crate) const END_OF_LAST_MOTION: &str = "end_of_last_motion";
+
+/// The names that `end_time` may hold instead of a number.
+const END_TIME_NAMES: &[&str] = &[END_OF_LAST_MOTION];
 
 /// A value that the file gives by name, such as a tool's role.
 pub(crate) trait Named: Copy + PartialEq + 'static {
@@ -261,12 +313,48 @@ impl Named for Clamp {
     }
 }
 
-// The kinds of each choice between kinds: the values of its `type` field.
-const SHAPES: &[&str] = &["rectangle", "circle"];
-const YIELD_FUNCTIONS: &[&str] = &["von_mises"];
-const HARDENINGS: &[&str] = &["table", "swift"];
-const GEOMETRIES: &[&str] = &["stl"];
-const MOTIONS: &[&str] = &["fixed", "prescribed"];
+/// A choice between kinds, such as a tool's motion: an object whose `type` names its kind.
+struct Choice {
+    /// The choice, as messages name it.
+    name: &'static str,
+    /// The kinds: the values of `type`.
+    kinds: &'static [&'static str],
+    /// The fields of each kind, `type` included, in the order of `kinds`.
+    fields: &'static [&'static [&'static str]],
+}
+
+const SHAPE: Choice = Choice {
+    name: "shape",
+    kinds: &["rectangle", "circle"],
+    fields: &[
+        &["type", "corner", "width", "height"],
+        &["type", "centre", "radius"],
+    ],
+};
+
+const YIELD_FUNCTION: Choice = Choice {
+    name: "yield function",
+    kinds: &["von_mises"],
+    fields: &[&["type"]],
+};
+
+const HARDENING: Choice = Choice {
+    name: "hardening",
+    kinds: &["table", "swift"],
+    fields: &[&["type", "points"], &["type", "k", "eps0", "n"]],
+};
+
+const GEOMETRY: Choice = Choice {
+    name: "geometry",
+    kinds: &["stl"],
+    fields: &[&["type", "file", "unit"]],
+};
+
+const MOTION: Choice = Choice {
+    name: "motion",
+    kinds: &["fixed", "prescribed"],
+    fields: &[&["type"], &["type", "axis", "stroke", "speed", "ramp_time"]],
+};
 
 /// Checks `format`, then `version`, before anything else in the document.
 fn format_and_version(root: &Object<'_>) -> Result<(), ReadError> {
@@ -297,15 +385,13 @@ fn blank(blank: Object<'_>) -> Result<Blank, ReadError> {
 }
 
 fn shape(shape: Object<'_>) -> Result<BlankShape, ReadError> {
-    if shape.kind(SHAPES)? == "rectangle" {
-        shape.only(&["type", "corner", "width", "height"])?;
+    if shape.kind(&SHAPE)? == "rectangle" {
         Ok(BlankShape::Rectangle {
             corner: shape.numbers("corner")?,
             width: shape.number("width")?,
             height: shape.number("height")?,
         })
     } else {
-        shape.only(&["type", "centre", "radius"])?;
         Ok(BlankShape::Circle {
             centre: shape.numbers("centre")?,
             radius: shape.number("radius")?,
@@ -332,21 +418,18 @@ fn material(material: Object<'_>) -> Result<Material, ReadError> {
 
 fn yield_function(yield_function: Object<'_>) -> Result<YieldFunction, ReadError> {
     // Von Mises is the only kind of version 0.
-    yield_function.kind(YIELD_FUNCTIONS)?;
-    yield_function.only(&["type"])?;
+    yield_function.kind(&YIELD_FUNCTION)?;
     Ok(YieldFunction::VonMises)
 }
 
 fn hardening(hardening: Object<'_>) -> Result<Hardening, ReadError> {
-    if hardening.kind(HARDENINGS)? == "table" {
-        hardening.only(&["type", "points"])?;
+    if hardening.kind(&HARDENING)? == "table" {
         let points = hardening
             .array("points")?
             .map(|(item, path)| numbers(item, path).map(|[strain, stress]| (strain, stress)))
             .collect::<Result<_, _>>()?;
         Ok(Hardening::Table { points })
     } else {
-        hardening.only(&["type", "k", "eps0", "n"])?;
         Ok(Hardening::Swift {
             k: hardening.number("k")?,
             eps0: hardening.number("eps0")?,
@@ -368,8 +451,7 @@ fn tool(tool: Object<'_>) -> Result<Tool, ReadError> {
 
 fn geometry(geometry: Object<'_>) -> Result<ToolGeometry, ReadError> {
     // STL is the only kind of version 0.
-    geometry.kind(GEOMETRIES)?;
-    geometry.only(&["type", "file", "unit"])?;
+    geometry.kind(&GEOMETRY)?;
     Ok(ToolGeometry::Stl {
         file: geometry.string("file")?,
         unit: geometry.named("unit")?,
@@ -377,11 +459,9 @@ fn geometry(geometry: Object<'_>) -> Result<ToolGeometry, ReadError> {
 }
 
 fn motion(motion: Object<'_>) -> Result<Motion, ReadError> {
-    if motion.kind(MOTIONS)? == "fixed" {
-        motion.only(&["type"])?;
+    if motion.kind(&MOTION)? == "fixed" {
         Ok(Motion::Fixed)
     } else {
-        motion.only(&["type", "axis", "stroke", "speed", "ramp_time"])?;
         Ok(Motion::Prescribed(PrescribedMotion {
             axis: motion.numbers("axis")?,
             stroke: motion.number("stroke")?,
@@ -410,7 +490,7 @@ fn forming(forming: Option<Object<'_>>) -> Result<Forming, ReadError> {
         "output_states",
     ])?;
     Ok(Forming {
-        end_time: forming.optional_number("end_time")?,
+        end_time: end_time(&forming)?,
         time_step_factor: forming
             .number_or("time_step_factor", Forming::DEFAULT_TIME_STEP_FACTOR)?,
         thickness_integration_points: forming.count_or(
@@ -420,6 +500,19 @@ fn forming(forming: Option<Object<'_>>) -> Result<Forming, ReadError> {
         hourglass: hourglass(forming.optional_object("hourglass")?)?,
         output_states: forming.count_or("output_states", Forming::DEFAULT_OUTPUT_STATES)?,
     })
+}
+
+/// The end time: a number of seconds, or `"end_of_last_motion"`, which is also what an
+/// omitted end time is.
+fn end_time(forming: &Object<'_>) -> Result<EndTime, ReadError> {
+    let Some((value, path)) = forming.get("end_time") else {
+        return Ok(EndTime::EndOfLastMotion);
+    };
+    match value {
+        Json::Number(n) => Ok(EndTime::At(n.to_f64())),
+        Json::String(name) if name == END_OF_LAST_MOTION => Ok(EndTime::EndOfLastMotion),
+        _ => Err(wrong_type(path, Expected::NumberOr(END_TIME_NAMES), value)),
+    }
 }
 
 fn hourglass(hourglass: Option<Object<'_>>) -> Result<Hourglass, ReadError> {
@@ -455,17 +548,53 @@ impl<'a> Object<'a> {
         self.only(known)
     }
 
-    /// Checks a choice between kinds: no field twice, and a `type` that is one of `kinds`,
-    /// which it returns. The fields that the kind allows are checked after it, with
-    /// [`Object::only`].
-    fn kind(&self, kinds: &'static [&'static str]) -> Result<&'static str, ReadError> {
+    /// Checks a choice between kinds: no field twice, a `type` that is one of the choice's
+    /// kinds, and no field but the kind's. Returns the kind.
+    ///
+    /// The first field, in document order, that the kind does not have gives
+    /// [`ReadError::FieldOfAnotherKind`] if another kind of the choice has it, and
+    /// [`ReadError::UnknownField`] if none has.
+    fn kind(&self, choice: &Choice) -> Result<&'static str, ReadError> {
         self.no_duplicates()?;
         let (value, path) = self.field("type")?;
-        let kind = match value {
-            Json::String(name) => kinds.iter().copied().find(|kind| kind == name),
+        let index = match value {
+            Json::String(name) => choice.kinds.iter().position(|kind| kind == name),
             _ => None,
         };
-        kind.ok_or_else(|| wrong_type(path, Expected::OneOf(kinds), value))
+        let Some(index) = index else {
+            return Err(wrong_type(path, Expected::OneOf(choice.kinds), value));
+        };
+        let (kind, fields) = (choice.kinds[index], choice.fields[index]);
+        let Some((key, _)) = self
+            .members
+            .iter()
+            .find(|(key, _)| !fields.contains(&key.as_str()))
+        else {
+            return Ok(kind);
+        };
+        let path = self.path.key(key).into_string();
+        let Some(field) = choice
+            .fields
+            .iter()
+            .flat_map(|fields| fields.iter().copied())
+            .find(|field| field == key)
+        else {
+            return Err(ReadError::UnknownField { path });
+        };
+        let kinds = choice
+            .kinds
+            .iter()
+            .zip(choice.fields)
+            .filter(|(_, fields)| fields.contains(&field))
+            .map(|(kind, _)| *kind)
+            .collect();
+        Err(ReadError::FieldOfAnotherKind {
+            path,
+            choice: choice.name,
+            kind,
+            field,
+            kinds,
+        })
     }
 
     /// Fails with [`ReadError::DuplicateField`] at the first field that appears a second time.
@@ -644,6 +773,17 @@ mod tests {
 
     fn names<T: Named>() -> Vec<&'static str> {
         T::ALL.iter().map(|value| value.name()).collect()
+    }
+
+    /// Each kind of a choice has a list of fields, and each list holds `type`.
+    #[test]
+    fn every_kind_of_a_choice_has_its_fields_with_type() {
+        for choice in [&SHAPE, &YIELD_FUNCTION, &HARDENING, &GEOMETRY, &MOTION] {
+            assert_eq!(choice.kinds.len(), choice.fields.len(), "{}", choice.name);
+            for fields in choice.fields {
+                assert!(fields.contains(&"type"), "{}", choice.name);
+            }
+        }
     }
 
     #[test]

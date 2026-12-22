@@ -50,8 +50,8 @@ The format, field by field with units, defaults and rules, is in
    neither name the first unknown field in document order nor reject a duplicate.
 3. **A small JSON tree of FormSim's own, filled by serde_json's parser, then a reader written
    by hand:** the tree keeps the members of each object in document order, duplicates
-   included. A few hundred lines more than option 1, but every error carries its JSON
-   pointer, and the order of the checks is explicit and tested.
+   included. A few hundred lines more than option 1, but every error after the syntax names
+   its place, and the order of the checks is explicit and tested.
 
 **Unknown fields:** rejected, or ignored so that an older FormSim can read a newer file.
 Ignoring them hides misspellings, and an older FormSim that ignores a field it does not know
@@ -66,7 +66,17 @@ out makes a changed default change old projects.
 
 **The axis of a motion:** normalised, or required to have unit length.
 
-**The end time:** always required, or by default the end of the last motion.
+**The end time:** always required, or by default the end of the last motion. For the default,
+what the file keeps:
+
+1. **The time it gives,** filled in when the file is read, so that the written file records
+   it. But after a save the end no longer follows the motions: a stroke lengthened from 20 to
+   40 mm leaves the end at 11 ms, the motion's old end, and the run stops halfway without a
+   problem. The same happens when a script edits a saved file.
+2. **The field left out:** the end follows the motions, but it breaks the rule that every
+   field is written.
+3. **The rule written out,** `"end_time": "end_of_last_motion"`: every field is written, the
+   end follows the motions, and a project reads back equal to the one written.
 
 **The ramp time's default:** 0 (no ramps: the velocity jumps to V at t = 0, which sends a
 shock through a blank that a tool touches at the start); a fixed time; or a fraction of S/V
@@ -78,20 +88,25 @@ shock through a blank that a tool touches at the start); a fixed time; or a frac
 `float_roundtrip` on, into an order-keeping tree, then reads the tree in this order and
 stops at the first error:
 
-1. the syntax (`Syntax`, with the line and the column);
+1. the syntax (`Syntax`, with the line, and the column in characters, both from 1);
 2. the top level is an object;
 3. `format`, which must be `"formsim-project"`, then `version`, which must be the whole
    number 0 (`UnknownFormat`, `UnsupportedVersion`, each naming the value found and the
    format and version supported); neither may appear twice;
 4. each object from the top down: a field that appears twice (`DuplicateField`), the `type`
-   of a choice between kinds, unknown fields (`UnknownField`, the first in document order),
-   then the fields in the format's order (`MissingField`, `WrongType`).
+   of a choice between kinds, the first field in document order that the object may not
+   have, then the fields in the format's order (`MissingField`, `WrongType`). A field that
+   only another kind of the choice has gives `FieldOfAnotherKind`, which names the object's
+   kind and the kinds that have the field ("a "fixed" motion has no field "axis"; a
+   "prescribed" motion has"), so that a wrong `type` is not mistaken for a field to delete. A
+   field that no kind has gives `UnknownField`.
 
-Every error carries the JSON pointer (RFC 6901) of its field, such as
-`/tools/1/motion/stroke`. `WrongType` carries an `Expected` value (an object, a number, a
-count, one of these names, ...) rather than English text, so that FS-111 can translate it. A
-UTF-8 byte order mark is ignored. Reading fills in the defaults of omitted optional fields;
-it does not check the rules.
+A syntax error carries its line and column, and `UnknownFormat` and `UnsupportedVersion`
+name the `format` or the `version` field in their message. Every other error carries the
+JSON pointer (RFC 6901) of its field, such as `/tools/1/motion/stroke`. `WrongType` carries
+an `Expected` value (an object, a number, a count, one of these names, ...) rather than
+English text, so that FS-111 can translate it. A UTF-8 byte order mark is ignored. Reading
+fills in the defaults of omitted optional fields; it does not check the rules.
 
 **Writing.** `Project::to_json` writes every field, defaults included, in a fixed order:
 two spaces of indentation, arrays of numbers on one line, `\n` line ends and a final
@@ -126,17 +141,20 @@ file's `unit` (R-GEO-03) and `yield_function`, which has one kind now and more l
 |---|---|---|
 | `motion.speed` | 2000 mm/s (new) | Within the usual 2 to 5 m/s for explicit forming (docs/theory/explicit.md#tool-motion), at its slow end, where inertia matters least |
 | `motion.ramp_time` | 1 ms (new) | Each ramp covers V·tr/2 = 1 mm at the default speed, and a stroke of 20 mm takes 11 ms instead of 10. At the Standard level's time step the ramp spans thousands of steps. A fixed time is explicit; a stroke shorter than V·tr is reported, with the fix |
-| `forming.end_time` | the end of the last motion (new) | The largest T = S/V + tr over the prescribed motions (explicit.md#tool-motion); required when no tool moves |
+| `forming.end_time` | the end of the last motion, `"end_of_last_motion"` (new) | The largest T = S/V + tr over the prescribed motions (explicit.md#tool-motion); a time is required when no tool moves |
 | `forming.time_step_factor` | 0.9 | SPEC.md |
 | `forming.thickness_integration_points` | 7 | SPEC.md |
 | `forming.hourglass` | 0.05 for rm, rb and rw (new) | The upper end of the range 0.01 to 0.05 of Belytschko, Lin and Tsay (1984), and the value of the reference values in docs/theory/shell.md#hourglass-control |
 | `forming.output_states` | 20 (new) | States after the initial state, at equal intervals of time: enough for an animation of the forming, few enough to keep a results file small. A count, not an interval, so it does not depend on the run's length |
 
-**The end time.** When the file gives none, reading fills in the end of the last motion, so
-the written file records it. When there is no such time, because no tool moves or a
-prescribed motion breaks a rule of its stroke, speed or ramp time, the end time stays `None`
-and the written file leaves the field out. Validation then reports the motion's problem, or
-`EndTimeRequired` when no tool moves. All motions start at t = 0 in version 0.
+**The end time (option 3).** `end_time` is a number of seconds or the rule
+`"end_of_last_motion"`, which is also what a left-out field reads as. In memory it is
+`EndTime::At(t)` or `EndTime::EndOfLastMotion`, the default of `Forming`, and `to_json`
+writes it as it is held. `Project::end_time` gives the time in s: t, or the largest S/V + tr
+computed from the motions as they are, so the end follows every change to the motions, also
+across a save. It is `None` when the rule finds no end, because no tool moves
+(`EndTimeRequired`, at `/forming/end_time`) or a prescribed motion breaks a timing rule (the
+motion's own problem, and none at the end time). All motions start at t = 0 in version 0.
 
 **The axis** of a prescribed motion is normalised: its length does not matter, only that it
 is not zero. `PrescribedMotion::unit_axis` divides by the largest component first, so that
@@ -146,21 +164,31 @@ gives that unit vector exactly. Requiring unit length would make users write
 digit.
 
 **Validation.** `Project::validate` returns every broken rule as a `Problem { path, kind }`,
-in the order of the fields in the written file. `ProblemKind` has one variant per rule, 28
-in all, carrying the values involved, and `Display` gives `{path}: {cause}. Fix: {fix}` in
-English. Each rule is checked on its own value, so one invalid value gives one problem: a
-number that is not finite gives `NotFinite` and nothing else, and a rule that combines
-values (S ≥ V·tr, the order of a table's points) is checked only on values that pass their
-own rules. S ≥ V·tr is evaluated as `stroke >= speed * ramp_time`, and reported at
-`ramp_time`. A repeated tool name is reported at the later tool, naming the first.
+in the order of the fields in the written file, which holds every field a path names.
+`ProblemKind` has one variant per rule, 29 in all, carrying the values involved, and
+`Display` gives `{path}: {cause}. Fix: {fix}` in English. Each rule is checked on its own
+value, so one invalid value gives one problem: a number that is not finite gives `NotFinite`
+and nothing else, and a rule that combines values (S ≥ V·tr, a motion's end, the order of a
+table's points) is checked only on values that pass their own rules. S ≥ V·tr is evaluated
+as `stroke >= speed * ramp_time`, and reported at `ramp_time`. A repeated tool name is
+reported at the later tool, naming the first.
+
+**A motion's end** T = S/V + tr, evaluated as written, must be finite and greater than 0
+(`MotionEndOutOfRange`, reported at the motion, `/tools/i/motion`, after the problems of its
+fields). It is the last timing rule, checked when S, V and tr pass theirs and S ≥ V·tr
+holds. Without it, S = 1e300 mm at V = 1e-300 mm/s gives the end of the last motion
+infinity, and S = 5e-324 mm at V = 2 mm/s with tr = 0 gives it 0: problems at an end time
+that the file leaves to the motions, with a fix that the file already follows. With it, the
+end of the last motion is valid whenever every motion is, and only a project built or
+changed in memory holds a number that is not finite.
 
 The rules: every number finite; t0, h and the blank's width, height and radius > 0; ρ > 0,
 E > 0 and 0 ≤ ν < 0.5; the table and Swift rules of docs/theory/material.md#hardening (at
 least two points, ε̄p starting at 0 and strictly increasing, σy > 0 and never decreasing;
 K > 0, ε0 > 0, 0 ≤ n < 1); at least one tool; unique tool names; a non-zero axis; S > 0,
-V > 0, tr ≥ 0 and S ≥ V·tr; an end time > 0, required when no tool moves; a time-step factor
-with 0 < factor ≤ 1; NIP from 3 to 9; hourglass coefficients with 0 < r ≤ 0.1; at least one
-output state.
+V > 0, tr ≥ 0, S ≥ V·tr and an end S/V + tr that is finite and > 0; an end time > 0, and a
+tool that moves for the end of the last motion; a time-step factor with 0 < factor ≤ 1; NIP
+from 3 to 9; hourglass coefficients with 0 < r ≤ 0.1; at least one output state.
 
 **The hourglass range, 0 < r ≤ 0.1,** contains BLT's 0.01 to 0.05 and allows up to twice
 their largest value, for a user who sees hourglass modes in a coarse mesh. Zero is excluded:
@@ -172,6 +200,8 @@ wave speed. At rm = 0.1 that is ω·a/c ≈ 0.6, well inside the central-differe
 
 **The types.** `format` and `version` are not fields of `Project` but the constants
 `Project::FORMAT` and `Project::VERSION`: a project in memory is always the current version.
+`Forming::end_time` is an `EndTime`, the rule or a time, as the file holds it, and not an
+`Option<f64>` whose `None` would have to mean the rule.
 `ProblemKind` and `ReadError` are not `#[non_exhaustive]`, so that FS-111's match over them
 stops compiling when a rule is added, until the rule has a message ID.
 
@@ -179,6 +209,9 @@ stops compiling when a rule is added, until the rule has a message ID.
 
 - FS-111 opens projects with `from_json` and `validate`, resolves each STL file against the
   project folder, and maps `ProblemKind`, `ReadError` and `Expected` to its string table.
+- The runs (FS-106, FS-108) take the end time from `Project::end_time`, after `validate`
+  reports no problem, and FS-111 shows the end of the last motion as a rule, with the time it
+  gives now.
 - Every later change to the format is a new version with a migration (FS-501), even an
   optional field. A FormSim reads no file newer than itself.
 - The files are longer than the user's input, because every default is written. Diffs of
@@ -194,3 +227,7 @@ stops compiling when a rule is added, until the rule has a message ID.
 
 Pending: the owner approves the format, the version rule, the defaults and the hourglass
 range, or asks for changes.
+
+Decided by the owner on 2026-12-22, in the first review of FS-101's pull request: the end
+of the last motion is written as the rule (option 3 of "The end time"), and a motion's end
+must be finite and greater than 0, a rule of its own reported at the motion.

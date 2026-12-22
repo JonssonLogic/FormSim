@@ -202,13 +202,24 @@ impl PrescribedMotion {
 
     /// The time T = S/V + tr at which the motion ends (docs/theory/explicit.md#tool-motion),
     /// in s, evaluated as written.
+    ///
+    /// Meant for a motion that passes its timing rules ([`Project::validate`]): for one that
+    /// breaks them, T may be infinite, NaN, 0 or negative.
     pub fn end(&self) -> f64 {
         self.stroke / self.speed + self.ramp_time
     }
 
+    /// Whether T = [`PrescribedMotion::end`] is finite and greater than 0: the last of the
+    /// timing rules, which S/V + tr breaks when it overflows, or when S/V underflows to 0
+    /// with tr = 0.
+    pub(crate) fn has_valid_end(&self) -> bool {
+        let end = self.end();
+        end.is_finite() && end > 0.0
+    }
+
     /// Whether the stroke, the speed and the ramp time pass their rules (ADR-0009): finite,
-    /// S > 0, V > 0, tr ≥ 0 and S ≥ V·tr. The axis is not part of it: it does not change
-    /// when the motion ends.
+    /// S > 0, V > 0, tr ≥ 0, S ≥ V·tr, and an end T = S/V + tr that is finite and greater
+    /// than 0. The axis is not part of it: it does not change when the motion ends.
     pub(crate) fn has_valid_timing(&self) -> bool {
         let Self {
             stroke,
@@ -223,6 +234,7 @@ impl PrescribedMotion {
             && speed > 0.0
             && ramp_time >= 0.0
             && stroke >= speed * ramp_time
+            && self.has_valid_end()
     }
 }
 
@@ -248,9 +260,9 @@ pub enum Clamp {
 /// [`Forming::default`] gives.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Forming {
-    /// The end time of the run, in s. `None` means the end of the last motion
-    /// ([`Project::end_time`]).
-    pub end_time: Option<f64>,
+    /// When the run ends: by default at the end of the last motion, or at a given time.
+    /// [`Project::end_time`] gives the time in s.
+    pub end_time: EndTime,
     /// The factor on the smallest element time step (docs/theory/explicit.md).
     pub time_step_factor: f64,
     /// The number of Gauss points through the thickness, NIP
@@ -275,11 +287,26 @@ impl Forming {
     pub const MAX_THICKNESS_INTEGRATION_POINTS: u32 = 9;
 }
 
+/// When the forming run ends.
+///
+/// The file keeps the rule as well as a time: `"end_time": "end_of_last_motion"`, or a number
+/// of seconds. So the end of the last motion follows later changes to the motions, also after
+/// the project is saved and opened again (ADR-0009).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum EndTime {
+    /// At the end of the last motion, the largest T = S/V + tr over the prescribed motions
+    /// (docs/theory/explicit.md#tool-motion): the default. It needs a tool that moves.
+    #[default]
+    EndOfLastMotion,
+    /// At this time, in s.
+    At(f64),
+}
+
 impl Default for Forming {
-    /// No end time (the end of the last motion), and SPEC.md's defaults for the rest.
+    /// The end of the last motion, and SPEC.md's defaults for the rest.
     fn default() -> Self {
         Self {
-            end_time: None,
+            end_time: EndTime::EndOfLastMotion,
             time_step_factor: Self::DEFAULT_TIME_STEP_FACTOR,
             thickness_integration_points: Self::DEFAULT_THICKNESS_INTEGRATION_POINTS,
             hourglass: Hourglass::default(),
@@ -323,18 +350,22 @@ impl Project {
     /// The version of the format that this crate reads and writes.
     pub const VERSION: u64 = 0;
 
-    /// The end time of the run, in s: [`Forming::end_time`] when it is given, otherwise the
-    /// end of the last motion, the largest [`PrescribedMotion::end`] over the tools.
+    /// The end time of the run, in s: the time that [`Forming::end_time`] gives, or the end of
+    /// the last motion, the largest [`PrescribedMotion::end`] over the tools, computed from
+    /// the motions as they are now.
     ///
-    /// `None` when no end time is given and either no tool moves or a prescribed motion breaks
-    /// a rule of its stroke, speed or ramp time; [`Project::validate`] reports both.
+    /// `None` for the end of the last motion when no tool moves or a prescribed motion breaks
+    /// a timing rule; [`Project::validate`] reports both.
     pub fn end_time(&self) -> Option<f64> {
-        self.forming.end_time.or_else(|| self.end_of_motions())
+        match self.forming.end_time {
+            EndTime::At(time) => Some(time),
+            EndTime::EndOfLastMotion => self.end_of_last_motion(),
+        }
     }
 
     /// The end of the last motion, or `None` when no tool moves or a prescribed motion breaks
-    /// a rule of its stroke, speed or ramp time.
-    pub(crate) fn end_of_motions(&self) -> Option<f64> {
+    /// a timing rule.
+    fn end_of_last_motion(&self) -> Option<f64> {
         let mut end: Option<f64> = None;
         for tool in &self.tools {
             if let Motion::Prescribed(motion) = &tool.motion {

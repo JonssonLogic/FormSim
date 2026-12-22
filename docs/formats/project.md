@@ -21,14 +21,15 @@ records version 0 and the options weighed; `formsim-model` reads, writes and val
   with its default.
 - **Optional fields** may be left out; reading fills in their defaults. **FormSim writes
   every field,** defaults included, so that changing a default later does not change what an
-  existing file means.
+  existing file means. The default end time is a rule, `"end_of_last_motion"`, and FormSim
+  writes the rule, not the time it gives.
 - **What FormSim writes:** the fields in the order of the tables below, two spaces of
   indentation, one field or array item per line except arrays of numbers, which stay on one
   line, `\n` line ends and a final newline. Numbers are written in the shortest form that
   reads back to the same f64, so a value survives writing and reading bit for bit.
 - **Numbers:** any JSON number where a number is expected; a count (NIP, the number of output
-  states) is a whole number without a decimal point. JSON has no NaN or infinity, and a
-  number too large for f64 is an error.
+  states) and the version are whole numbers written without a decimal point or exponent, such
+  as `7`, not `7.0`. JSON has no NaN or infinity, and a number too large for f64 is an error.
 - **Choices between kinds** (the blank's shape, the hardening law, the geometry, the motion,
   the yield function) are objects with a `type` field, whose other fields depend on the type.
 - **Names** of tools are free text for the user. Nothing reads meaning into a tool's name or
@@ -153,15 +154,15 @@ matters only for a project built in memory, because a JSON file cannot hold NaN 
 
 ### Top level
 
-| Field | Type | Default | Meaning and rule |
-|---|---|---|---|
-| `format` | string | required | `"formsim-project"` |
-| `version` | whole number | required | `0` |
-| `blank` | object | required | The blank, [below](#blank) |
-| `material` | object | required | The blank's material, [below](#material) |
-| `tools` | array of objects | required | The rigid tools, [below](#tools); at least one (`NoTools`) |
-| `boundary` | object | required | What holds the blank's boundary nodes, [below](#boundary) |
-| `forming` | object | every field's default | The settings of the forming run, [below](#forming) |
+| Field | Type | Unit | Default | Meaning and rule |
+|---|---|---|---|---|
+| `format` | string | – | required | `"formsim-project"` |
+| `version` | whole number | – | required | `0` |
+| `blank` | object | – | required | The blank, [below](#blank) |
+| `material` | object | – | required | The blank's material, [below](#material) |
+| `tools` | array of objects | – | required | The rigid tools, [below](#tools); at least one (`NoTools`) |
+| `boundary` | object | – | required | What holds the blank's boundary nodes, [below](#boundary) |
+| `forming` | object | – | every field's default | The settings of the forming run, [below](#forming) |
 
 ### blank
 
@@ -247,7 +248,9 @@ here.
 
 `motion` with `"type": "prescribed"`: the stroke with half-cosine ramps of
 docs/theory/explicit.md#tool-motion, along the axis, starting at t = 0. It ends at
-T = S/V + tr.
+T = S/V + tr, which must be a finite number greater than 0 (`MotionEndOutOfRange`, reported
+at the motion, `/tools/i/motion`): a stroke and a speed so far apart that S/V overflows, or
+underflows to 0, are an error, which usually means a wrong unit.
 
 | Field | Type | Unit | Default | Meaning and rule |
 |---|---|---|---|---|
@@ -259,52 +262,63 @@ T = S/V + tr.
 
 ### boundary
 
-| Field | Type | Default | Meaning and rule |
-|---|---|---|---|
-| `clamp` | string | required | The degrees of freedom held fixed at the blank's boundary nodes: `"none"`, `"translations"` (the rotations stay free) or `"all"` (all six) |
+| Field | Type | Unit | Default | Meaning and rule |
+|---|---|---|---|---|
+| `clamp` | string | – | required | The degrees of freedom held fixed at the blank's boundary nodes: `"none"`, `"translations"` (the rotations stay free) or `"all"` (all six) |
 
 ### forming
 
 | Field | Type | Unit | Default | Meaning and rule |
 |---|---|---|---|---|
-| `end_time` | number | s | the end of the last motion | When the run stops; > 0 (`EndTimeNotPositive`). The default is the largest S/V + tr over the prescribed motions; when no tool moves, the end time is required (`EndTimeRequired`) |
+| `end_time` | number or `"end_of_last_motion"` | s | `"end_of_last_motion"` | When the run stops: a time > 0 (`EndTimeNotPositive`), or the end of the last motion, the largest S/V + tr over the prescribed motions, which needs a tool that moves (`EndTimeRequired`) |
 | `time_step_factor` | number | – | 0.9 | The factor on the smallest element time step; 0 < factor ≤ 1 (`TimeStepFactorOutOfRange`) |
 | `thickness_integration_points` | whole number | – | 7 | NIP, the Gauss points through the thickness (docs/theory/shell.md#through-thickness-integration); 3 to 9 (`IntegrationPointsOutOfRange`) |
 | `hourglass` | object | – | every coefficient's default | The hourglass coefficients, below |
 | `output_states` | whole number | – | 20 | The number of states written after the initial state, at equal intervals of time; at least 1 (`NoOutputStates`) |
 
-When the end time is left out, reading fills in the end of the last motion, and FormSim
-writes it. Only when it cannot be found, because no tool moves or a prescribed motion breaks a
-rule of its stroke, speed or ramp time, does the field stay out of the file that FormSim
-writes.
+A left-out end time reads as `"end_of_last_motion"`, and FormSim writes the rule, not the
+time it gives. So the end follows the motions: a stroke lengthened after the project is
+saved, in FormSim or by a script that edits the file, lengthens the run too. The time is
+computed from the motions when the run starts; a motion that breaks a timing rule has no
+end, and its problem is reported at the motion.
 
 `hourglass`, the coefficients rm, rb and rw of docs/theory/shell.md#hourglass-control
-(Belytschko, Lin and Tsay 1984 give the range 0.01 to 0.05):
+(Belytschko, Lin and Tsay 1984 give the range 0.01 to 0.05). They are dimensionless: each
+scales an hourglass stiffness of the element.
 
-| Field | Type | Default | Meaning and rule |
-|---|---|---|---|
-| `membrane` | number | 0.05 | rm; 0 < rm ≤ 0.1 (`HourglassCoefficientOutOfRange`) |
-| `bending` | number | 0.05 | rb; 0 < rb ≤ 0.1 (`HourglassCoefficientOutOfRange`) |
-| `transverse` | number | 0.05 | rw, for the transverse (w) mode; 0 < rw ≤ 0.1 (`HourglassCoefficientOutOfRange`) |
+| Field | Type | Unit | Default | Meaning and rule |
+|---|---|---|---|---|
+| `membrane` | number | – | 0.05 | rm; 0 < rm ≤ 0.1 (`HourglassCoefficientOutOfRange`) |
+| `bending` | number | – | 0.05 | rb; 0 < rb ≤ 0.1 (`HourglassCoefficientOutOfRange`) |
+| `transverse` | number | – | 0.05 | rw, for the transverse (w) mode; 0 < rw ≤ 0.1 (`HourglassCoefficientOutOfRange`) |
 
 ## Reading
 
 `Project::from_json` reads in this order and stops at the first error (`ReadError`):
 
-1. The JSON syntax (`Syntax`, with the line and the column).
+1. The JSON syntax (`Syntax`, with the line, and the column in characters, both from 1, as
+   an editor counts them).
 2. The top level is an object (`WrongType`).
 3. `format`, then `version` (`UnknownFormat`, `UnsupportedVersion`, each naming the value
    found and the version supported), and neither may appear twice (`DuplicateField`).
 4. Then each object from the top down: a field that appears twice (`DuplicateField`), for a
-   choice between kinds its `type`, then unknown fields (`UnknownField`), then its fields in
-   the order of the tables above (`MissingField`, `WrongType`). Errors name the JSON pointer
-   (RFC 6901) of the field, such as `/tools/1/motion/stroke`.
+   choice between kinds its `type`, then the first field, in document order, that the
+   object may not have: one that only another kind of the choice has
+   (`FieldOfAnotherKind`, which names the kinds that have it, such as `axis` in a fixed
+   motion) or one that no kind has (`UnknownField`). Then its fields in the order of the
+   tables above (`MissingField`, `WrongType`).
+
+A syntax error names its line and column, and `UnknownFormat` and `UnsupportedVersion` name
+the `format` or the `version` field. Every other error names the JSON pointer (RFC 6901) of
+its field, such as `/tools/1/motion/stroke`.
 
 Reading does not check the rules: `Project::validate` reports every broken rule, each with
 the JSON pointer of its field, in the order the fields appear in the written file. Each rule
 is checked on its own value, so one invalid value gives one problem: a number that is not
-finite gives `NotFinite` and nothing else, and a rule that combines values (S ≥ V·tr, the
-order of a table's points) is checked only on values that pass their own rules.
+finite gives `NotFinite` and nothing else, and a rule that combines values (S ≥ V·tr, a
+motion's end, the order of a table's points) is checked only on values that pass their own
+rules. A motion's end is checked only when S ≥ V·tr holds, and it comes after the motion's
+fields, from which it is computed.
 
 ## Versions
 

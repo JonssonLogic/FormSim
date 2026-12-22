@@ -5,11 +5,11 @@ mod common;
 
 use std::collections::BTreeSet;
 
-use common::{edited, example, prescribed};
+use common::{edited, example, f64_fields, prescribed, rectangle_and_swift};
 use formsim_model::{
-    BlankShape, Hardening, Motion, PrescribedMotion, Problem, ProblemKind, Project, Role,
+    BlankShape, EndTime, Hardening, Motion, PrescribedMotion, Problem, ProblemKind, Project, Role,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 use ProblemKind as K;
 
@@ -257,11 +257,17 @@ fn table_rules_give_one_problem_each() {
             K::YieldStressNotPositive { stress: -340.0 },
         ),
         // A value that is not finite is one problem, and the next point is not compared
-        // with it.
+        // with it: 0.05 ≤ inf would be a second problem, which NaN cannot show, because
+        // every comparison with NaN is false.
         (
             vec![(0.0, 300.0), (NAN, 340.0), (0.05, 400.0), (0.2, 480.0)],
             format!("{points}/1/0"),
             K::NotFinite { value: NAN },
+        ),
+        (
+            vec![(0.0, 300.0), (INF, 340.0), (0.05, 400.0), (0.2, 480.0)],
+            format!("{points}/1/0"),
+            K::NotFinite { value: INF },
         ),
         (
             vec![(0.0, 300.0), (0.01, INF), (0.05, 400.0), (0.2, 480.0)],
@@ -410,6 +416,35 @@ fn names_that_differ_in_any_character_are_unique() {
     assert_problems(&project, &[]);
 }
 
+/// Motions whose S, V and tr pass their own rules and S ≥ V·tr, but whose end
+/// T = S/V + tr, evaluated in f64, is not a number greater than 0: each gives one problem,
+/// at the motion.
+fn motion_end_cases() -> [(PrescribedMotion, ProblemKind); 3] {
+    let motion = |stroke: f64, speed: f64, ramp_time: f64, end: f64| {
+        let motion = PrescribedMotion {
+            axis: [0.0, 0.0, 1.0],
+            stroke,
+            speed,
+            ramp_time,
+        };
+        let kind = K::MotionEndOutOfRange {
+            stroke,
+            speed,
+            ramp_time,
+            end,
+        };
+        (motion, kind)
+    };
+    [
+        // S/V = 1e600 s overflows.
+        motion(1e300, 1e-300, 0.0, INF),
+        // S/V and tr are finite, but their sum, 2e308 s, overflows.
+        motion(1e308, 1.0, 1e308, INF),
+        // S/V = 2.5e-324 s, half the smallest f64 above 0, rounds to 0 (to even).
+        motion(5e-324, 2.0, 0.0, 0.0),
+    ]
+}
+
 /// Verifies FS-101 AC #7: a zero axis, S 0, V 0, tr -1e-3 and S < V·tr
 /// (explicit.md#tool-motion) give one problem each.
 #[test]
@@ -454,6 +489,12 @@ fn motion_rules_give_one_problem_each() {
             "stroke",
             K::NotFinite { value: INF },
         ),
+        // -inf < V·tr: S ≥ V·tr is not checked on a stroke that breaks its own rule.
+        (
+            motion(up, -INF, 2000.0, 1e-3),
+            "stroke",
+            K::NotFinite { value: -INF },
+        ),
         (
             motion(up, 20.0, 0.0, 1e-3),
             "speed",
@@ -468,6 +509,13 @@ fn motion_rules_give_one_problem_each() {
             motion(up, 20.0, NAN, 1e-3),
             "speed",
             K::NotFinite { value: NAN },
+        ),
+        // S < inf·tr: S ≥ V·tr is not checked on a speed that breaks its own rule, which
+        // NaN cannot show.
+        (
+            motion(up, 20.0, INF, 1e-3),
+            "speed",
+            K::NotFinite { value: INF },
         ),
         (
             motion(up, 20.0, 2000.0, -1e-3),
@@ -504,10 +552,16 @@ fn motion_rules_give_one_problem_each() {
         project.tools[0].motion = Motion::Prescribed(prescribed_motion);
         assert_problems(&project, &[(&format!("{path}/{field}"), kind)]);
     }
+    for (prescribed_motion, kind) in motion_end_cases() {
+        let mut project = example();
+        project.tools[0].motion = Motion::Prescribed(prescribed_motion);
+        assert_problems(&project, &[(path, kind)]);
+    }
 }
 
 /// S = V·tr (no constant-speed phase) and tr = 0 (no ramps) are valid
-/// (explicit.md#tool-motion), and so is an axis of any length.
+/// (explicit.md#tool-motion), and so is an axis of any length. The end S/V + tr may be as
+/// small as the smallest f64 above 0 and as large as the largest finite f64.
 #[test]
 fn motions_at_the_edges_of_their_rules_are_valid() {
     let cases = [
@@ -515,7 +569,8 @@ fn motions_at_the_edges_of_their_rules_are_valid() {
         ([0.0, 0.0, 1.0], 30.0, 2000.0, 0.0),
         ([1e-310, 0.0, 0.0], 20.0, 2000.0, 1e-3),
         ([1e300, -1e300, 1e300], 20.0, 2000.0, 1e-3),
-        ([0.0, 3.0, 4.0], 5e-324, 1e300, 0.0),
+        ([0.0, 3.0, 4.0], 5e-324, 1.0, 0.0),
+        ([0.0, 0.0, 1.0], f64::MAX, 1.0, 0.0),
     ];
     for (axis, stroke, speed, ramp_time) in cases {
         let mut project = example();
@@ -525,8 +580,10 @@ fn motions_at_the_edges_of_their_rules_are_valid() {
             speed,
             ramp_time,
         };
-        project.forming.end_time = Some(1.0);
-        assert_problems(&project, &[]);
+        for end_time in [EndTime::At(1.0), EndTime::EndOfLastMotion] {
+            project.forming.end_time = end_time;
+            assert_problems(&project, &[]);
+        }
     }
 }
 
@@ -538,12 +595,12 @@ fn end_time_rules_give_one_problem_each() {
         tool.motion = Motion::Fixed;
     }
     assert_problems(&no_motion, &[]);
-    no_motion.forming.end_time = None;
+    no_motion.forming.end_time = EndTime::EndOfLastMotion;
     assert_problems(&no_motion, &[("/forming/end_time", K::EndTimeRequired)]);
 
     let mut no_tools_no_end = example();
     no_tools_no_end.tools.clear();
-    no_tools_no_end.forming.end_time = None;
+    no_tools_no_end.forming.end_time = EndTime::EndOfLastMotion;
     assert_problems(
         &no_tools_no_end,
         &[
@@ -554,18 +611,18 @@ fn end_time_rules_give_one_problem_each() {
 
     for value in [0.0, -0.0, -0.012, NAN, -INF, INF] {
         let mut project = example();
-        project.forming.end_time = Some(value);
+        project.forming.end_time = EndTime::At(value);
         let kind = broken(value, |end_time| K::EndTimeNotPositive { end_time });
         assert_problems(&project, &[("/forming/end_time", kind)]);
     }
 }
 
-/// Without an end time, the end of the last motion is checked like a given end time, and a
-/// motion that breaks a rule leaves no second problem at the end time.
+/// The end of the last motion follows the motions, and a motion that breaks a rule leaves
+/// no second problem at the end time.
 #[test]
-fn missing_end_time_follows_the_motions() {
+fn end_of_last_motion_follows_the_motions() {
     let mut project = example();
-    project.forming.end_time = None;
+    project.forming.end_time = EndTime::EndOfLastMotion;
     assert_problems(&project, &[]);
     assert_eq!(project.end_time(), Some(20.0 / 2000.0 + 0.001));
 
@@ -575,60 +632,45 @@ fn missing_end_time_follows_the_motions() {
         &[("/tools/0/motion/speed", K::SpeedNotPositive { speed: 0.0 })],
     );
     assert_eq!(project.end_time(), None);
-
-    // The largest values: the end of a valid motion that overflows is not finite.
-    let mut huge = example();
-    huge.forming.end_time = None;
-    *prescribed(&mut huge, 0) = PrescribedMotion {
-        axis: [0.0, 0.0, 1.0],
-        stroke: 1e300,
-        speed: 1e-300,
-        ramp_time: 0.0,
-    };
-    assert_problems(&huge, &[("/forming/end_time", K::NotFinite { value: INF })]);
 }
 
-/// Verifies FS-101 AC #8 without an end time: a motion whose stroke, speed or ramp time
-/// breaks a rule has no end, so the end time stays `None` and the one problem is at the
+/// Verifies FS-101 AC #8 for the end of the last motion: a motion that breaks a timing rule,
+/// its end's included, has no end, so `end_time()` is `None` and the one problem is at the
 /// motion, also after writing the project and reading it back.
 #[test]
 fn broken_motion_timing_leaves_no_end_time_and_one_problem() {
-    let cases = [
+    let motion = |stroke, speed, ramp_time| PrescribedMotion {
+        axis: [0.0, 0.0, 1.0],
+        stroke,
+        speed,
+        ramp_time,
+    };
+    let mut cases = vec![
         (
-            0.0,
-            2000.0,
-            1e-3,
-            "stroke",
+            motion(0.0, 2000.0, 1e-3),
+            "/tools/0/motion/stroke",
             K::StrokeNotPositive { stroke: 0.0 },
         ),
         (
-            20.0,
-            -2000.0,
-            1e-3,
-            "speed",
+            motion(20.0, -2000.0, 1e-3),
+            "/tools/0/motion/speed",
             K::SpeedNotPositive { speed: -2000.0 },
         ),
         (
-            20.0,
-            2000.0,
-            -1e-3,
-            "ramp_time",
+            motion(20.0, 2000.0, -1e-3),
+            "/tools/0/motion/ramp_time",
             K::RampTimeNegative { ramp_time: -1e-3 },
         ),
         // S/V + tr = 0.01 - 0.02 s: used as an end time, it would give a second problem.
         (
-            20.0,
-            2000.0,
-            -0.02,
-            "ramp_time",
+            motion(20.0, 2000.0, -0.02),
+            "/tools/0/motion/ramp_time",
             K::RampTimeNegative { ramp_time: -0.02 },
         ),
         // S < V·tr: S/V + tr = 0.0015 s would look like a valid end time.
         (
-            1.0,
-            2000.0,
-            1e-3,
-            "ramp_time",
+            motion(1.0, 2000.0, 1e-3),
+            "/tools/0/motion/ramp_time",
             K::StrokeShorterThanRamps {
                 stroke: 1.0,
                 speed: 2000.0,
@@ -636,24 +678,28 @@ fn broken_motion_timing_leaves_no_end_time_and_one_problem() {
             },
         ),
     ];
-    for (stroke, speed, ramp_time, field, kind) in cases {
+    // An end that is not a number greater than 0 would be a second problem at the end time,
+    // whose fix, to end with the last motion, the file already follows.
+    cases.extend(
+        motion_end_cases()
+            .into_iter()
+            .map(|(motion, kind)| (motion, "/tools/0/motion", kind)),
+    );
+    for (prescribed_motion, path, kind) in cases {
         let mut project = example();
-        project.forming.end_time = None;
-        *prescribed(&mut project, 0) = PrescribedMotion {
-            axis: [0.0, 0.0, 1.0],
-            stroke,
-            speed,
-            ramp_time,
-        };
-        let path = format!("/tools/0/motion/{field}");
-        let expected = [(path.as_str(), kind)];
+        project.forming.end_time = EndTime::EndOfLastMotion;
+        *prescribed(&mut project, 0) = prescribed_motion;
+        let expected = [(path, kind)];
         assert_eq!(project.end_time(), None, "{path}");
         assert_problems(&project, &expected);
 
         let written = project.to_json();
-        assert!(!written.contains("end_time"), "{written}");
+        assert!(
+            written.contains("\"end_time\": \"end_of_last_motion\","),
+            "{written}"
+        );
         let reread = Project::from_json(&written).expect("the project reads");
-        assert_eq!(reread.forming.end_time, None, "{path}");
+        assert_eq!(reread, project, "{path}");
         assert_eq!(reread.end_time(), None, "{path}");
         assert_problems(&reread, &expected);
     }
@@ -751,6 +797,13 @@ fn project_a() -> (Project, Vec<(&'static str, ProblemKind, &'static str)>) {
         speed: 0.0,
         ramp_time: -1e-3,
     };
+    // The motion's end comes after its fields, from which it is computed.
+    project.tools[1].motion = Motion::Prescribed(PrescribedMotion {
+        axis: [0.0; 3],
+        stroke: 1e300,
+        speed: 1e-300,
+        ramp_time: 0.0,
+    });
     // Tool 2 has motion problems too, so checking a tool's motion before its name gives the
     // wrong order.
     project.tools[2].name = "Dome punch".to_owned();
@@ -760,7 +813,7 @@ fn project_a() -> (Project, Vec<(&'static str, ProblemKind, &'static str)>) {
         speed: 2000.0,
         ramp_time: 1e-3,
     };
-    project.forming.end_time = Some(0.0);
+    project.forming.end_time = EndTime::At(0.0);
     project.forming.time_step_factor = 1.01;
     project.forming.thickness_integration_points = 10;
     project.forming.hourglass.membrane = -0.01;
@@ -851,6 +904,17 @@ fn project_a() -> (Project, Vec<(&'static str, ProblemKind, &'static str)>) {
             K::RampTimeNegative { ramp_time: -1e-3 },
             "ramp time",
         ),
+        ("/tools/1/motion/axis", K::ZeroAxis, "axis"),
+        (
+            "/tools/1/motion",
+            K::MotionEndOutOfRange {
+                stroke: 1e300,
+                speed: 1e-300,
+                ramp_time: 0.0,
+                end: INF,
+            },
+            "motion",
+        ),
         (
             "/tools/2/name",
             K::DuplicateToolName {
@@ -926,7 +990,7 @@ fn project_b() -> (Project, Vec<(&'static str, ProblemKind, &'static str)>) {
         n: 1.0,
     };
     project.tools.clear();
-    project.forming.end_time = None;
+    project.forming.end_time = EndTime::EndOfLastMotion;
     project.forming.time_step_factor = 0.0;
     project.forming.thickness_integration_points = 2;
     project.forming.hourglass.membrane = 0.0;
@@ -1031,7 +1095,7 @@ fn combined() -> [Case; 3] {
 }
 
 /// The rule's name and the values it carries, as text. The match is exhaustive, so a new
-/// rule does not compile until this test covers it.
+/// rule does not compile until it has an arm here.
 fn rule(kind: &ProblemKind) -> (&'static str, Vec<String>) {
     let f = |x: &f64| format!("{x:?}");
     match kind {
@@ -1071,6 +1135,15 @@ fn rule(kind: &ProblemKind) -> (&'static str, Vec<String>) {
             "StrokeShorterThanRamps",
             vec![f(stroke), f(speed), f(ramp_time)],
         ),
+        K::MotionEndOutOfRange {
+            stroke,
+            speed,
+            ramp_time,
+            end,
+        } => (
+            "MotionEndOutOfRange",
+            vec![f(stroke), f(speed), f(ramp_time), f(end)],
+        ),
         K::EndTimeRequired => ("EndTimeRequired", vec![]),
         K::EndTimeNotPositive { end_time } => ("EndTimeNotPositive", vec![f(end_time)]),
         K::TimeStepFactorOutOfRange { factor } => ("TimeStepFactorOutOfRange", vec![f(factor)]),
@@ -1085,7 +1158,10 @@ fn rule(kind: &ProblemKind) -> (&'static str, Vec<String>) {
 }
 
 /// Every rule's name, as `rule` gives it.
-const RULES: [&str; 28] = [
+///
+/// The exhaustive match in `rule` does not see this list: a new rule must also be added here
+/// and to a combined project, or the coverage test passes without it.
+const RULES: [&str; 29] = [
     "NotFinite",
     "ThicknessNotPositive",
     "ElementSizeNotPositive",
@@ -1108,6 +1184,7 @@ const RULES: [&str; 28] = [
     "SpeedNotPositive",
     "RampTimeNegative",
     "StrokeShorterThanRamps",
+    "MotionEndOutOfRange",
     "EndTimeRequired",
     "EndTimeNotPositive",
     "TimeStepFactorOutOfRange",
@@ -1177,6 +1254,94 @@ fn shared_rules_name_their_own_field() {
         height.contains("height") && !height.contains("width"),
         "{height}"
     );
+}
+
+/// The words that name the field at `path` in the message of a rule that several fields
+/// share, such as NotFinite.
+fn field_words(path: &str) -> String {
+    let parts: Vec<&str> = path.split('/').skip(1).collect();
+    let coordinate = |i: &str| match i {
+        "0" => "x",
+        "1" => "y",
+        "2" => "z",
+        _ => panic!("{path} has no coordinate"),
+    };
+    let words = match parts.as_slice() {
+        ["blank", "shape", "corner", i] => {
+            return format!("{} coordinate of the blank's corner", coordinate(i));
+        }
+        ["blank", "shape", "centre", i] => {
+            return format!("{} coordinate of the blank's centre", coordinate(i));
+        }
+        ["tools", _, "motion", "axis", i] => {
+            return format!("{} component of the tool's axis", coordinate(i));
+        }
+        ["blank", "shape", "width"] => "width",
+        ["blank", "shape", "height"] => "height",
+        ["blank", "shape", "radius"] => "radius",
+        ["blank", "z"] => "blank's plane",
+        ["blank", "thickness"] => "thickness",
+        ["blank", "element_size"] => "element size",
+        ["material", "density"] => "density",
+        ["material", "youngs_modulus"] => "Young's modulus",
+        ["material", "poissons_ratio"] => "Poisson's ratio",
+        ["material", "hardening", "points", _, "0"] => "plastic strain",
+        ["material", "hardening", "points", _, "1"] => "yield stress",
+        ["material", "hardening", "k"] => "Swift's K",
+        ["material", "hardening", "eps0"] => "Swift's ε0",
+        ["material", "hardening", "n"] => "Swift's exponent n",
+        ["tools", _, "motion", "stroke"] => "stroke",
+        ["tools", _, "motion", "speed"] => "speed",
+        ["tools", _, "motion", "ramp_time"] => "ramp time",
+        ["forming", "end_time"] => "end time",
+        ["forming", "time_step_factor"] => "time-step factor",
+        ["forming", "hourglass", "membrane"] => "membrane",
+        ["forming", "hourglass", "bending"] => "bending",
+        ["forming", "hourglass", "transverse"] => "transverse",
+        _ => panic!("no words for {path}"),
+    };
+    words.to_owned()
+}
+
+/// Verifies FS-101 AC #9 for the rule that every number shares: each f64 field set to NaN in
+/// turn, in the example and in its rectangle and Swift variant, gives one problem, NotFinite,
+/// at that field's path, and its message names the field, not "the value".
+#[test]
+fn every_f64_field_set_to_nan_gives_one_problem_that_names_the_field() {
+    for project_of in [example as fn() -> Project, rectangle_and_swift] {
+        let count = f64_fields(&mut project_of()).len();
+        let mut paths = BTreeSet::new();
+        for i in 0..count {
+            let mut project = project_of();
+            *f64_fields(&mut project).swap_remove(i) = NAN;
+            let problems = project.validate();
+            let [problem] = problems.as_slice() else {
+                panic!("field {i}: {problems:#?}")
+            };
+            assert!(
+                matches!(problem.kind, K::NotFinite { value } if value.is_nan()),
+                "{problem:?}"
+            );
+            // The written file has null, the JSON of NaN, at the problem's path.
+            let written: Value = serde_json::from_str(&project.to_json()).expect("JSON");
+            assert_eq!(
+                written.pointer(&problem.path),
+                Some(&Value::Null),
+                "field {i}: {}",
+                problem.path
+            );
+            assert!(paths.insert(problem.path.clone()), "{} twice", problem.path);
+
+            let message = problem.to_string();
+            let cause = message
+                .strip_prefix(&format!("{}: ", problem.path))
+                .unwrap_or_else(|| panic!("{message} does not start with its path"));
+            assert!(!cause.starts_with("the value "), "{message}");
+            let words = field_words(&problem.path);
+            assert!(cause.contains(&words), "{message} does not name {words}");
+        }
+        assert_eq!(paths.len(), count);
+    }
 }
 
 // --- Roles (FS-101 AC #10) ---
@@ -1316,7 +1481,7 @@ fn motion_ends_at_stroke_over_speed_plus_ramp_time() {
 fn end_time_is_the_given_one_or_the_largest_motion_end() {
     let mut project = example();
     assert_eq!(project.end_time(), Some(0.012));
-    project.forming.end_time = None;
+    project.forming.end_time = EndTime::EndOfLastMotion;
     // The punch ends at 20/2000 + 0.001 s, the blankholder at 2/1000 + 0.0005 s.
     assert_eq!(project.end_time(), Some(20.0 / 2000.0 + 0.001));
     *prescribed(&mut project, 2) = PrescribedMotion {

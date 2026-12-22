@@ -115,22 +115,34 @@ impl<'de> Visitor<'de> for JsonVisitor {
 ///
 /// # Errors
 ///
-/// [`ReadError::Syntax`] with serde_json's line, column and message.
+/// [`ReadError::Syntax`] with serde_json's line and message, and the column in characters.
 pub(crate) fn parse(text: &str) -> Result<Json, ReadError> {
     serde_json::from_str(text).map_err(|error| {
-        let (line, column) = (error.line(), error.column());
+        let (line, bytes) = (error.line(), error.column());
         let message = error.to_string();
         // serde_json ends its message with the position, which the error gives separately.
-        let message = match message.strip_suffix(&format!(" at line {line} column {column}")) {
+        let message = match message.strip_suffix(&format!(" at line {line} column {bytes}")) {
             Some(cause) => cause.to_owned(),
             None => message,
         };
         ReadError::Syntax {
             line,
-            column,
+            column: char_column(text, line, bytes),
             message,
         }
     })
+}
+
+/// The column, in characters from 1, of serde_json's column in bytes on line `line` (from
+/// 1): the character that holds the byte, or 1 where serde_json gives 0, at the start of an
+/// empty line.
+fn char_column(text: &str, line: usize, bytes: usize) -> usize {
+    let line_text = text.split('\n').nth(line.saturating_sub(1)).unwrap_or("");
+    line_text
+        .char_indices()
+        .take_while(|&(i, _)| i < bytes)
+        .count()
+        .max(1)
 }
 
 /// The value as FormSim writes it: objects and arrays one member per line, indented by two
@@ -411,6 +423,36 @@ mod tests {
             !message.contains("line 3"),
             "the position is not repeated in the message: {message}"
         );
+    }
+
+    fn line_and_column(text: &str) -> (usize, usize, String) {
+        match parse(text) {
+            Err(ReadError::Syntax {
+                line,
+                column,
+                message,
+            }) => (line, column, message),
+            other => panic!("{text:?} gives {other:?}"),
+        }
+    }
+
+    /// Columns count characters from 1, not bytes: `å` takes two bytes, and the `x` is the
+    /// 9th character. At the end of the text the column is that of the last character, or 1
+    /// on an empty line.
+    #[test]
+    fn syntax_error_columns_count_characters_from_1() {
+        for (text, place) in [
+            ("{\"å\": 1 x}", (1, 9)),
+            ("{\n\"ÅÄÖ\": 1,\n\"ö\" x}", (3, 5)),
+            ("{", (1, 1)),
+            ("{\n", (2, 1)),
+            ("{\n  ", (2, 2)),
+            ("", (1, 1)),
+        ] {
+            let (line, column, message) = line_and_column(text);
+            assert_eq!((line, column), place, "{text:?}");
+            assert!(!message.contains(" at line "), "{text:?}: {message}");
+        }
     }
 
     #[test]

@@ -1,10 +1,11 @@
-//! Helpers shared by the tests: the example of docs/formats/project.md, and edits of JSON text.
+//! Helpers shared by the tests: the example of docs/formats/project.md, its f64 fields, and
+//! edits of JSON text.
 
 #![allow(dead_code)]
 
 use formsim_model::{
-    Blank, BlankShape, Boundary, Clamp, Forming, Hardening, Hourglass, LengthUnit, Material,
-    Motion, PrescribedMotion, Project, Role, Tool, ToolGeometry, YieldFunction,
+    Blank, BlankShape, Boundary, Clamp, EndTime, Forming, Hardening, Hourglass, LengthUnit,
+    Material, Motion, PrescribedMotion, Project, Role, Tool, ToolGeometry, YieldFunction,
 };
 use serde_json::Value;
 
@@ -95,7 +96,7 @@ pub fn expected_example() -> Project {
         ],
         boundary: Boundary { clamp: Clamp::All },
         forming: Forming {
-            end_time: Some(0.012),
+            end_time: EndTime::At(0.012),
             time_step_factor: 0.8,
             thickness_integration_points: 5,
             hourglass: Hourglass {
@@ -141,4 +142,83 @@ pub fn prescribed(project: &mut Project, index: usize) -> &mut PrescribedMotion 
         Motion::Prescribed(motion) => motion,
         Motion::Fixed => panic!("tool {index} is fixed"),
     }
+}
+
+/// The example with the other kind of each choice that has f64 fields: a rectangle and
+/// Swift's law, both valid.
+pub fn rectangle_and_swift() -> Project {
+    let mut project = example();
+    project.blank.shape = BlankShape::Rectangle {
+        corner: [-60.0, -40.0],
+        width: 120.0,
+        height: 80.0,
+    };
+    project.material.hardening = Hardening::Swift {
+        k: 550.0,
+        eps0: 0.01,
+        n: 0.22,
+    };
+    project
+}
+
+/// Every f64 field of `project`, in document order.
+pub fn f64_fields(project: &mut Project) -> Vec<&mut f64> {
+    let mut fields: Vec<&mut f64> = Vec::new();
+    let Project {
+        blank,
+        material,
+        tools,
+        boundary: _,
+        forming,
+    } = project;
+    match &mut blank.shape {
+        BlankShape::Rectangle {
+            corner,
+            width,
+            height,
+        } => {
+            fields.extend(corner.iter_mut());
+            fields.push(width);
+            fields.push(height);
+        }
+        BlankShape::Circle { centre, radius } => {
+            fields.extend(centre.iter_mut());
+            fields.push(radius);
+        }
+    }
+    fields.push(&mut blank.z);
+    fields.push(&mut blank.thickness);
+    fields.push(&mut blank.element_size);
+    fields.push(&mut material.density);
+    fields.push(&mut material.youngs_modulus);
+    fields.push(&mut material.poissons_ratio);
+    match &mut material.hardening {
+        Hardening::Table { points } => {
+            for (strain, stress) in points.iter_mut() {
+                fields.push(strain);
+                fields.push(stress);
+            }
+        }
+        Hardening::Swift { k, eps0, n } => {
+            fields.push(k);
+            fields.push(eps0);
+            fields.push(n);
+        }
+    }
+    for tool in tools.iter_mut() {
+        if let Motion::Prescribed(motion) = &mut tool.motion {
+            fields.extend(motion.axis.iter_mut());
+            fields.push(&mut motion.stroke);
+            fields.push(&mut motion.speed);
+            fields.push(&mut motion.ramp_time);
+        }
+    }
+    if let EndTime::At(end_time) = &mut forming.end_time {
+        fields.push(end_time);
+    }
+    fields.push(&mut forming.time_step_factor);
+    fields.push(&mut forming.hourglass.membrane);
+    fields.push(&mut forming.hourglass.bending);
+    fields.push(&mut forming.hourglass.transverse);
+    fields
 }

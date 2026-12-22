@@ -2,21 +2,21 @@
 
 use crate::json::{self, Json, Number};
 use crate::project::{
-    Blank, BlankShape, Forming, Hardening, Material, Motion, Project, Tool, ToolGeometry,
+    Blank, BlankShape, EndTime, Forming, Hardening, Material, Motion, Project, Tool, ToolGeometry,
     YieldFunction,
 };
-use crate::read::Named;
+use crate::read::{END_OF_LAST_MOTION, Named};
 
 impl Project {
     /// The text of a `formsim-project.json` file: every field, defaults included, in a fixed
     /// order, with two spaces of indentation, `\n` line ends and a final newline.
     ///
     /// Writing every default means that changing a default later does not change what an
-    /// existing file means. The end time written is [`Project::end_time`]; the field is left
-    /// out only when that is `None`, and reading the file gives `None` again. Numbers are
-    /// written in the shortest form that reads back to the same f64. JSON has no NaN or
-    /// infinity: such a number is written as `null`, which [`Project::from_json`] rejects, so
-    /// validate a project before writing it.
+    /// existing file means. The end time is written as it is held: the rule
+    /// `"end_of_last_motion"`, or the time given. Numbers are written in the shortest form
+    /// that reads back to the same f64. JSON has no NaN or infinity: such a number is written
+    /// as `null`, which [`Project::from_json`] rejects, so validate a project before writing
+    /// it.
     pub fn to_json(&self) -> String {
         json::write(&object(vec![
             ("format", string(Project::FORMAT)),
@@ -28,7 +28,7 @@ impl Project {
                 "boundary",
                 object(vec![("clamp", string(self.boundary.clamp.name()))]),
             ),
-            ("forming", forming(&self.forming, self.end_time())),
+            ("forming", forming(&self.forming)),
         ]))
     }
 }
@@ -119,31 +119,29 @@ fn tool(tool: &Tool) -> Json {
     ])
 }
 
-/// The settings, with `end_time` as the end time when there is one.
-fn forming(forming: &Forming, end_time: Option<f64>) -> Json {
+fn forming(forming: &Forming) -> Json {
+    let end_time = match forming.end_time {
+        EndTime::EndOfLastMotion => string(END_OF_LAST_MOTION),
+        EndTime::At(time) => number(time),
+    };
     let hourglass = &forming.hourglass;
-    let end_time = end_time.map(|end_time| ("end_time", number(end_time)));
-    object(
-        end_time
-            .into_iter()
-            .chain([
-                ("time_step_factor", number(forming.time_step_factor)),
-                (
-                    "thickness_integration_points",
-                    count(forming.thickness_integration_points),
-                ),
-                (
-                    "hourglass",
-                    object(vec![
-                        ("membrane", number(hourglass.membrane)),
-                        ("bending", number(hourglass.bending)),
-                        ("transverse", number(hourglass.transverse)),
-                    ]),
-                ),
-                ("output_states", count(forming.output_states)),
-            ])
-            .collect(),
-    )
+    object(vec![
+        ("end_time", end_time),
+        ("time_step_factor", number(forming.time_step_factor)),
+        (
+            "thickness_integration_points",
+            count(forming.thickness_integration_points),
+        ),
+        (
+            "hourglass",
+            object(vec![
+                ("membrane", number(hourglass.membrane)),
+                ("bending", number(hourglass.bending)),
+                ("transverse", number(hourglass.transverse)),
+            ]),
+        ),
+        ("output_states", count(forming.output_states)),
+    ])
 }
 
 fn object(members: Vec<(&str, Json)>) -> Json {

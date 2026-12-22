@@ -5,8 +5,8 @@ mod common;
 
 use common::{edited, example, example_text, object_at};
 use formsim_model::{
-    BlankShape, Clamp, Expected, Forming, Hardening, Hourglass, Motion, PrescribedMotion, Project,
-    ReadError,
+    BlankShape, Clamp, EndTime, Expected, Forming, Hardening, Hourglass, Motion, PrescribedMotion,
+    Project, ReadError,
 };
 use serde_json::{Value, json};
 
@@ -227,29 +227,151 @@ fn unknown_field_at_every_level_is_rejected_with_its_path() {
     }
 }
 
-/// A field of another kind of the same choice is unknown in this kind.
+fn another_kind(
+    path: &str,
+    choice: &'static str,
+    kind: &'static str,
+    field: &'static str,
+    kinds: &[&'static str],
+) -> ReadError {
+    ReadError::FieldOfAnotherKind {
+        path: path.to_owned(),
+        choice,
+        kind,
+        field,
+        kinds: kinds.to_vec(),
+    }
+}
+
+/// A field that another kind of the same choice has is reported with the object's kind and
+/// the kinds that have the field, not as a field that version 0 does not have.
 #[test]
-fn field_of_another_kind_is_unknown() {
-    let cases: [(&str, &str, Value); 6] = [
-        ("/blank/shape", "width", json!(100.0)),
-        ("/material/hardening", "k", json!(550.0)),
-        ("/tools/1/motion", "axis", json!([0.0, 0.0, 1.0])),
-        ("/tools/1/motion", "stroke", json!(10.0)),
-        ("/tools/0/motion", "type", json!("fixed")),
-        ("/material/yield_function", "r0", json!(1.0)),
+fn field_of_another_kind_names_the_kinds_that_have_it() {
+    let cases: Vec<(bool, &str, &str, Value, ReadError)> = vec![
+        (
+            false,
+            "/blank/shape",
+            "width",
+            json!(100.0),
+            another_kind(
+                "/blank/shape/width",
+                "shape",
+                "circle",
+                "width",
+                &["rectangle"],
+            ),
+        ),
+        (
+            true,
+            "/blank/shape",
+            "radius",
+            json!(50.0),
+            another_kind(
+                "/blank/shape/radius",
+                "shape",
+                "rectangle",
+                "radius",
+                &["circle"],
+            ),
+        ),
+        (
+            false,
+            "/material/hardening",
+            "k",
+            json!(550.0),
+            another_kind(
+                "/material/hardening/k",
+                "hardening",
+                "table",
+                "k",
+                &["swift"],
+            ),
+        ),
+        (
+            true,
+            "/material/hardening",
+            "points",
+            json!([[0.0, 300.0], [0.1, 400.0]]),
+            another_kind(
+                "/material/hardening/points",
+                "hardening",
+                "swift",
+                "points",
+                &["table"],
+            ),
+        ),
+        (
+            false,
+            "/tools/1/motion",
+            "axis",
+            json!([0.0, 0.0, 1.0]),
+            another_kind(
+                "/tools/1/motion/axis",
+                "motion",
+                "fixed",
+                "axis",
+                &["prescribed"],
+            ),
+        ),
+        (
+            false,
+            "/tools/1/motion",
+            "stroke",
+            json!(10.0),
+            another_kind(
+                "/tools/1/motion/stroke",
+                "motion",
+                "fixed",
+                "stroke",
+                &["prescribed"],
+            ),
+        ),
+        // A prescribed motion changed to fixed: its first field in document order, the axis.
+        (
+            false,
+            "/tools/0/motion",
+            "type",
+            json!("fixed"),
+            another_kind(
+                "/tools/0/motion/axis",
+                "motion",
+                "fixed",
+                "axis",
+                &["prescribed"],
+            ),
+        ),
+        // No kind of yield function has r0.
+        (
+            false,
+            "/material/yield_function",
+            "r0",
+            json!(1.0),
+            ReadError::UnknownField {
+                path: "/material/yield_function/r0".to_owned(),
+            },
+        ),
     ];
-    for (level, field, field_value) in cases {
+    for (kinds, level, field, field_value, expected) in cases {
         let text = edited(|value| {
+            if kinds {
+                other_kinds(value);
+            }
             object_at(value, level).insert(field.into(), field_value.clone());
         });
-        let expected = if field == "type" {
-            // A fixed motion has no axis: the prescribed motion's fields become unknown.
-            "/tools/0/motion/axis".to_owned()
-        } else {
-            format!("{level}/{field}")
-        };
-        assert_eq!(read(&text), Err(ReadError::UnknownField { path: expected }));
+        assert_eq!(read(&text), Err(expected));
     }
+    assert_eq!(
+        another_kind(
+            "/tools/1/motion/axis",
+            "motion",
+            "fixed",
+            "axis",
+            &["prescribed"]
+        )
+        .to_string(),
+        "/tools/1/motion/axis: a \"fixed\" motion has no field \"axis\"; a \"prescribed\" \
+         motion has. Fix: remove it, or set \"type\" to \"prescribed\""
+    );
 }
 
 /// A misspelt field is reported as unknown, not the real field as missing.
@@ -569,8 +691,22 @@ fn wrong_type_names_the_path_what_was_expected_and_what_was_found() {
             "/forming",
             "end_time",
             json!("auto"),
-            Expected::Number,
+            Expected::NumberOr(&["end_of_last_motion"]),
             "\"auto\"",
+        ),
+        (
+            "/forming",
+            "end_time",
+            json!("End_of_last_motion"),
+            Expected::NumberOr(&["end_of_last_motion"]),
+            "\"End_of_last_motion\"",
+        ),
+        (
+            "/forming",
+            "end_time",
+            json!(null),
+            Expected::NumberOr(&["end_of_last_motion"]),
+            "null",
         ),
         (
             "/forming",
@@ -721,6 +857,10 @@ fn expected_names_read_as_a_list() {
         Expected::OneOf(&["table", "swift"]).to_string(),
         "\"table\" or \"swift\""
     );
+    assert_eq!(
+        Expected::NumberOr(&["end_of_last_motion"]).to_string(),
+        "a number or \"end_of_last_motion\""
+    );
 }
 
 // --- Syntax ---
@@ -736,6 +876,47 @@ fn syntax_error_gives_line_and_column() {
     };
     assert_eq!((line, column), (4, 3));
     assert!(error.to_string().contains("line 4, column 3"));
+}
+
+/// The column counts characters, as an editor does, not bytes: å, Å, Ä and Ö take two bytes
+/// each in UTF-8. The `x` after the name is the 33rd character of line 33.
+#[test]
+fn syntax_error_column_counts_characters() {
+    let text = example_text().replacen("\"Dome punch\",", "\"Plåthållare ÅÄÖ\" x,", 1);
+    let error = read(&text).unwrap_err();
+    let ReadError::Syntax { line, column, .. } = error else {
+        panic!("not a syntax error: {error:?}")
+    };
+    assert_eq!((line, column), (33, 33));
+}
+
+/// The end of a text that ends with a line break is on the empty last line, at column 1.
+#[test]
+fn syntax_error_at_the_end_after_a_line_break_is_at_column_1() {
+    let error = read("{\n").unwrap_err();
+    let ReadError::Syntax { line, column, .. } = error else {
+        panic!("not a syntax error: {error:?}")
+    };
+    assert_eq!((line, column), (2, 1));
+}
+
+/// A count or a version written as 24.0 or 0.0 is a whole number in value, so the message
+/// says how to write it.
+#[test]
+fn whole_numbers_with_a_decimal_point_are_explained() {
+    let count = edited(|value| {
+        object_at(value, "/forming").insert("output_states".into(), json!(24.0));
+    });
+    let version = edited(|value| {
+        object_at(value, "").insert("version".into(), json!(0.0));
+    });
+    for text in [count, version] {
+        let message = read(&text).unwrap_err().to_string();
+        assert!(
+            message.contains("written without a decimal point or exponent"),
+            "{message}"
+        );
+    }
 }
 
 #[test]
@@ -825,7 +1006,7 @@ fn minimal_motions() -> [PrescribedMotion; 2] {
 /// Verifies FS-101 AC #5: a project that omits every optional field reads with SPEC.md's
 /// defaults (time-step factor 0.9, NIP 7, hourglass coefficients 0.05, the tool speed
 /// 2000 mm/s), ADR-0009's ramp time (1 ms) and number of output states (20), and the end
-/// time at the end of the last motion, the largest S/V + tr.
+/// time at the end of the last motion, the largest S/V + tr, kept as the rule.
 #[test]
 fn omitted_optional_fields_read_with_their_defaults() {
     let project = read(MINIMAL).expect("the minimal project reads");
@@ -847,7 +1028,7 @@ fn omitted_optional_fields_read_with_their_defaults() {
     );
     assert_eq!(forming.output_states, 20);
     // The punch's motion ends last: S/V + tr = 20/2000 + 0.001 s.
-    assert_eq!(forming.end_time, Some(20.0 / 2000.0 + 1.0e-3));
+    assert_eq!(forming.end_time, EndTime::EndOfLastMotion);
     assert_eq!(project.end_time(), Some(20.0 / 2000.0 + 1.0e-3));
 
     // The required fields read as given; integers read as numbers.
@@ -879,7 +1060,7 @@ fn default_constants_are_specs_defaults() {
     assert_eq!(
         Forming::default(),
         Forming {
-            end_time: None,
+            end_time: EndTime::EndOfLastMotion,
             time_step_factor: 0.9,
             thickness_integration_points: 7,
             hourglass: Hourglass {
@@ -908,7 +1089,10 @@ fn omitted_optional_fields_are_written() {
         assert_eq!(number(&format!("/tools/{tool}/motion/speed")), 2000.0);
         assert_eq!(number(&format!("/tools/{tool}/motion/ramp_time")), 1.0e-3);
     }
-    assert_eq!(number("/forming/end_time"), 20.0 / 2000.0 + 1.0e-3);
+    assert_eq!(
+        value.pointer("/forming/end_time"),
+        Some(&json!("end_of_last_motion"))
+    );
     assert_eq!(number("/forming/time_step_factor"), 0.9);
     assert_eq!(number("/forming/thickness_integration_points"), 7.0);
     assert_eq!(number("/forming/hourglass/membrane"), 0.05);
@@ -933,7 +1117,38 @@ fn default_end_time_is_the_largest_motion_end_in_any_order() {
         1,
     );
     let project = read(&text).expect("the project reads");
-    assert_eq!(project.forming.end_time, Some(30.0 / 1000.0 + 0.004));
+    assert_eq!(project.forming.end_time, EndTime::EndOfLastMotion);
+    assert_eq!(project.end_time(), Some(30.0 / 1000.0 + 0.004));
+}
+
+/// The end of the last motion reads the same from the rule written out and from an omitted
+/// field, and both write the rule.
+#[test]
+fn end_of_last_motion_reads_from_the_rule_or_an_omitted_field() {
+    let with_rule = MINIMAL.replacen(
+        "\"boundary\": {\"clamp\": \"translations\"}",
+        "\"boundary\": {\"clamp\": \"translations\"},\n  \"forming\": {\"end_time\": \"end_of_last_motion\"}",
+        1,
+    );
+    let project = read(&with_rule).expect("the project reads");
+    assert_eq!(project.forming.end_time, EndTime::EndOfLastMotion);
+    assert_eq!(Ok(&project), read(MINIMAL).as_ref());
+    assert!(
+        project
+            .to_json()
+            .contains("\"end_time\": \"end_of_last_motion\",")
+    );
+}
+
+/// A script that changes a stroke in a saved file changes the end of the last motion: the
+/// file holds the rule, not the time it gave before.
+#[test]
+fn end_of_last_motion_follows_a_stroke_changed_in_the_file() {
+    let saved = read(MINIMAL).expect("the project reads").to_json();
+    assert_eq!(saved.matches("\"stroke\": 20.0,").count(), 1, "{saved}");
+    let edited_by_a_script = saved.replacen("\"stroke\": 20.0,", "\"stroke\": 40.0,", 1);
+    let project = read(&edited_by_a_script).expect("the edited file reads");
+    assert_eq!(project.end_time(), Some(40.0 / 2000.0 + 1.0e-3));
 }
 
 #[test]
@@ -960,9 +1175,10 @@ fn empty_forming_and_hourglass_objects_read_with_their_defaults() {
 }
 
 /// With no tool that moves, or a motion that breaks a rule, there is no end of the last
-/// motion: the end time stays None, and the written file leaves it out.
+/// motion: `end_time()` is None, and the project keeps the rule, which the written file
+/// holds and reads back.
 #[test]
-fn end_time_stays_none_when_no_motion_ends() {
+fn end_time_is_none_when_no_motion_ends() {
     let all_fixed = MINIMAL
         .replace(
             "{\"type\": \"prescribed\", \"axis\": [0, 0, 1], \"stroke\": 20}",
@@ -975,10 +1191,13 @@ fn end_time_stays_none_when_no_motion_ends() {
     let zero_speed = MINIMAL.replacen("\"stroke\": 2}", "\"stroke\": 2, \"speed\": 0}", 1);
     for text in [all_fixed, zero_speed] {
         let project = read(&text).expect("the project reads");
-        assert_eq!(project.forming.end_time, None);
+        assert_eq!(project.forming.end_time, EndTime::EndOfLastMotion);
         assert_eq!(project.end_time(), None);
         let written = project.to_json();
-        assert!(!written.contains("end_time"), "{written}");
+        assert!(
+            written.contains("\"end_time\": \"end_of_last_motion\","),
+            "{written}"
+        );
         assert_eq!(read(&written), Ok(project));
     }
 }

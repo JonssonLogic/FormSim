@@ -3,11 +3,14 @@
 
 mod common;
 
-use common::{example, example_text, expected_example, prescribed};
+use common::{
+    example, example_text, expected_example, f64_fields, prescribed, rectangle_and_swift,
+};
 use formsim_core::testing::SplitMix64;
 use formsim_model::{
-    BlankShape, Clamp, Hardening, LengthUnit, Motion, Project, Role, ToolGeometry,
+    BlankShape, Clamp, EndTime, Hardening, LengthUnit, Motion, Project, Role, ToolGeometry,
 };
+use serde_json::{Value, json};
 
 /// Verifies R-API-02: the example, which sets every field, reads to the value its text
 /// documents.
@@ -45,68 +48,6 @@ fn written_text_ends_with_one_newline_and_has_no_carriage_returns() {
     assert!(!written.contains('\r'));
 }
 
-/// Every f64 field of `project`, in document order.
-fn f64_fields(project: &mut Project) -> Vec<&mut f64> {
-    let mut fields: Vec<&mut f64> = Vec::new();
-    let Project {
-        blank,
-        material,
-        tools,
-        boundary: _,
-        forming,
-    } = project;
-    match &mut blank.shape {
-        BlankShape::Rectangle {
-            corner,
-            width,
-            height,
-        } => {
-            fields.extend(corner.iter_mut());
-            fields.push(width);
-            fields.push(height);
-        }
-        BlankShape::Circle { centre, radius } => {
-            fields.extend(centre.iter_mut());
-            fields.push(radius);
-        }
-    }
-    fields.push(&mut blank.z);
-    fields.push(&mut blank.thickness);
-    fields.push(&mut blank.element_size);
-    fields.push(&mut material.density);
-    fields.push(&mut material.youngs_modulus);
-    fields.push(&mut material.poissons_ratio);
-    match &mut material.hardening {
-        Hardening::Table { points } => {
-            for (strain, stress) in points.iter_mut() {
-                fields.push(strain);
-                fields.push(stress);
-            }
-        }
-        Hardening::Swift { k, eps0, n } => {
-            fields.push(k);
-            fields.push(eps0);
-            fields.push(n);
-        }
-    }
-    for tool in tools.iter_mut() {
-        if let Motion::Prescribed(motion) = &mut tool.motion {
-            fields.extend(motion.axis.iter_mut());
-            fields.push(&mut motion.stroke);
-            fields.push(&mut motion.speed);
-            fields.push(&mut motion.ramp_time);
-        }
-    }
-    if let Some(end_time) = &mut forming.end_time {
-        fields.push(end_time);
-    }
-    fields.push(&mut forming.time_step_factor);
-    fields.push(&mut forming.hourglass.membrane);
-    fields.push(&mut forming.hourglass.bending);
-    fields.push(&mut forming.hourglass.transverse);
-    fields
-}
-
 fn bits(project: &mut Project) -> Vec<u64> {
     f64_fields(project)
         .into_iter()
@@ -117,7 +58,8 @@ fn bits(project: &mut Project) -> Vec<u64> {
 /// Verifies FS-101 AC #2: 1000 random values (SplitMix64, seed 1) over magnitudes from
 /// 1e-300 to 1e300, with random signs, plus 0.1, 7.85e-9 and 5e-324, placed in the example's
 /// f64 fields, survive writing and reading bit for bit. So do the edges -0.0, the smallest
-/// normal and the largest finite f64.
+/// normal and the largest finite f64. The same values in the fields of the other kinds, a
+/// rectangle and Swift's law, survive too.
 #[test]
 fn f64_values_survive_writing_and_reading_bit_for_bit() {
     let mut rng = SplitMix64::new(1);
@@ -133,19 +75,22 @@ fn f64_values_survive_writing_and_reading_bit_for_bit() {
         .collect();
     values.extend([0.1, 7.85e-9, 5e-324, -0.0, f64::MIN_POSITIVE, f64::MAX]);
 
-    let per_project = f64_fields(&mut example()).len();
-    assert_eq!(per_project, 34, "the example's f64 fields");
-    let mut placed = 0;
-    for chunk in values.chunks(per_project) {
-        let mut project = example();
-        for (field, &value) in f64_fields(&mut project).into_iter().zip(chunk) {
-            *field = value;
+    let projects: [(fn() -> Project, usize); 2] = [(example, 34), (rectangle_and_swift, 30)];
+    for (project_of, fields) in projects {
+        let per_project = f64_fields(&mut project_of()).len();
+        assert_eq!(per_project, fields, "the f64 fields");
+        let mut placed = 0;
+        for chunk in values.chunks(per_project) {
+            let mut project = project_of();
+            for (field, &value) in f64_fields(&mut project).into_iter().zip(chunk) {
+                *field = value;
+            }
+            let mut reread = Project::from_json(&project.to_json()).expect("the project reads");
+            assert_eq!(bits(&mut reread), bits(&mut project));
+            placed += chunk.len();
         }
-        let mut reread = Project::from_json(&project.to_json()).expect("the project reads");
-        assert_eq!(bits(&mut reread), bits(&mut project));
-        placed += chunk.len();
+        assert_eq!(placed, 1006);
     }
-    assert_eq!(placed, 1006);
 }
 
 /// Each choice between kinds, and each value of each name, reads back as written.
@@ -195,7 +140,13 @@ fn every_choice_round_trips() {
     for tool in &mut all_fixed.tools {
         tool.motion = Motion::Fixed;
     }
-    projects.push(all_fixed);
+    projects.push(all_fixed.clone());
+
+    // The end of the last motion, also where no tool moves, which validate() reports.
+    for mut project in [example(), all_fixed] {
+        project.forming.end_time = EndTime::EndOfLastMotion;
+        projects.push(project);
+    }
 
     let mut ramps_off = example();
     prescribed(&mut ramps_off, 0).ramp_time = 0.0;
@@ -210,20 +161,34 @@ fn every_choice_round_trips() {
     }
 }
 
-/// A project built in code has no end time (`Forming::default`): `to_json` writes the end of
-/// the last motion, the largest S/V + tr, here the punch's 20/2000 + 0.001 s.
+/// The end of the last motion, which a project built in code has (`Forming::default`), is
+/// written as the rule, not as a time: the project reads back equal, and its end follows a
+/// change of a motion made after saving (ADR-0009).
 #[test]
-fn end_time_left_out_is_written_as_the_end_of_the_last_motion() {
+fn end_of_last_motion_is_written_as_the_rule_and_follows_the_motions() {
     let mut project = example();
-    project.forming.end_time = None;
-    let written: serde_json::Value =
-        serde_json::from_str(&project.to_json()).expect("the written text is JSON");
+    project.forming.end_time = EndTime::EndOfLastMotion;
+    let written = project.to_json();
+    let value: Value = serde_json::from_str(&written).expect("the written text is JSON");
     assert_eq!(
-        written
-            .pointer("/forming/end_time")
-            .and_then(serde_json::Value::as_f64),
-        Some(20.0 / 2000.0 + 0.001)
+        value.pointer("/forming/end_time"),
+        Some(&json!("end_of_last_motion"))
     );
+    assert!(
+        written.contains("\n    \"end_time\": \"end_of_last_motion\",\n"),
+        "{written}"
+    );
+
+    let mut reread = Project::from_json(&written).expect("the written project reads");
+    assert_eq!(reread, project);
+    assert_eq!(reread.to_json(), written);
+    // The punch ends last: 20/2000 + 0.001 s. With twice the stroke it ends at
+    // 40/2000 + 0.001 s.
+    assert_eq!(reread.end_time(), Some(20.0 / 2000.0 + 0.001));
+    prescribed(&mut reread, 0).stroke = 40.0;
+    assert_eq!(reread.end_time(), Some(40.0 / 2000.0 + 0.001));
+    let saved_again = Project::from_json(&reread.to_json()).expect("reads");
+    assert_eq!(saved_again.end_time(), Some(40.0 / 2000.0 + 0.001));
 }
 
 #[test]

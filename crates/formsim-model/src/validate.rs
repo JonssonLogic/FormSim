@@ -4,15 +4,17 @@ use std::fmt;
 
 use crate::json::Pointer;
 use crate::project::{
-    Blank, BlankShape, Forming, Hardening, Hourglass, Material, Motion, PrescribedMotion, Project,
-    Tool,
+    Blank, BlankShape, EndTime, Forming, Hardening, Hourglass, Material, Motion, PrescribedMotion,
+    Project, Tool,
 };
 
 /// A broken rule: where it is and what it is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Problem {
     /// The JSON pointer (RFC 6901) of the field, such as `/tools/1/motion/stroke`, as the
-    /// field appears in the file that [`Project::to_json`] writes.
+    /// field appears in the file that [`Project::to_json`] writes, which writes every field.
+    /// A rule on a whole object or array has the object's or the array's field, such as
+    /// `/tools/1/motion` for the end of a motion.
     pub path: String,
     /// The rule broken, with the values involved.
     pub kind: ProblemKind,
@@ -26,7 +28,7 @@ pub struct Problem {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ProblemKind {
     /// A number is NaN or infinite. JSON cannot hold such numbers, so only a project built or
-    /// changed in memory has them.
+    /// changed in memory has them; no rule computes one from finite values.
     NotFinite {
         /// The number.
         value: f64,
@@ -140,7 +142,20 @@ pub enum ProblemKind {
         /// tr.
         ramp_time: f64,
     },
-    /// No end time is given and no tool moves.
+    /// A motion's end T = S/V + tr, evaluated as written, is not a finite number greater than
+    /// 0: S/V + tr overflows, or S/V underflows to 0 with tr = 0
+    /// (docs/theory/explicit.md#tool-motion).
+    MotionEndOutOfRange {
+        /// S.
+        stroke: f64,
+        /// V.
+        speed: f64,
+        /// tr.
+        ramp_time: f64,
+        /// T: infinite, or 0.
+        end: f64,
+    },
+    /// The end time is the end of the last motion, but no tool moves.
     EndTimeRequired,
     /// The end time is not greater than 0.
     EndTimeNotPositive {
@@ -171,8 +186,10 @@ impl Project {
     ///
     /// Each rule of ADR-0009 is checked on its own value, so that one invalid value gives one
     /// problem: a number that is not finite gives [`ProblemKind::NotFinite`] and no other
-    /// problem, and a rule that combines values (S ≥ V·tr, the order of a table's points) is
-    /// checked only on values that pass their own rules.
+    /// problem, and a rule that combines values (S ≥ V·tr, a motion's end, the order of a
+    /// table's points) is checked only on values that pass their own rules. A motion's end
+    /// T = S/V + tr is checked only when S ≥ V·tr holds, and comes after the motion's
+    /// fields, from which it is computed.
     pub fn validate(&self) -> Vec<Problem> {
         let mut checks = Checks::default();
         let root = Pointer::root();
@@ -393,7 +410,8 @@ impl Checks {
         }
     }
 
-    /// The motion's rules (docs/theory/explicit.md#tool-motion).
+    /// The motion's rules (docs/theory/explicit.md#tool-motion): the axis, then S, V and tr,
+    /// then S ≥ V·tr, and last the end T = S/V + tr, which is reported at the motion.
     fn motion(&mut self, motion: &PrescribedMotion, path: &Pointer) {
         let axis = path.key("axis");
         if self.all_finite(&axis, &motion.axis) && motion.axis.iter().all(|&c| c == 0.0) {
@@ -412,8 +430,11 @@ impl Checks {
             |ramp_time| ramp_time >= 0.0,
             |ramp_time| ProblemKind::RampTimeNegative { ramp_time },
         );
+        if !(stroke && speed && ramp_time) {
+            return;
+        }
         // S ≥ V·tr, evaluated as written; the values are finite here, so `<` is its negation.
-        if stroke && speed && ramp_time && motion.stroke < motion.speed * motion.ramp_time {
+        if motion.stroke < motion.speed * motion.ramp_time {
             self.report(
                 &ramp_time_path,
                 ProblemKind::StrokeShorterThanRamps {
@@ -422,24 +443,39 @@ impl Checks {
                     ramp_time: motion.ramp_time,
                 },
             );
+        } else if !motion.has_valid_end() {
+            self.report(
+                path,
+                ProblemKind::MotionEndOutOfRange {
+                    stroke: motion.stroke,
+                    speed: motion.speed,
+                    ramp_time: motion.ramp_time,
+                    end: motion.end(),
+                },
+            );
         }
     }
 
     fn forming(&mut self, project: &Project, path: &Pointer) {
         let forming: &Forming = &project.forming;
         let end_time = path.key("end_time");
-        match project.end_time() {
-            Some(t) => {
-                self.number(&end_time, t, positive, |end_time| {
+        match forming.end_time {
+            EndTime::At(time) => {
+                self.number(&end_time, time, positive, |end_time| {
                     ProblemKind::EndTimeNotPositive { end_time }
                 });
             }
-            // A prescribed motion that breaks a rule has its own problem.
-            None if project
-                .tools
-                .iter()
-                .any(|tool| matches!(tool.motion, Motion::Prescribed(_))) => {}
-            None => self.report(&end_time, ProblemKind::EndTimeRequired),
+            // Each prescribed motion's timing rules make its end finite and greater than 0,
+            // so the largest is too, and a motion that breaks them has its own problem.
+            EndTime::EndOfLastMotion => {
+                if !project
+                    .tools
+                    .iter()
+                    .any(|tool| matches!(tool.motion, Motion::Prescribed(_)))
+                {
+                    self.report(&end_time, ProblemKind::EndTimeRequired);
+                }
+            }
         }
         self.number(
             &path.key("time_step_factor"),
@@ -606,14 +642,29 @@ impl fmt::Display for Problem {
                 "shorten the ramp time to at most S/V, lower the speed, or lengthen the stroke"
                     .to_owned(),
             ),
-            K::EndTimeRequired => (
-                "no tool moves, so there is no end of the last motion to take as the end time"
+            K::MotionEndOutOfRange {
+                stroke,
+                speed,
+                ramp_time,
+                end,
+            } => (
+                format!(
+                    "the tool's motion ends at T = S/V + tr = {stroke:?} mm / {speed:?} mm/s + \
+                     {ramp_time:?} s, which is {end:?} s, but T must be finite and greater \
+                     than 0"
+                ),
+                "give the stroke in mm and the speed in mm/s, so that S/V is the time of the \
+                 stroke in s, such as 20.0 mm / 2000.0 mm/s = 0.01 s"
                     .to_owned(),
+            ),
+            K::EndTimeRequired => (
+                "the end time is the end of the last motion, but no tool moves".to_owned(),
                 "give the end time in s, or a prescribed motion to a tool".to_owned(),
             ),
             K::EndTimeNotPositive { end_time } => (
                 format!("the end time is {end_time:?} s, but it must be greater than 0"),
-                "give the end time in s, or leave it out to end with the last motion".to_owned(),
+                "give the end time in s, or \"end_of_last_motion\" to end with the last motion"
+                    .to_owned(),
             ),
             K::TimeStepFactorOutOfRange { factor } => (
                 format!(
