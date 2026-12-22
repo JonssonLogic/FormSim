@@ -262,6 +262,42 @@ fn the_first_difference_is_reported() {
 }
 
 #[test]
+fn a_length_that_differs_is_reported_before_the_values() {
+    // With 2 threads both the length and value 0 differ, [2.0, 2.0] against [1.0]: the length is
+    // reported. A check that compared the values first would report value 0.
+    assert_eq!(
+        check_thread_counts(|| vec![pool_size() as f64; pool_size()]),
+        Err(ThreadMismatch::Length {
+            threads: 2,
+            expected: 1,
+            found: 2
+        })
+    );
+}
+
+#[test]
+fn the_pools_after_the_first_difference_are_not_run() {
+    let sizes = Mutex::new(Vec::new());
+    let result = check_thread_counts(|| {
+        sizes
+            .lock()
+            .expect("no other call panicked")
+            .push(pool_size());
+        vec![if pool_size() == 1 { 0.0 } else { 1.0 }]
+    });
+    assert_eq!(
+        result,
+        Err(ThreadMismatch::Value {
+            threads: 2,
+            index: 0,
+            expected: 0.0,
+            found: 1.0
+        })
+    );
+    assert_eq!(*sizes.lock().expect("no other call panicked"), vec![1, 2]);
+}
+
+#[test]
 fn mismatch_messages_name_the_pool_size_and_the_bits() {
     let message = ThreadMismatch::Value {
         threads: 7,

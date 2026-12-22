@@ -169,8 +169,9 @@ fn round_trips_keep_every_bit_pattern() {
 fn the_dot_product_of_the_vectors_is_the_work() {
     // Stress2::work adds s11·e11 + s22·e22 + s12·g12; the dot product adds the same three
     // products, perhaps in another order. Two orders of summing three products differ by at most
-    // about 6.7e-16 of Σ|products| (FS-017), so criterion 9 allows 1e-15 of it. A halved γ12 or a
-    // swapped order would be off by a whole product.
+    // about 6.7e-16 of Σ|products| (FS-017), so criterion 9 allows 1e-15 of it. A halved γ12
+    // would be off by half the shear product, s12·g12/2, and the components in another order,
+    // for example σ22 paired with ε11, by whole products.
     let mut rng = SplitMix64::new(1);
     for i in 0..100 {
         let s = random_stress(&mut rng);

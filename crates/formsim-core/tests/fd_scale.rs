@@ -65,12 +65,42 @@ fn wrong_sign_jacobian() -> DMatrix<f64> {
 
 #[test]
 fn entry_scale_accepts_the_analytic_jacobian() {
-    // The finite differences of the entries of about 1e-4 are rounded by about 1.2e-8 (FS-017),
-    // well below the allowed 1e-6 + 1e-6·|entry|.
+    // The finite differences of the entries of about 1e-4 are rounded by up to about 1.2e-8
+    // (FS-017). Even their rounding bound ε·|F_i|/h_j, at most 2.7e-7 here, is below the allowed
+    // 1e-6 + 1e-6·|entry|.
     assert_eq!(
         check_jacobian(coupled, &coupled_jacobian(&X), &X, entry(1e-6, 1e-6)),
         Ok(())
     );
+}
+
+#[test]
+fn entry_scale_with_the_default_atol_0_rejects_the_analytic_jacobian() {
+    // With atol 0 an entry of about 1e-4 is allowed rtol·1e-4 = 1e-10, far below the rounding
+    // of the finite differences of such entries, up to about 1.2e-8 (FS-017). This is why Entry
+    // needs an atol.
+    let options = FdOptions {
+        scale: FdScale::Entry,
+        ..FdOptions::default()
+    };
+    let mismatch = check_jacobian(coupled, &coupled_jacobian(&X), &X, options)
+        .expect_err("the rounding of the small entries passed an allowed error of about 1e-10");
+    // A small entry is reported, not a diagonal entry of 1e3.
+    assert!(mismatch.analytic.abs() < 1e-3, "{mismatch:?}");
+}
+
+#[test]
+fn atol_is_the_floor_of_the_entry_scale() {
+    // An entry below about atol/2 passes even with the wrong sign: 4e-7 against −4e-7 is off by
+    // 8e-7, within the allowed 1e-6 + 1e-6·4e-7. (f is linear, so d is 4e-7 up to rounding.)
+    let f = |x: &[f64]| 4e-7 * x[0];
+    assert_eq!(
+        check_gradient(f, &[-4e-7], &[0.0], entry(1e-6, 1e-6)),
+        Ok(())
+    );
+    // 6e-7 against −6e-7 is off by 1.2e-6, above the allowed 1e-6 + 6e-13.
+    let g = |x: &[f64]| 6e-7 * x[0];
+    assert!(check_gradient(g, &[-6e-7], &[0.0], entry(1e-6, 1e-6)).is_err());
 }
 
 #[test]
@@ -257,6 +287,29 @@ fn the_entry_scale_is_the_larger_of_the_analytic_and_finite_difference_values() 
     assert_eq!((mismatch.col, mismatch.allowed), (0, 1.25), "{mismatch:?}");
     let mismatch =
         check_gradient(sum3, &[1.0, 0.4, 1.0], &ZERO3, half).expect_err("an error of 0.6 passed");
+    assert_eq!((mismatch.col, mismatch.allowed), (1, 0.5), "{mismatch:?}");
+}
+
+/// f(x) = −(x0 + x1 + x2). At x = 0 every central difference is exactly −1.
+fn minus_sum3(x: &[f64]) -> f64 {
+    -(x[0] + x[1] + x[2])
+}
+
+#[test]
+fn the_entry_scale_takes_the_magnitudes_of_negative_values() {
+    // The test above with every value negated. The scale is max(|a|, |d|): max(a, d) would be
+    // −1 for every entry here, and a largest value that started from 0 without taking |·| would
+    // stay 0.
+    let half = entry(0.5, 0.0);
+    assert_eq!(
+        check_gradient(minus_sum3, &[-1.9, -0.6, -1.0], &ZERO3, half),
+        Ok(())
+    );
+    let mismatch = check_gradient(minus_sum3, &[-2.5, -1.0, -1.0], &ZERO3, half)
+        .expect_err("an error of 1.5 passed");
+    assert_eq!((mismatch.col, mismatch.allowed), (0, 1.25), "{mismatch:?}");
+    let mismatch = check_gradient(minus_sum3, &[-1.0, -0.4, -1.0], &ZERO3, half)
+        .expect_err("an error of 0.6 passed");
     assert_eq!((mismatch.col, mismatch.allowed), (1, 0.5), "{mismatch:?}");
 }
 

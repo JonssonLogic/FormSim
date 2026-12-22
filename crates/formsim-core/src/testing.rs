@@ -81,14 +81,23 @@ pub enum FdScale {
     /// A value that is not finite is left out of max(|a|, |d|), which is 0 when neither value
     /// is finite, so the allowed error stays finite.
     ///
-    /// atol is not 0 in practice. The rounding error of the central difference at entry
-    /// (i, j) is up to about ε·|f_i|/h_j, with ε = 2.2e-16 and the step h_j: it is set by the
-    /// size of the value f_i, not by the entry, so a small entry of a large value carries a
-    /// rounding error far above rtol·|entry|. For F(x) = (1e3·x0 + 1e-4·x1·x2,
-    /// 1e3·x1 − 1e-4·x0², 1e3·x2 + 1e-4·sin x0) at x = (0.5, −0.3, 1.2) and the default step,
-    /// it is about 1.2e-8 at the entries of about 1e-4, where rtol 1e-6 allows only 1e-10;
-    /// atol 1e-6 covers it and still rejects such an entry with the wrong sign (FS-017). With
-    /// atol 0, an entry whose derivative is 0 passes only when its finite difference is
+    /// `Entry` needs an atol: the default of 0 suits only `Global`. atol has two roles.
+    ///
+    /// - **It covers the error of the finite differences.** That error is set by the size of
+    ///   the value f_i, not by the entry, so a small entry of a large value carries an error far
+    ///   above rtol·|entry|. When f is rounded to about an ulp, the error at entry (i, j) is
+    ///   bounded by about ε·|f_i|/h_j, with ε = 2.2e-16 and the step h_j. For
+    ///   F(x) = (1e3·x0 + 1e-4·x1·x2, 1e3·x1 − 1e-4·x0², 1e3·x2 + 1e-4·sin x0) at
+    ///   x = (0.5, −0.3, 1.2) and the default step, the bound is 7e-8 to 3e-7 at the entries of
+    ///   about 1e-4, and the errors that occur there are up to 1.2e-8, where rtol 1e-6 alone
+    ///   allows 1e-10 (FS-017). When f comes from an iterative solve, such as a return mapping,
+    ///   f_i is only as accurate as the solver's tolerance δ_i, and the error of the finite
+    ///   difference is up to about δ_i/h_j.
+    /// - **It is the floor of the check.** An entry smaller than about atol/2 passes even with
+    ///   the wrong sign. In the example, atol 1e-6 covers the errors and still rejects an entry
+    ///   of 1.2e-4 with the wrong sign.
+    ///
+    /// With atol 0, an entry whose derivative is 0 passes only when its finite difference is
     /// exactly 0.
     Entry,
 }
@@ -103,9 +112,12 @@ pub struct FdOptions {
     /// The relative tolerance, a fraction of the scale: the largest entry of all, or the
     /// entry's own size ([`FdScale`]).
     pub rtol: f64,
-    /// The absolute tolerance.
+    /// The absolute tolerance. Its default of 0 suits [`FdScale::Global`]. [`FdScale::Entry`]
+    /// needs an atol above the error of the finite differences, or it fails correct entries
+    /// that are small next to the values of f.
     pub atol: f64,
-    /// The scale that rtol is a fraction of.
+    /// The scale that rtol is a fraction of. With [`FdScale::Entry`], set
+    /// [`atol`](Self::atol) as well.
     pub scale: FdScale,
 }
 
@@ -382,7 +394,15 @@ const _: () = assert!(THREAD_COUNTS[0] == 1);
 /// The comparison is of bits, not values: −0.0 differs from +0.0, and a NaN equals a NaN only
 /// when their bits are equal. Each pool is built for the call and `f` runs in it through
 /// `install`, never in the global pool, so tests that run at the same time in one process
-/// cannot change each other's pools.
+/// cannot change each other's pools. An empty result passes.
+///
+/// Only the rayon pool that runs `f` changes from one run to the next, so `f` must compute its
+/// result afresh in each call and do its parallel work in that pool. The check passes without
+/// testing:
+///
+/// - a result that `f` caches in its first call, in a `OnceLock` for example;
+/// - work that `f` divides by `std::thread::available_parallelism` instead of by the pool;
+/// - work in a pool that `f` builds itself, or on threads that `f` starts itself.
 ///
 /// ```
 /// use formsim_core::par::ordered_sum;
@@ -447,6 +467,10 @@ fn first_difference(threads: usize, expected: &[f64], found: &[f64]) -> Option<T
 }
 
 /// How a result of [`check_thread_counts`] differs from the 1-thread result.
+///
+/// The derived `PartialEq` compares `expected` and `found` by value: +0.0 equals −0.0, and a
+/// NaN is not equal to itself. A test that checks a `Value` mismatch's bits compares
+/// `expected.to_bits()` and `found.to_bits()`.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum ThreadMismatch {
     /// The result with `threads` threads has another length than the 1-thread result.
