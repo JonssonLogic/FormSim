@@ -5,7 +5,7 @@ status: To Do
 assignee:
   - '@orchestrator'
 created_date: '2026-12-12T12:57:20Z'
-updated_date: '2026-12-12T23:16:56Z'
+updated_date: '2026-12-22T14:09:28Z'
 labels:
   - lane-process
 dependencies: []
@@ -43,4 +43,6 @@ Follow-ups from the review of FS-015 (#8, round 1 verdict), and one from FS-014.
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-13 · Opus 5.5 (orchestrator) · Added criterion 4 from FS-014: the owner added a second ruleset on main without bypass, so workflow.md's Git section, which says only the deny rules stop force pushes, is out of date.
+
+2026-12-22 · Opus 5.5 (orchestrator) · From FS-104's escalation (#13): implementer.md does not say whether a higher tier that takes over a branch rewrites the pull-request body (Plan, Handoff) or only adds a round comment. The tier-A implementer updated the body. Say which in 'Fix rounds'.
 <!-- SECTION:NOTES:END -->
