@@ -12,5 +12,12 @@ publish.workspace = true
 formsim-core = { path = "../formsim-core" }
 thiserror.workspace = true
 
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "return_mapping"
+harness = false
+
 [lints]
 workspace = true

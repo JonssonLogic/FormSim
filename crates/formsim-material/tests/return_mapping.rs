@@ -177,7 +177,6 @@ fn run(case: &Case) -> Update {
 ///
 /// Verifies R-MAT-01 and R-MAT-02.
 #[test]
-#[ignore = "FS-104"]
 fn cases_a_to_f_match_the_reference_values() {
     for case in &CASES {
         let update = run(case);
@@ -211,7 +210,6 @@ fn cases_a_to_f_match_the_reference_values() {
 /// Every plastic case ends on the yield surface of the new ε̄p, with σy computed here, apart
 /// from the material; ε̄pn+1 is the sum ε̄pn + Δε̄p; only case E reports beyond_table.
 #[test]
-#[ignore = "FS-104"]
 fn plastic_cases_end_on_the_yield_surface_of_the_new_plastic_strain() {
     for case in CASES.iter().filter(|case| case.d_gamma > 0.0) {
         let update = run(case);
@@ -248,7 +246,6 @@ fn plastic_cases_end_on_the_yield_surface_of_the_new_plastic_strain() {
 /// Case D's trial stress lies above σy(0) = 300 MPa but below σy(0.03) = 370 MPa: a yield
 /// check against the hardening at ε̄p = 0 makes it plastic.
 #[test]
-#[ignore = "FS-104"]
 fn the_yield_check_uses_the_hardening_at_the_start_of_the_step() {
     let case = &CASES[3];
     let trial = state(case.stress_ref, 0.0).stress.von_mises();
@@ -265,7 +262,6 @@ fn the_yield_check_uses_the_hardening_at_the_start_of_the_step() {
 /// step F(0) is about 3 times the corrector's convergence threshold 1e-12·σy²/3, so the
 /// corrector must still iterate.
 #[test]
-#[ignore = "FS-104"]
 fn the_yield_check_has_no_tolerance() {
     let start = state([300.0, 0.0, 0.0], 0.0);
     for d11 in [1e-12, 2.5e-15] {
@@ -288,7 +284,6 @@ fn the_yield_check_has_no_tolerance() {
 /// between the two segments and does not converge in 50 iterations. The bracketed iteration
 /// converges on the steep segment, at ε̄pn+1 ≈ 0.0221. The reference is the table itself.
 #[test]
-#[ignore = "FS-104"]
 fn the_bracket_keeps_newton_converging_at_a_kink_of_the_table() {
     let points = [
         (0.0, 250.0),
@@ -317,7 +312,6 @@ fn the_bracket_keeps_newton_converging_at_a_kink_of_the_table() {
 /// On the yield surface (σ̄ = σy(ε̄pn) exactly, at table points), a zero increment changes
 /// nothing.
 #[test]
-#[ignore = "FS-104"]
 fn on_the_yield_surface_a_zero_increment_stays_elastic() {
     let material = with_table(TABLE.to_vec());
     for start in [
@@ -345,7 +339,6 @@ fn on_the_yield_surface_a_zero_increment_stays_elastic() {
 /// with C Δε = (−22.4609375, −6.2890625, 0) MPa for Δε = (−1e-4, 0, 0) and
 /// (−28.75, −28.75, 0) MPa for (−1e-4, −1e-4, 0).
 #[test]
-#[ignore = "FS-104"]
 fn unloading_from_the_yield_surface_is_elastic() {
     let material = with_table(TABLE.to_vec());
     let cases = [
@@ -378,7 +371,6 @@ fn unloading_from_the_yield_surface_is_elastic() {
 /// An elastic step reports `beyond_table` for its ε̄p, which is ε̄pn: true past the table's
 /// last point (0.2), false at that point itself.
 #[test]
-#[ignore = "FS-104"]
 fn an_elastic_step_reports_beyond_table_for_its_plastic_strain() {
     let material = with_table(TABLE.to_vec());
     for (eps_p, beyond) in [(0.25, true), (0.2, false)] {
@@ -397,7 +389,6 @@ fn an_elastic_step_reports_beyond_table_for_its_plastic_strain() {
 /// new state is admissible, ends on the yield surface after a plastic step, and ε̄p never
 /// decreases.
 #[test]
-#[ignore = "FS-104"]
 fn random_steps_on_the_bh250_curve_converge_and_stay_admissible() {
     let points = common::bh250();
     let material = with_table(points.clone());
@@ -459,7 +450,6 @@ fn random_steps_on_the_bh250_curve_converge_and_stay_admissible() {
 /// A NaN or infinite component of the state or of the increment gives NotFinite with the
 /// input, bit for bit, never a result.
 #[test]
-#[ignore = "FS-104"]
 fn a_value_that_is_not_finite_gives_not_finite_with_the_input() {
     let material = with_table(TABLE.to_vec());
     let base = ([250.0, 120.0, 60.0, 0.03], [0.001, 0.0, 0.0]);

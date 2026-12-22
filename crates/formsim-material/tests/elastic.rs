@@ -23,7 +23,6 @@ fn assert_rel(actual: f64, expected: f64, rtol: f64, what: &str) {
 
 /// Verifies R-MAT-01.
 #[test]
-#[ignore = "FS-104"]
 fn the_constants_and_the_shear_modulus() {
     let elastic = steel();
     assert_eq!(elastic.youngs_modulus(), E);
@@ -34,7 +33,6 @@ fn the_constants_and_the_shear_modulus() {
 /// The shear entry of C is G, because Δγ12 is the engineering shear strain: 2G is the error of
 /// treating it as the tensor component.
 #[test]
-#[ignore = "FS-104"]
 fn an_engineering_shear_strain_gives_g_times_gamma() {
     let ds = steel().stress_increment(&Strain2 {
         e11: 0.0,
@@ -50,7 +48,6 @@ fn an_engineering_shear_strain_gives_g_times_gamma() {
 /// not the 3-D stiffness λ + 2μ (264.63 MPa), and ν in the right place. The same with the
 /// strain in direction 2.
 #[test]
-#[ignore = "FS-104"]
 fn the_plane_stress_stiffness() {
     let ds = steel().stress_increment(&Strain2 {
         e11: 1e-3,
@@ -72,7 +69,6 @@ fn the_plane_stress_stiffness() {
 }
 
 #[test]
-#[ignore = "FS-104"]
 fn invalid_constants_are_rejected_with_the_values_given() {
     let invalid = [
         (0.0, NU),
@@ -107,7 +103,6 @@ fn invalid_constants_are_rejected_with_the_values_given() {
 
 /// The edges of the valid range: ν = 0, ν just below 0.5, and a small positive E.
 #[test]
-#[ignore = "FS-104"]
 fn constants_at_the_edges_are_accepted() {
     for (e, nu) in [(E, 0.0), (E, 0.499_999), (1e-6, NU)] {
         let elastic = Elastic::new(e, nu)

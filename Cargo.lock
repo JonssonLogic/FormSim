@@ -265,6 +265,7 @@ version = "0.0.0"
 name = "formsim-material"
 version = "0.0.0"
 dependencies = [
+ "criterion",
  "formsim-core",
  "thiserror",
 ]
