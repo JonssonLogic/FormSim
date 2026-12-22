@@ -6,11 +6,11 @@ mod common;
 use std::fs;
 
 use common::{
-    CODE_F32, CODE_F64, HISTORY_CHUNKS, assert_history, assert_mesh, assert_state, fresh_path,
-    parse_file, reference_file, sample, temp_dir, write_sample,
+    CODE_F32, CODE_F64, HISTORY_CHUNKS, SharedBuffer, assert_history, assert_mesh, assert_state,
+    fresh_path, parse_file, reference_file, sample, temp_dir, write_sample,
 };
 use formsim_results::container::{ALIGN, Container, DType};
-use formsim_results::{FileEnd, Results};
+use formsim_results::{FileEnd, Header, Results, ResultsWriter};
 
 #[test]
 fn a_mesh_5_states_and_100_history_rows_read_back_bit_for_bit_as_slices_of_the_map() {
@@ -101,6 +101,26 @@ fn the_same_records_give_the_same_bytes_and_nothing_else() {
             assert!(!found, "the file contains {text:?}");
         }
     }
+}
+
+#[test]
+fn a_writer_that_writes_no_record_gives_the_48_bytes_of_the_format_reference() {
+    // docs/formats/results.md, "Example": the header of a results file and the END record,
+    // whose checksum 0x19A13F84 comes from Python's zlib.crc32.
+    let expected: [u8; 48] = [
+        0x89, 0x46, 0x4F, 0x52, 0x4D, 0x53, 0x49, 0x4D, //
+        0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x00, //
+        0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //
+        0x84, 0x3F, 0xA1, 0x19, 0x01, 0x00, 0x00, 0x00, //
+        0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //
+    ];
+    let buffer = SharedBuffer::default();
+    let writer = ResultsWriter::from_writer(buffer.clone(), Header::RESULTS, 4).expect("it starts");
+    let summary = writer.finish().expect("the writer finishes");
+    assert_eq!(buffer.bytes(), expected);
+    assert_eq!(summary.bytes, 48);
+    assert_eq!(summary.records, 0);
 }
 
 #[test]
