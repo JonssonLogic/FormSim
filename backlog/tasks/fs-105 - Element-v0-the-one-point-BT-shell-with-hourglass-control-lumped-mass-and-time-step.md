@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:05Z'
-updated_date: '2026-12-22T14:16:12Z'
+updated_date: '2026-12-22T15:13:01Z'
 labels:
   - tier-a
   - lane-element
@@ -112,4 +112,6 @@ Gauss–Legendre points come from Newton's method on the Legendre polynomial (sh
 2026-12-22 · Opus 5.5 (orchestrator) · Ready: FS-104 merged (6b79759), and a tier-A task needs no scaffold.
 
 2026-12-22 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-105-element-v0. Agent: implementer-a. Verifier started at the claim (numerics).
+
+2026-12-22 · Opus 5.5 (orchestrator) · Paused at the owner's request. The implementer pushed WIP 59dbe27 on task/FS-105-element-v0: the whole element and tests for criteria 1–12 and 14 are written and compile, but no test and no cargo xtask check has run yet. Remaining: run the tests and fix, get cargo xtask check green, criterion 13's test from the verifier's values, the benchmark baseline, the PR. Its choices for the reviewer: StepOutputs::beyond_table() per element (FS-106 criterion 11), ElementError::Degenerate, step panics on mismatched array sizes. The verifier pushed WIP 5054802 on verify/FS-105-element-v0: 124 checks pass; remaining are a check of the exact gradients on the warped midpoint configuration, a read-through, and the PR. Its notes: criterion 3's test must take the reference element as the midpoint configuration (x_n = x, x_(n+1) = x + Δu is off by 2e-5 in the rates); criterion 8's 1e-9 limit on the interior force holds by a factor of only 6.5. Once #17 merges, FdScale::Entry exists for the tangent checks.
 <!-- SECTION:NOTES:END -->
