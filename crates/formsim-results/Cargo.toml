@@ -8,5 +8,15 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+bytemuck.workspace = true
+memmap2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+# The seeded generator of the acceptance tests.
+formsim-core = { path = "../formsim-core" }
+
 [lints]
 workspace = true
