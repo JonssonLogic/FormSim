@@ -5,9 +5,9 @@ title: >-
   mapping
 status: Review
 assignee:
-  - '@implementer-b'
+  - '@implementer-a'
 created_date: '2026-12-13T18:08:02Z'
-updated_date: '2026-12-15T21:14:08Z'
+updated_date: '2026-12-22T13:56:23Z'
 labels:
   - tier-b
   - lane-material
@@ -147,4 +147,6 @@ Scaffold merged as f7c195a (#11), after two review rounds: 26 acceptance tests; 
 2026-12-15 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-104-material-v0. Agent: implementer-b. Verifier started at the claim (numerics).
 
 2026-12-15 · Sonnet 5.5 · von Mises material of M1 in formsim-material: Elastic, HardeningTable and Swift validation, Hardening::at (partition_point), VonMises::update with the rtsafe corrector (von_mises.rs), the criterion benchmark `benches/return_mapping.rs`, and tests/overflow.rs · all 29 formsim-material tests pass (26 scaffold acceptance tests un-ignored, 3 added); cargo xtask check green; baseline 32.6 ns elastic and 742 ns plastic update with BH250 · follow-up: none required; FS-203 replaces the corrector with the general return mapping and adds the consistent tangent; the added overflow tests are the only ones that reach `NotConverged` · none · cargo test -p formsim-material; cargo bench -p formsim-material --bench return_mapping
+
+2026-12-22 · Opus 5.5 (orchestrator) · Escalation: two consecutive 'changes requested' verdicts on tier B's work (#13, rounds 1 and 2), so implementer-a takes over on task/FS-104-material-v0, and the count starts again. Round 2's Must fix: tests whose inputs make the round-1 arm run out of evaluations (the round-1 input no longer tells the arms apart). The verifier's #15 is approved at be8f37f. FS-017's implementer waits while this fix round runs, to keep three implementers.
 <!-- SECTION:NOTES:END -->
