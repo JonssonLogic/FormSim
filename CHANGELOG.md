@@ -12,3 +12,5 @@ follow [Semantic Versioning](https://semver.org/).
 
 - `formsim --version` prints the version (FS-009).
 - STL tools: binary and ASCII STL files are read in the unit the user states (mm, m or inch), welded into a triangle mesh with its contact normals, and searched for the closest point through a bounding-volume hierarchy (FS-107).
+- Project files, `formsim-project.json` version 0: reading, writing and validation, with the
+  JSON path, the cause and the fix of every error (FS-101).

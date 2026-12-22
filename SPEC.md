@@ -166,6 +166,11 @@ FormSim's own defaults; the user can change each of them.
 | Friction coefficient | 0.125 |
 | Time-step factor | 0.9 |
 | Integration points through the thickness | 7 (Gauss) |
+| Hourglass coefficients rm, rb and rw | 0.05 each |
+| Tool speed V of a prescribed motion | 2000 mm/s |
+| Ramp time tr of a prescribed motion | 1 ms |
+| End time of the forming run | the end of the last motion: the largest S/V + tr |
+| Output states of the forming run | 20 after the initial state, at equal intervals of time |
 | Contact damping | 20 % of critical |
 | Tool offset | 0 (the CAD face is the tool face) |
 | Adaptive refinement | neighbour-normal angle 5°; refinement stops at 2 levels or at an element size of about 1 mm, whichever comes first |
