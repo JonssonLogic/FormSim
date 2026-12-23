@@ -5,8 +5,9 @@
 mod common;
 
 use common::{
-    E, G, H, KAPPA, NU, OneStep, R_HG, assert_abs, assert_rel, assert_stress_rel, bh250_material,
-    cayley, elastic_material, params, reference_nodes, rodrigues, skew, stress_state, table_rule,
+    E, G, H, KAPPA, NU, OneStep, R_HG, RHO, assert_abs, assert_rel, assert_stress_rel,
+    bh250_material, cayley, elastic_material, params, reference_nodes, rodrigues, skew,
+    stress_state, table_material, table_rule,
 };
 use formsim_core::math::{Mat3, Strain2, Vec3};
 use formsim_element::{ElementStates, resultants};
@@ -437,5 +438,35 @@ fn transverse_shear_is_stored_without_kappa() {
             &format!("{what}: my"),
         );
         assert_eq!([slot[0], slot[1], slot[5]], [0.0; 3], "{what}: fx, fy, mz");
+    }
+}
+
+/// `StepOutputs::beyond_table` flags the element whose integration point lies past the last
+/// point of its hardening table (material.md, "Hardening"; FS-106 writes one warning per run).
+/// A held square with the short table [(0, 300), (0.01, 320)] MPa, stretched and bent in one
+/// step with Δt Dᵐ11 = 0.008 and Δt κ̇11 = −0.02/mm at t = 1 mm and NIP 3: Δε11 is 0.0157 at
+/// the bottom point, 0.008 in the middle and 0.0003 at the top, so only the bottom point passes
+/// ε̄p = 0.01. At half that motion the element yields but stays inside the table.
+#[test]
+fn beyond_table_flags_an_element_past_the_end_of_its_table() {
+    let material = table_material(vec![(0.0, 300.0), (0.01, 320.0)]);
+    let p = params(3);
+    let x = centred_square();
+    let dt = 1e-6;
+    for (scale, past) in [(1.0, true), (0.5, false)] {
+        let (membrane, curvature) = (scale * 0.008 / dt, scale * -0.02 / dt);
+        let v = x.map(|xi| Vec3::new(membrane * xi.x, 0.0, 0.0));
+        let omega = x.map(|xi| Vec3::new(0.0, curvature * xi.x, 0.0));
+        let mut states = ElementStates::new(1, &p, 1.0);
+        let outputs = OneStep::held(x, v, omega, dt)
+            .run(&material, RHO, &p, &mut states)
+            .expect("a valid step");
+        let eps_p: Vec<f64> = states.points().iter().map(|point| point.eps_p).collect();
+        let what = format!("scale {scale}: ε̄p from the bottom {eps_p:?}");
+        // The scenario: the bottom point yields, and only at scale 1 past the table's end.
+        assert_eq!(eps_p[0] > 0.01, past, "{what}");
+        assert!(eps_p[0] > 0.0, "{what}");
+        assert!(eps_p[1..].iter().all(|e| *e < 0.01), "{what}");
+        assert_eq!(outputs.beyond_table(), [past], "{what}: the flag");
     }
 }

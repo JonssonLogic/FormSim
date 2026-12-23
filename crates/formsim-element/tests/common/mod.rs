@@ -73,6 +73,14 @@ pub fn elastic_material(e: f64, nu: f64) -> VonMises {
     }
 }
 
+/// The von Mises material with E, ν and the hardening table `table` (ε̄p, σy in MPa).
+pub fn table_material(table: Vec<(f64, f64)>) -> VonMises {
+    VonMises {
+        elastic: Elastic::new(E, NU).expect("valid elastic constants"),
+        hardening: Hardening::Table(HardeningTable::new(table).expect("a valid table")),
+    }
+}
+
 /// The course steel with the BH250 curve of formsim-material's test data.
 pub fn bh250_material() -> VonMises {
     VonMises {
