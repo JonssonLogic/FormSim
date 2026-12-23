@@ -16,12 +16,12 @@ use crate::error::ResultsError;
 /// [`open`](Self::open) checks every record's length, checksum and directory (in
 /// [`Container`]) and the content rules of the format reference (`docs/formats/results.md`,
 /// "Record order": the order of the records, every array where it belongs with the element
-/// type, columns and rows that the mesh and the operation call for, and the values that index
-/// other arrays), and indexes the operations, mesh epochs, states and history records. It
-/// stops at the first record that fails a check, as at the end of a file that a crash cut
-/// short (R-EXP-03): the records before it read as usual, [`end`](Self::end) says why the
-/// reader stopped, and [`ignored_bytes`](Self::ignored_bytes) how much it left unread. Indices
-/// past the end give None and never panic.
+/// type, columns and rows that the mesh and the operation call for, and the value rules), and
+/// indexes the operations, mesh epochs, states and history records. It stops at the first
+/// record that fails a check, as at the end of a file that a crash cut short (R-EXP-03): the
+/// records before it read as usual, [`end`](Self::end) says why the reader stopped, and
+/// [`ignored_bytes`](Self::ignored_bytes) how much it left unread. Indices past the end give
+/// None and never panic.
 pub struct Results {
     container: Container,
     index: Index,
@@ -262,17 +262,18 @@ impl Results {
     }
 
     /// The bytes that the reader did not read: from the first byte of the record at which it
-    /// stopped (cut short, or failing its checksum or the content rules) to the end of the
-    /// file, or, for a closed file, the bytes after the END record, which FormSim never
-    /// writes. 0 for a file that FormSim closed and nothing changed afterwards; a viewer notes
-    /// a closed file with ignored bytes as changed after FormSim closed it.
+    /// stopped (cut short, damaged, or breaking the content rules) to the end of the file, or,
+    /// for a closed file, the bytes after the END record, which FormSim never writes. 0 for a
+    /// file that FormSim closed and nothing changed afterwards; a viewer notes a closed file
+    /// with ignored bytes as changed after FormSim closed it.
     pub fn ignored_bytes(&self) -> u64 {
         self.ignored_bytes
     }
 
     /// How the file ends: closed by its writer, cut short, or damaged at a record that fails
-    /// its checksum or the content rules. A viewer notes every end but
-    /// [`FileEnd::Closed`] as a run that did not finish.
+    /// its checksum or does not follow the format. A viewer notes [`FileEnd::Cut`] as a run
+    /// that did not finish, and [`FileEnd::Damaged`] as a damaged file, whose run may have
+    /// finished.
     pub fn end(&self) -> &FileEnd {
         &self.end
     }

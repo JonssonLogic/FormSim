@@ -125,8 +125,8 @@ impl ResultsWriter {
     /// the thread takes its record.
     ///
     /// The thread writes each record with one `write_all` and then flushes `sink`, so a record
-    /// leaves the process as soon as it is written. It does not sync `sink` after the END
-    /// record, as it does for a file of [`create`](Self::create), and its errors name no path.
+    /// leaves the process as soon as it is written. Unlike a file of [`create`](Self::create),
+    /// `sink` is not synced after the END record, and the errors name no path.
     ///
     /// A sink that a reader may map while the run goes on must be a new file that is only
     /// appended to, as [`create`](Self::create) makes it: the reader's memory map relies on

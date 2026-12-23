@@ -460,8 +460,10 @@ impl Container {
     ///
     /// # Errors
     ///
-    /// [`ResultsError::Open`] if the file cannot be opened;
-    /// [`ResultsError::Map`] if it cannot be mapped (a folder, for example);
+    /// [`ResultsError::Open`] if the file cannot be opened (it is missing, or on Windows a
+    /// folder);
+    /// [`ResultsError::Map`] if it opens but cannot be mapped (a device such as NUL, or,
+    /// outside Windows, a folder);
     /// [`ResultsError::NotFormSim`] if it does not start with [`MAGIC`];
     /// [`ResultsError::Incomplete`] if it ends inside its header;
     /// [`ResultsError::UnsupportedVersion`] if its format version is not [`FORMAT_VERSION`].

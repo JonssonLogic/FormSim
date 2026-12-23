@@ -128,8 +128,8 @@ pub enum ResultsError {
         source: Arc<io::Error>,
     },
 
-    /// The file to read was opened, but it cannot be mapped into memory: for example a
-    /// folder, or a handle without read access.
+    /// The file to read was opened, but it cannot be mapped into memory: a handle without read
+    /// access, a device such as NUL, or, outside Windows, a folder.
     #[error(
         "cannot map {} into memory: {source}; check that it is a file, not a folder, and that \
          FormSim may read it",

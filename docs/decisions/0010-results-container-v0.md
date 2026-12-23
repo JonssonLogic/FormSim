@@ -156,8 +156,10 @@ Points the owner may want to decide differently:
 - FS-111 maps each `ResultsError` variant to a message ID.
 - FS-113 reads views without copying, and computes the derived variables of a state with the
   state's own mesh, `StateView::mesh`. It shows a note that the run did not finish when
-  `Results::end()` is not `FileEnd::Closed`, and a note that the file was changed after
-  FormSim closed it when the end is `Closed` and `Results::ignored_bytes()` is not 0.
+  `Results::end()` is `FileEnd::Cut`, a note that the file is damaged when it is
+  `FileEnd::Damaged` (the run may have finished, and a bit of its file flipped later), and a
+  note that the file was changed after FormSim closed it when the end is `Closed` and
+  `Results::ignored_bytes()` is not 0.
 - FS-244 defines the blank-state records of `.fsstate` (content kind 2, f64 arrays) on the
   same container, through `ResultsWriter::write_record` and `Container`, with tags registered
   in the format reference.
