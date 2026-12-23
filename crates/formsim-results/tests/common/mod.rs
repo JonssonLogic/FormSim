@@ -573,21 +573,30 @@ impl Write for SharedBuffer {
     }
 }
 
-/// A destination that takes `limit` bytes and then fails every write, as a full disk does.
+/// A destination that takes `limit` bytes and then fails every write, as a full disk does, or
+/// with another kind of error.
 #[derive(Clone, Debug)]
 pub struct FailingSink {
     pub buffer: SharedBuffer,
     pub limit: usize,
+    pub kind: io::ErrorKind,
 }
 
 /// The text of [`FailingSink`]'s error.
 pub const SINK_FULL: &str = "the test sink is full";
 
 impl FailingSink {
+    /// A sink that is full after `limit` bytes.
     pub fn new(limit: usize) -> Self {
+        Self::with_kind(limit, io::ErrorKind::StorageFull)
+    }
+
+    /// A sink that fails with an error of `kind` after `limit` bytes.
+    pub fn with_kind(limit: usize, kind: io::ErrorKind) -> Self {
         Self {
             buffer: SharedBuffer::default(),
             limit,
+            kind,
         }
     }
 }
@@ -597,7 +606,7 @@ impl Write for FailingSink {
         let mut bytes = self.buffer.0.lock().unwrap_or_else(PoisonError::into_inner);
         let room = self.limit - bytes.len();
         if room == 0 {
-            return Err(io::Error::new(io::ErrorKind::StorageFull, SINK_FULL));
+            return Err(io::Error::new(self.kind, SINK_FULL));
         }
         let taken = room.min(buf.len());
         bytes.extend_from_slice(&buf[..taken]);

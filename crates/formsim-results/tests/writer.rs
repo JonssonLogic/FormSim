@@ -40,10 +40,41 @@ fn write_all_keeping_errors(writer: &mut ResultsWriter) -> Vec<ResultsError> {
 
 /// The bytes the writer wrote before it failed, and the sink's error inside.
 fn written_and_kind(error: &ResultsError) -> (u64, io::ErrorKind, String) {
-    let ResultsError::Write { written, source } = error else {
+    let ResultsError::Write {
+        written, source, ..
+    } = error
+    else {
         panic!("expected a write error, got {error:?}");
     };
     (*written, source.kind(), source.to_string())
+}
+
+#[test]
+fn a_write_error_gives_the_advice_that_fits_its_cause() {
+    // The cause, words of the advice that fits it, and words of advice that does not.
+    let cases = [
+        (io::ErrorKind::StorageFull, "free space", "may write"),
+        (io::ErrorKind::QuotaExceeded, "free space", "may write"),
+        (io::ErrorKind::PermissionDenied, "may write", "free space"),
+        (io::ErrorKind::ReadOnlyFilesystem, "read-only", "free space"),
+        (io::ErrorKind::NetworkDown, "still connected", "free space"),
+        (io::ErrorKind::NotFound, "still connected", "free space"),
+        (io::ErrorKind::Other, "network drive", "free space"),
+    ];
+    for (kind, fits, does_not_fit) in cases {
+        let sink = FailingSink::with_kind(0, kind);
+        let writer = ResultsWriter::from_writer(sink, Header::RESULTS, 1).expect("it starts");
+        let error = writer.finish().expect_err("the header cannot be written");
+        assert_eq!(written_and_kind(&error).1, kind);
+        let message = error.to_string();
+        assert!(message.contains(fits), "{kind:?}: {message}");
+        assert!(!message.contains(does_not_fit), "{kind:?}: {message}");
+        // A destination of from_writer() has no path: the message says "the file".
+        assert!(
+            message.starts_with("writing the file failed after 0 bytes"),
+            "{message}"
+        );
+    }
 }
 
 #[test]

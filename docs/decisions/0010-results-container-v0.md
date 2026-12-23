@@ -97,9 +97,14 @@ A custom container (option 1) with CRC-32/ISO-HDLC (checksum option 1). The layo
 - **Writing:** append only. The writer creates a new file (never overwriting one), and its
   thread writes each record with one write and a flush, so a record leaves the process as soon
   as it is written. The queue holds 4 records by default. The thread keeps its first I/O error
-  and stops; the next call returns that error, and so do the later calls and `finish()`. The
-  writer does not call fsync: a crash of the process keeps every record written, while a
-  power failure may lose the last records, which the checksum then shows.
+  and stops; a later call returns that error, and so do the calls after it and `finish()`
+  (records handed over before the thread stopped are not written, although their calls
+  returned Ok). After the END record, `finish()` syncs the file to the disk, once per run
+  (`File::sync_all`), so that an error that the operating system reports only then, such as a
+  network drive that went away or a full quota, comes back from `finish()` instead of being
+  lost when the file is closed. Records are not synced one by one: a crash of the process keeps
+  every record written, while a power failure may lose the last records, which the checksum
+  then shows.
 - **Results content** (content kind 1), M1: OPERATION (tag 2: the operation's kind and its
   tools' names and triangle meshes in their own frames), MESH (tag 3: NIP, the reference node
   coordinates, the elements and t0), STATE (tag 4: the time, the node coordinates, the

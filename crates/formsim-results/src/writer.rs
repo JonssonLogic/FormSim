@@ -5,7 +5,7 @@ use std::fmt;
 use std::fs::File;
 use std::io::{self, Write};
 use std::mem;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread::{self, JoinHandle};
@@ -41,15 +41,17 @@ pub struct WriteSummary {
 /// file. A call blocks only while the queue holds its capacity of records, which happens when
 /// the disk falls behind.
 ///
-/// The thread keeps its first I/O error and stops: the next call returns that error, and so
-/// does every later call and [`finish`](Self::finish). Records written before the error stay
-/// readable.
+/// The thread keeps its first I/O error and stops. A later call returns that error, and so do
+/// every call after it and [`finish`](Self::finish); calls made before the thread stopped may
+/// have returned Ok for records that it then did not write. Records written before the error
+/// stay readable.
 ///
 /// [`finish`](Self::finish) writes the queued records and the END record, which marks the
-/// file as closed. A writer dropped without `finish()` (because the run failed, returned
-/// early or panicked) still writes every record it was given, but no END record, so readers
-/// report that the file was not finished ([`FileEnd::Cut`](crate::FileEnd::Cut)); the drop
-/// logs a warning, or the writer's error, through `tracing`, and never panics (R-EXP-03).
+/// file as closed, and syncs a file that [`create`](Self::create) made. A writer dropped
+/// without `finish()` (because the run failed, returned early or panicked) still writes every
+/// record it was given, but no END record, so readers report that the file was not finished
+/// ([`FileEnd::Cut`](crate::FileEnd::Cut)); the drop logs a warning, or the writer's error,
+/// through `tracing`, and never panics (R-EXP-03).
 pub struct ResultsWriter {
     /// What the writer has accepted so far, to check the records that follow.
     layout: Layout,
@@ -88,7 +90,9 @@ impl Worker {
 impl ResultsWriter {
     /// Creates the file at `path`, which must not exist, and starts the writer's thread, with
     /// a queue of [`DEFAULT_QUEUE_CAPACITY`] records. The thread writes the file header
-    /// first.
+    /// first. After the END record, [`finish`](Self::finish) syncs the file to the disk, once,
+    /// so that an error that the operating system reports only then (a network drive, a
+    /// quota) comes back from `finish()` and is not lost when the file is closed.
     ///
     /// # Errors
     ///
@@ -108,15 +112,26 @@ impl ResultsWriter {
                 }
             }
         })?;
-        Self::from_writer(file, header, DEFAULT_QUEUE_CAPACITY)
+        let destination = Destination {
+            sink: file,
+            path: Some(path.to_path_buf()),
+            sync: File::sync_all,
+            written: 0,
+        };
+        Self::start(destination, header, DEFAULT_QUEUE_CAPACITY)
     }
 
-    /// Starts a writer whose thread writes the file into `sink`, for example a file opened
-    /// some other way or a buffer in a test. At most `queue_capacity` records wait in the
-    /// queue; with 0, every call waits until the thread takes its record.
+    /// Starts a writer whose thread writes the file into `sink`, for example a buffer in a
+    /// test. At most `queue_capacity` records wait in the queue; with 0, every call waits until
+    /// the thread takes its record.
     ///
     /// The thread writes each record with one `write_all` and then flushes `sink`, so a record
-    /// leaves the process as soon as it is written.
+    /// leaves the process as soon as it is written. It does not sync `sink` after the END
+    /// record, as it does for a file of [`create`](Self::create), and its errors name no path.
+    ///
+    /// A sink that a reader may map while the run goes on must be a new file that is only
+    /// appended to, as [`create`](Self::create) makes it: the reader's memory map relies on
+    /// written bytes never changing.
     ///
     /// # Errors
     ///
@@ -126,10 +141,26 @@ impl ResultsWriter {
         header: Header,
         queue_capacity: usize,
     ) -> Result<Self, ResultsError> {
+        let destination = Destination {
+            sink,
+            path: None,
+            sync: |_| Ok(()),
+            written: 0,
+        };
+        Self::start(destination, header, queue_capacity)
+    }
+
+    /// Starts the writer's thread, which writes into `destination`, with a queue of
+    /// `queue_capacity` records.
+    fn start<W: Write + Send + 'static>(
+        destination: Destination<W>,
+        header: Header,
+        queue_capacity: usize,
+    ) -> Result<Self, ResultsError> {
         let (queue, records) = mpsc::sync_channel(queue_capacity);
         let thread = thread::Builder::new()
             .name("formsim-results-writer".into())
-            .spawn(move || write_file(sink, header, &records))
+            .spawn(move || destination.write_file(header, &records))
             .map_err(|source| ResultsError::Thread {
                 source: Arc::new(source),
             })?;
@@ -215,12 +246,13 @@ impl ResultsWriter {
     }
 
     /// Writes the records that the queue still holds and the END record, which marks the file
-    /// as closed, and stops the thread.
+    /// as closed, syncs a file that [`create`](Self::create) made, and stops the thread.
     ///
     /// # Errors
     ///
     /// The writer's first error: the records written before it stay readable, but the file
-    /// has no END record.
+    /// has no END record. Or the error of the sync: the END record was written, but the
+    /// operating system could not confirm that the file reached the disk.
     pub fn finish(mut self) -> Result<WriteSummary, ResultsError> {
         match mem::replace(&mut self.state, State::Stopped) {
             State::Running(worker) => {
@@ -340,35 +372,169 @@ fn check_record(record: &Record) -> Result<(), ResultsError> {
     Ok(())
 }
 
-/// The writer's thread: writes the file header, then each record as it arrives, until the
-/// END record or until the queue closes. Returns the length of the file, or the first error.
-fn write_file<W: Write>(
-    mut sink: W,
-    header: Header,
-    records: &Receiver<Content>,
-) -> Result<u64, ResultsError> {
-    let mut written = 0;
-    append(&mut sink, &header.to_bytes(), &mut written)?;
-    let mut buf = Vec::new();
-    for content in records {
-        content.encode(&mut buf);
-        append(&mut sink, &buf, &mut written)?;
-        if matches!(content, Content::End) {
-            break;
-        }
-    }
-    Ok(written)
+/// Where the writer's thread writes: the sink, the file's path for its errors, and the sync
+/// that ends a closed file.
+struct Destination<W> {
+    sink: W,
+    /// The file that `create()` made; None for a sink of `from_writer()`.
+    path: Option<PathBuf>,
+    /// Runs once, after the END record. For the file of `create()` it is `File::sync_all`,
+    /// which waits until the file is on the disk, so that an error that the operating system
+    /// reports only then (a network drive, a quota), and that closing the file would drop,
+    /// comes back from `finish()`.
+    sync: fn(&W) -> io::Result<()>,
+    /// The bytes written so far: the file header and the records written completely.
+    written: u64,
 }
 
-/// Appends `bytes` (the file header or one whole record) and flushes, and counts them once
-/// all of them are written.
-fn append(sink: &mut impl Write, bytes: &[u8], written: &mut u64) -> Result<(), ResultsError> {
-    sink.write_all(bytes)
-        .and_then(|()| sink.flush())
-        .map_err(|source| ResultsError::Write {
-            written: *written,
+impl<W: Write> Destination<W> {
+    /// The writer's thread: writes the file header, then each record as it arrives, until the
+    /// END record (after which it syncs the file) or until the queue closes. Returns the
+    /// length of the file, or the first error.
+    fn write_file(
+        mut self,
+        header: Header,
+        records: &Receiver<Content>,
+    ) -> Result<u64, ResultsError> {
+        self.append(&header.to_bytes())?;
+        let mut buf = Vec::new();
+        for content in records {
+            content.encode(&mut buf);
+            self.append(&buf)?;
+            if matches!(content, Content::End) {
+                (self.sync)(&self.sink).map_err(|source| self.error(source))?;
+                break;
+            }
+        }
+        Ok(self.written)
+    }
+
+    /// Appends `bytes` (the file header or one whole record) and flushes, and counts them once
+    /// all of them are written.
+    fn append(&mut self, bytes: &[u8]) -> Result<(), ResultsError> {
+        self.sink
+            .write_all(bytes)
+            .and_then(|()| self.sink.flush())
+            .map_err(|source| self.error(source))?;
+        self.written += bytes.len() as u64;
+        Ok(())
+    }
+
+    /// The error of a write, flush or sync that failed.
+    fn error(&self, source: io::Error) -> ResultsError {
+        ResultsError::Write {
+            path: self.path.clone(),
+            written: self.written,
             source: Arc::new(source),
-        })?;
-    *written += bytes.len() as u64;
-    Ok(())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Mutex, PoisonError};
+
+    use super::*;
+
+    /// A sink that keeps its bytes and the file length at each sync.
+    #[derive(Clone, Default)]
+    struct Recorded {
+        bytes: Arc<Mutex<Vec<u8>>>,
+        syncs: Arc<Mutex<Vec<usize>>>,
+    }
+
+    impl Recorded {
+        fn syncs(&self) -> Vec<usize> {
+            self.syncs
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
+        }
+
+        /// Records the length of the file at the sync.
+        fn sync(&self) -> io::Result<()> {
+            let len = self
+                .bytes
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .len();
+            self.syncs
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(len);
+            Ok(())
+        }
+    }
+
+    impl Write for Recorded {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            let mut bytes = self.bytes.lock().unwrap_or_else(PoisonError::into_inner);
+            bytes.extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    fn recorded(sink: &Recorded) -> Destination<Recorded> {
+        Destination {
+            sink: sink.clone(),
+            path: None,
+            sync: Recorded::sync,
+            written: 0,
+        }
+    }
+
+    /// The header (24 bytes) and the END record (24 bytes) of a file without other records.
+    const EMPTY_FILE: usize = 48;
+
+    #[test]
+    fn finish_syncs_the_file_once_after_the_end_record() {
+        let sink = Recorded::default();
+        let writer = ResultsWriter::start(recorded(&sink), Header::RESULTS, 1).expect("it starts");
+        let summary = writer.finish().expect("the writer finishes");
+        assert_eq!(summary.bytes, EMPTY_FILE as u64);
+        assert_eq!(sink.syncs(), [EMPTY_FILE], "one sync, after the END record");
+    }
+
+    #[test]
+    fn a_dropped_writer_writes_no_end_record_and_does_not_sync() {
+        let sink = Recorded::default();
+        let writer = ResultsWriter::start(recorded(&sink), Header::RESULTS, 1).expect("it starts");
+        drop(writer);
+        assert_eq!(sink.bytes.lock().map(|bytes| bytes.len()).ok(), Some(24));
+        assert_eq!(sink.syncs(), [] as [usize; 0]);
+    }
+
+    #[test]
+    fn a_failed_sync_comes_back_from_finish_and_names_the_file() {
+        let destination = Destination {
+            sink: Vec::new(),
+            path: Some(PathBuf::from("run.fsres")),
+            sync: |_| Err(io::Error::other("the network drive went away")),
+            written: 0,
+        };
+        let writer = ResultsWriter::start(destination, Header::RESULTS, 1).expect("it starts");
+        let error = writer
+            .finish()
+            .expect_err("finish() reports the failed sync");
+        let ResultsError::Write {
+            path,
+            written,
+            source,
+        } = &error
+        else {
+            panic!("expected a write error, got {error:?}");
+        };
+        assert_eq!(path.as_deref(), Some(Path::new("run.fsres")));
+        assert_eq!(*written, EMPTY_FILE as u64, "every byte was written");
+        assert_eq!(source.to_string(), "the network drive went away");
+        let message = error.to_string();
+        assert!(
+            message.starts_with("writing run.fsres failed after 48 bytes: the network drive"),
+            "{message}"
+        );
+    }
 }

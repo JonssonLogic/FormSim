@@ -448,17 +448,17 @@ impl Container {
     ///
     /// # Errors
     ///
-    /// [`ResultsError::Open`] if the file cannot be opened or mapped;
+    /// [`ResultsError::Open`] if the file cannot be opened;
+    /// [`ResultsError::Map`] if it cannot be mapped (a folder, for example);
     /// [`ResultsError::NotFormSim`] if it does not start with [`MAGIC`];
     /// [`ResultsError::Incomplete`] if it ends inside its header;
     /// [`ResultsError::UnsupportedVersion`] if its format version is not [`FORMAT_VERSION`].
     pub fn open(path: &Path) -> Result<Self, ResultsError> {
-        let open_error = |error| ResultsError::Open {
+        let file = File::open(path).map_err(|source| ResultsError::Open {
             path: path.to_path_buf(),
-            source: Arc::new(error),
-        };
-        let file = File::open(path).map_err(open_error)?;
-        Self::from_map(map(&file).map_err(open_error)?)
+            source: Arc::new(source),
+        })?;
+        Self::from_map(map(&file, Some(path))?)
     }
 
     /// Maps a file that is open already, with read access, and reads its header and the index
@@ -467,13 +467,11 @@ impl Container {
     ///
     /// # Errors
     ///
-    /// [`ResultsError::Map`] if the file cannot be mapped, and the errors of
-    /// [`open`](Self::open) about the file's header.
+    /// [`ResultsError::Map`], without a path, if the file cannot be mapped (a handle without
+    /// read access, for example), and the errors of [`open`](Self::open) about the file's
+    /// header.
     pub fn from_file(file: &File) -> Result<Self, ResultsError> {
-        let map = map(file).map_err(|source| ResultsError::Map {
-            source: Arc::new(source),
-        })?;
-        Self::from_map(map)
+        Self::from_map(map(file, None)?)
     }
 
     fn from_map(map: Mmap) -> Result<Self, ResultsError> {
@@ -607,8 +605,9 @@ impl fmt::Debug for RecordView<'_> {
     }
 }
 
-/// Maps the whole file, read-only.
-fn map(file: &File) -> std::io::Result<Mmap> {
+/// Maps the whole file, read-only. A failure is a [`ResultsError::Map`] that names `path`, the
+/// file's path where the caller knows it.
+fn map(file: &File, path: Option<&Path>) -> Result<Mmap, ResultsError> {
     // SAFETY: memmap2 cannot stop another process from changing the file while it is mapped.
     // FormSim's writer only appends: it creates a new file (never one that exists), writes
     // each record once at the end, and never writes a byte again, so the bytes of the records
@@ -616,7 +615,10 @@ fn map(file: &File) -> std::io::Result<Mmap> {
     // is still writing when the file is mapped fails its length or checksum check, and the
     // reader stops before it. Another program that rewrites or truncates a results file while
     // FormSim reads it is outside what FormSim can guard against.
-    unsafe { Mmap::map(file) }
+    unsafe { Mmap::map(file) }.map_err(|source| ResultsError::Map {
+        path: path.map(Path::to_path_buf),
+        source: Arc::new(source),
+    })
 }
 
 fn le_u32(bytes: &[u8], at: usize) -> Option<u32> {

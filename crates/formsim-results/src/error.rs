@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::container::{ContentKind, HEADER_LEN, MAGIC};
@@ -52,14 +52,23 @@ pub enum ResultsError {
     },
 
     /// Writing failed: the first error of the writer's thread. The records written before it
-    /// stay readable.
+    /// stay readable. The message's advice fits the kind of the operating system's error.
     #[error(
-        "writing the file failed after {written} bytes: {source}; free space on the disk, then \
-         run again (the records written before the failure stay readable)"
+        "writing {} failed after {written} bytes: {source}; {} (the records written before the \
+         failure stay readable)",
+        FileName(.path.as_deref()),
+        write_advice(.source.kind())
     )]
     Write {
-        /// The bytes in the file before the failure: the file header and the records written
-        /// completely.
+        /// The file, if the writer created it
+        /// ([`ResultsWriter::create`](crate::ResultsWriter::create)); None for a destination of
+        /// [`ResultsWriter::from_writer`](crate::ResultsWriter::from_writer).
+        path: Option<PathBuf>,
+        /// The bytes that the writer wrote without an error before the failure: the file
+        /// header and the records whose write and flush both succeeded. It is a lower bound of
+        /// the file's length: the file may also hold some or all of the bytes of the record
+        /// whose write or flush failed. When the sync after the END record fails, every byte
+        /// was written, and `written` counts them all.
         written: u64,
         /// The operating system's error.
         #[source]
@@ -86,10 +95,12 @@ pub enum ResultsError {
         reason: String,
     },
 
-    /// The file to read cannot be opened or mapped.
+    /// The file to read cannot be opened. The message's advice fits the kind of the operating
+    /// system's error.
     #[error(
-        "cannot open {}: {source}; check that the file exists and that FormSim may read it",
-        .path.display()
+        "cannot open {}: {source}; {}",
+        .path.display(),
+        open_advice(.source.kind())
     )]
     Open {
         /// The file.
@@ -99,12 +110,18 @@ pub enum ResultsError {
         source: Arc<io::Error>,
     },
 
-    /// A file that is open already cannot be mapped into memory.
+    /// The file to read was opened, but it cannot be mapped into memory: for example a
+    /// folder, or a handle without read access.
     #[error(
-        "cannot map the file into memory: {source}; check that it is a file on a disk and that \
-         FormSim may read it"
+        "cannot map {} into memory: {source}; check that it is a file, not a folder, and that \
+         FormSim may read it",
+        FileName(.path.as_deref())
     )]
     Map {
+        /// The file, if the reader opened it by its path
+        /// ([`Results::open`](crate::Results::open)); None for a file that was open already
+        /// ([`Results::from_file`](crate::Results::from_file)).
+        path: Option<PathBuf>,
         /// The operating system's error.
         #[source]
         source: Arc<io::Error>,
@@ -153,6 +170,61 @@ pub enum ResultsError {
         /// The content kind asked for.
         expected: ContentKind,
     },
+}
+
+/// A file in a message: its path where it is known, otherwise "the file".
+struct FileName<'a>(Option<&'a Path>);
+
+impl fmt::Display for FileName<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Some(path) => write!(f, "{}", path.display()),
+            None => f.write_str("the file"),
+        }
+    }
+}
+
+/// What to do about a write that failed, by the kind of the operating system's error. An error
+/// that Rust does not sort into a kind (on Windows, for example, a network drive that went
+/// away) gets the general advice.
+fn write_advice(kind: io::ErrorKind) -> &'static str {
+    use io::ErrorKind as Kind;
+    match kind {
+        Kind::StorageFull | Kind::QuotaExceeded => {
+            "free space on the disk, or write to another disk, then run again"
+        }
+        Kind::FileTooLarge => {
+            "write to a disk whose file system takes files this large (FAT32 takes 4 GiB at \
+             most), then run again"
+        }
+        Kind::PermissionDenied | Kind::ReadOnlyFilesystem => {
+            "check that FormSim may write to the folder and that the disk is not read-only, then \
+             run again"
+        }
+        Kind::NotFound
+        | Kind::NetworkDown
+        | Kind::NetworkUnreachable
+        | Kind::HostUnreachable
+        | Kind::StaleNetworkFileHandle
+        | Kind::ConnectionAborted
+        | Kind::ConnectionReset
+        | Kind::BrokenPipe
+        | Kind::TimedOut => {
+            "check that the disk or the network drive is still connected, then run again"
+        }
+        _ => "check the disk or the network drive that holds the file, then run again",
+    }
+}
+
+/// What to do about a file that cannot be opened, by the kind of the operating system's error.
+fn open_advice(kind: io::ErrorKind) -> &'static str {
+    match kind {
+        io::ErrorKind::NotFound => "check that the file exists",
+        io::ErrorKind::PermissionDenied => {
+            "check that it is a file, not a folder, and that FormSim may read it"
+        }
+        _ => "check that the file exists and that FormSim may read it",
+    }
 }
 
 /// Bytes as an escaped string: printable ASCII as is, everything else as `\xNN`, `\r`, `\n`

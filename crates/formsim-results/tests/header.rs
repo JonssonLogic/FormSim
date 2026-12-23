@@ -3,7 +3,9 @@
 
 mod common;
 
-use common::{KIND_RESULTS, MAGIC, file_bytes, file_with, fresh_path};
+use std::fs::{self, OpenOptions};
+
+use common::{KIND_RESULTS, MAGIC, file_bytes, file_with, fresh_path, temp_dir};
 use formsim_results::container::Container;
 use formsim_results::{ContentKind, FileEnd, Results, ResultsError};
 
@@ -127,6 +129,43 @@ fn a_short_file_is_incomplete_only_if_it_starts_like_a_formsim_file() {
         };
         assert_eq!(found.as_slice(), text);
     }
+}
+
+#[test]
+fn a_file_that_cannot_be_mapped_gives_a_map_error_by_path_and_by_handle() {
+    // A handle without read access cannot be mapped, on Windows as elsewhere.
+    let path = file_with("write-only.fsres", &empty_results());
+    let write_only = OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .expect("the file opens for writing");
+    let error = Results::from_file(&write_only).expect_err("a write-only handle is not mapped");
+    assert!(
+        matches!(&error, ResultsError::Map { path: None, .. }),
+        "{error:?}"
+    );
+    let message = error.to_string();
+    assert!(
+        message.starts_with("cannot map the file into memory: "),
+        "{message}"
+    );
+    assert!(message.contains("not a folder"), "{message}");
+
+    // A folder. Windows does not open a folder as a file (Open, access denied); other systems
+    // open it, and the map fails (Map, with the path). Either way the message names the folder
+    // and asks for a file.
+    let folder = temp_dir().join("a-folder.fsres");
+    fs::create_dir_all(&folder).expect("the folder can be created");
+    let error = Results::open(&folder).expect_err("a folder is not a results file");
+    let named = match &error {
+        ResultsError::Open { path, .. } => Some(path),
+        ResultsError::Map { path, .. } => path.as_ref(),
+        _ => None,
+    };
+    assert_eq!(named, Some(&folder), "{error:?}");
+    let message = error.to_string();
+    assert!(message.contains("a-folder.fsres"), "{message}");
+    assert!(message.contains("not a folder"), "{message}");
 }
 
 #[test]
