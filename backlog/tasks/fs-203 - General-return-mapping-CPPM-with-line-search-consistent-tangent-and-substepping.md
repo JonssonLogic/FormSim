@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:28Z'
-updated_date: '2026-12-22T14:14:24Z'
+updated_date: '2026-12-23T00:25:27Z'
 labels:
   - tier-a
   - lane-material
@@ -64,4 +64,6 @@ The closest-point return mapping for any yield function behind FS-201's interfac
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-22 · Opus 5.5 (orchestrator) · FS-104's review left input checks for the corrector (negative ε̄pn, overflow, constants that overflow, steep segments at f64 precision) in FS-258. They apply to the general return mapping too; decide at the detailing whether FS-203 takes them over.
+
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-017's review (#17, merged as d95ecdb): the per-entry check is FdOptions { scale: FdScale::Entry, atol, .. }, with atol above the rounding of the finite differences (FdScale::Entry's doc comment; for f from an iterative solve, the error is about the solver's tolerance over h). A Voigt Vec3 does not record whether it holds a stress or a strain, so Stress2::from_voigt(&strain.to_voigt()) compiles and takes γ12 as σ12: keep Voigt vectors inside the matrix code.
 <!-- SECTION:NOTES:END -->

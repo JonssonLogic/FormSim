@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:05Z'
-updated_date: '2026-12-22T14:16:12Z'
+updated_date: '2026-12-23T00:12:01Z'
 labels:
   - tier-a
   - lane-element
@@ -72,7 +72,7 @@ Gauss–Legendre points come from Newton's method on the Legendre polynomial (sh
 - The mesh pass writes only its own slots and per-element outputs; never accumulate into shared arrays, and report the lowest failing element so that the report does not depend on the thread count.
 - No allocation inside the pass; the buffers are sized before it.
 - Elastic tests: M1's material is von Mises with hardening, so a test makes it elastic with the flat table [(0, 10⁶), (1, 10⁶)] MPa, whose yield stress no point reaches.
-- The tangent is not part of M1. When later tasks check tangents, they do not rely on `check_jacobian` alone while FS-017 is open (FS-006, note 12).
+- The tangent is not part of M1. Any derivative check compares entry by entry with `FdOptions { scale: FdScale::Entry, atol, .. }` from FS-017, with atol above the rounding of the finite differences, not with the default single scale (FS-006, note 12).
 
 **Out of scope:** the BWC warping correction, the physical hourglass stabilization of Belytschko and Leviathan (1994), the 2×2 mode, the C0 triangle (FS-211 to FS-213); tangents (FS-301); mass scaling (FS-232); the material frame (FS-207).
 <!-- SECTION:DESCRIPTION:END -->
@@ -112,4 +112,8 @@ Gauss–Legendre points come from Newton's method on the Legendre polynomial (sh
 2026-12-22 · Opus 5.5 (orchestrator) · Ready: FS-104 merged (6b79759), and a tier-A task needs no scaffold.
 
 2026-12-22 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-105-element-v0. Agent: implementer-a. Verifier started at the claim (numerics).
+
+2026-12-22 · Opus 5.5 (orchestrator) · Paused at the owner's request. The implementer pushed WIP 59dbe27 on task/FS-105-element-v0: the whole element and tests for criteria 1–12 and 14 are written and compile, but no test and no cargo xtask check has run yet. Remaining: run the tests and fix, get cargo xtask check green, criterion 13's test from the verifier's values, the benchmark baseline, the PR. Its choices for the reviewer: StepOutputs::beyond_table() per element (FS-106 criterion 11), ElementError::Degenerate, step panics on mismatched array sizes. The verifier pushed WIP 5054802 on verify/FS-105-element-v0: 124 checks pass; remaining are a check of the exact gradients on the warped midpoint configuration, a read-through, and the PR. Its notes: criterion 3's test must take the reference element as the midpoint configuration (x_n = x, x_(n+1) = x + Δu is off by 2e-5 in the rates); criterion 8's 1e-9 limit on the interior force holds by a factor of only 6.5. Once #17 merges, FdScale::Entry exists for the tangent checks.
+
+2026-12-23 · Opus 5.5 (orchestrator) · New session: the paused agents are gone. Branches freed; a new implementer-a continues on task/FS-105-element-v0 from WIP 59dbe27, and a new verifier on verify/FS-105-element-v0 from WIP 5054802.
 <!-- SECTION:NOTES:END -->

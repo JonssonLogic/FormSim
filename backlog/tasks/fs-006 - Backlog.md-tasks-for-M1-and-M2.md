@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@orchestrator'
 created_date: '2026-12-11T20:00:20Z'
-updated_date: '2026-12-15T10:11:31Z'
+updated_date: '2026-12-23T00:25:28Z'
 labels:
   - tier-a
   - lane-process
@@ -42,6 +42,8 @@ Backlog.md gives a new task the highest existing ID + 1. To keep the plan's IDs 
 2026-12-13 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-006-m1-m2-tasks. Owner decisions in the Preparation session: M1's tasks in full; M2's outlined (scope, crate, dependencies, known reference values) with one theory task per lane, each lane detailed just before it starts; the contract tasks FS-101, FS-102 and FS-111 are designed by their implementers, who write the ADRs, and the owner approves at merge.
 
 2026-12-13 · Opus 5.5 (orchestrator) · Pull request #10 (head 4efaa70): the M1 tasks in full (FS-101 to FS-113, with FS-112 and FS-113 split from the plan's FS-106 and FS-109), the M2 tasks as outlines (FS-201 to FS-255) with the theory tasks FS-200, FS-210, FS-220, FS-230 and FS-240, the labels lane-api and lane-validation, and SPEC.md's Tasks column. The reviewer checks it; FS-017 is detailed on main meanwhile.
+
+2026-12-23 · Opus 5.5 (orchestrator) · Note 12 is settled by FS-017 (#17, merged as d95ecdb): tangent checks use FdOptions { scale: FdScale::Entry, atol, .. }; FS-105's pitfall now says so.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

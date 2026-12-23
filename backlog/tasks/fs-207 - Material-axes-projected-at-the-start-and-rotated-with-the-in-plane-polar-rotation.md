@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:35Z'
-updated_date: '2026-12-13T18:09:50Z'
+updated_date: '2026-12-23T00:25:27Z'
 labels:
   - tier-a
   - lane-material
@@ -56,3 +56,9 @@ The material frame of ADR-0005 for the shell element: the rolling direction proj
 - [ ] #4 Public items documented; the theory chapter updated if a formula changed
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-017's review (#17, merged as d95ecdb): the per-entry check is FdOptions { scale: FdScale::Entry, atol, .. }, with atol above the rounding of the finite differences (FdScale::Entry's doc comment; for f from an iterative solve, the error is about the solver's tolerance over h). A Voigt Vec3 does not record whether it holds a stress or a strain, so Stress2::from_voigt(&strain.to_voigt()) compiles and takes γ12 as σ12: keep Voigt vectors inside the matrix code. In FS-207, give stress and strain each its own Voigt rotation matrix: they differ by the factor 2 on the shear.
+<!-- SECTION:NOTES:END -->

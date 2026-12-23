@@ -3,7 +3,9 @@
 //! In-plane vectors are in Voigt order (11, 22, 12). A stress carries the tensor component
 //! σ12; a strain carries the engineering shear γ12 = 2·ε12. With this pairing the Voigt dot
 //! product is the work per unit volume ([`Stress2::work`]). Rotations and principal values
-//! work on the tensor, so a strain uses γ12/2 in them and a stress σ12.
+//! work on the tensor, so a strain uses γ12/2 in them and a stress σ12. For matrix forms,
+//! [`Stress2::to_voigt`] and [`Strain2::to_voigt`] give the components as a [`Vec3`], with the
+//! shear as stored.
 
 /// A 2-vector of f64.
 pub type Vec2 = nalgebra::Vector2<f64>;
@@ -84,6 +86,25 @@ impl Stress2 {
         Mat2::new(self.s11, self.s12, self.s12, self.s22)
     }
 
+    /// (σ11, σ22, σ12): the tensor shear, as stored.
+    ///
+    /// The Voigt vector for matrix forms. With a strain's vector from [`Strain2::to_voigt`],
+    /// the dot product is the work ([`work`](Self::work)), and a matrix in ADR-0005's pairing,
+    /// such as the plane-stress elastic matrix E/(1−ν²)·[[1, ν, 0], [ν, 1, 0], [0, 0, (1−ν)/2]],
+    /// maps the strain's vector to the stress's.
+    pub fn to_voigt(&self) -> Vec3 {
+        Vec3::new(self.s11, self.s22, self.s12)
+    }
+
+    /// From the Voigt vector (σ11, σ22, σ12); the third component is the tensor shear σ12.
+    pub fn from_voigt(v: &Vec3) -> Self {
+        Self {
+            s11: v[0],
+            s22: v[1],
+            s12: v[2],
+        }
+    }
+
     /// Components in the frame whose axis 1 lies at `theta` (radians, counterclockwise
     /// about the shell normal) from the current axis 1.
     ///
@@ -128,6 +149,25 @@ impl Strain2 {
     pub fn to_tensor(&self) -> Mat2 {
         let e12 = 0.5 * self.g12;
         Mat2::new(self.e11, e12, e12, self.e22)
+    }
+
+    /// (ε11, ε22, γ12): the engineering shear, as stored, never halved.
+    ///
+    /// The Voigt vector for matrix forms, paired with [`Stress2::to_voigt`]. Halving γ12 here
+    /// would hide the factor of 2 that the two types keep in sight (ADR-0005); the tensor shear
+    /// ε12 = γ12/2 is in [`to_tensor`](Self::to_tensor).
+    pub fn to_voigt(&self) -> Vec3 {
+        Vec3::new(self.e11, self.e22, self.g12)
+    }
+
+    /// From the Voigt vector (ε11, ε22, γ12); the third component is the engineering shear
+    /// γ12, taken as it is.
+    pub fn from_voigt(v: &Vec3) -> Self {
+        Self {
+            e11: v[0],
+            e22: v[1],
+            g12: v[2],
+        }
     }
 
     /// Components in the frame whose axis 1 lies at `theta` (radians, counterclockwise

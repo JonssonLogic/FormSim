@@ -1,10 +1,11 @@
-//! Test utilities: a seeded random generator and finite-difference checks of gradients and
-//! Jacobians.
+//! Test utilities: a seeded random generator, finite-difference checks of gradients and
+//! Jacobians, and a check that a result does not depend on the number of threads.
 //!
 //! Tests across FormSim draw their random inputs from [`SplitMix64`], so that a failure can be
 //! reproduced from its seed (ADR-0005), and check tangents and gradients against central
 //! differences with [`check_gradient`] and [`check_jacobian`] (ARCHITECTURE.md, "Testing and
-//! validation").
+//! validation"). Each crate with parallel code compares its results for 1 to 16 threads bit
+//! for bit with [`check_thread_counts`] (ADR-0005, "Determinism").
 
 use nalgebra::DMatrix;
 
@@ -61,17 +62,63 @@ impl SplitMix64 {
     }
 }
 
+/// How [`check_gradient`] and [`check_jacobian`] scale the allowed error.
+///
+/// Both compare each analytic entry a with its finite difference d and allow the error
+/// atol + rtol·scale. This sets the scale.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FdScale {
+    /// One scale for every entry: the largest |a| or |d| of all entries (FS-005's rule).
+    ///
+    /// Every entry is then checked to rtol of the largest one, so an entry far smaller than
+    /// the largest is hardly checked: a coupling term several orders of magnitude below the
+    /// diagonal of a tangent can be wrong, even have the wrong sign, and pass. Check such
+    /// tangents with [`Entry`](Self::Entry).
+    #[default]
+    Global,
+    /// Each entry against its own size: allowed = atol + rtol·max(|a|, |d|) of the entry.
+    ///
+    /// A value that is not finite is left out of max(|a|, |d|), which is 0 when neither value
+    /// is finite, so the allowed error stays finite.
+    ///
+    /// `Entry` needs an atol: the default of 0 suits only `Global`. atol has two roles.
+    ///
+    /// - **It covers the error of the finite differences.** That error is set by the size of
+    ///   the value f_i, not by the entry, so a small entry of a large value carries an error far
+    ///   above rtol·|entry|. When f is rounded to about an ulp, the error at entry (i, j) is
+    ///   bounded by about ε·|f_i|/h_j, with ε = 2.2e-16 and the step h_j. For
+    ///   F(x) = (1e3·x0 + 1e-4·x1·x2, 1e3·x1 − 1e-4·x0², 1e3·x2 + 1e-4·sin x0) at
+    ///   x = (0.5, −0.3, 1.2) and the default step, the bound is 7e-8 to 3e-7 at the entries of
+    ///   about 1e-4, and the errors that occur there are up to 1.2e-8, where rtol 1e-6 alone
+    ///   allows 1e-10 (FS-017). When f comes from an iterative solve, such as a return mapping,
+    ///   f_i is only as accurate as the solver's tolerance δ_i, and the error of the finite
+    ///   difference is up to about δ_i/h_j.
+    /// - **It is the floor of the check.** An entry smaller than about atol/2 passes even with
+    ///   the wrong sign. In the example, atol 1e-6 covers the errors and still rejects an entry
+    ///   of 1.2e-4 with the wrong sign.
+    ///
+    /// With atol 0, an entry whose derivative is 0 passes only when its finite difference is
+    /// exactly 0.
+    Entry,
+}
+
 /// Options of [`check_gradient`] and [`check_jacobian`].
 ///
-/// Default: rel_step 1e-6, rtol 1e-6, atol 0.
+/// Default: rel_step 1e-6, rtol 1e-6, atol 0, scale [`FdScale::Global`].
 #[derive(Clone, Copy, Debug)]
 pub struct FdOptions {
     /// The relative step: variable j is perturbed by ±rel_step · max(|x_j|, 1).
     pub rel_step: f64,
-    /// The relative tolerance, a fraction of the largest entry.
+    /// The relative tolerance, a fraction of the scale: the largest entry of all, or the
+    /// entry's own size ([`FdScale`]).
     pub rtol: f64,
-    /// The absolute tolerance.
+    /// The absolute tolerance. Its default of 0 suits [`FdScale::Global`]. [`FdScale::Entry`]
+    /// needs an atol above the error of the finite differences, or it fails correct entries
+    /// that are small next to the values of f.
     pub atol: f64,
+    /// The scale that rtol is a fraction of. With [`FdScale::Entry`], set
+    /// [`atol`](Self::atol) as well.
+    pub scale: FdScale,
 }
 
 impl Default for FdOptions {
@@ -80,6 +127,7 @@ impl Default for FdOptions {
             rel_step: 1e-6,
             rtol: 1e-6,
             atol: 0.0,
+            scale: FdScale::Global,
         }
     }
 }
@@ -157,7 +205,9 @@ pub fn fd_jacobian(f: impl Fn(&[f64]) -> Vec<f64>, x: &[f64], rel_step: f64) -> 
 }
 
 /// Passes when |a − d| <= atol + rtol·scale for every entry, where a is the analytic
-/// and d the finite-difference value, and scale is the largest |a| or |d| of all entries.
+/// and d the finite-difference value. The scale is the largest |a| or |d| of all entries under
+/// [`FdScale::Global`], the default, and max(|a|, |d|) of the entry itself under
+/// [`FdScale::Entry`].
 ///
 /// The finite differences are those of [`fd_gradient`] with `options.rel_step`. An entry where
 /// a or d is not finite never passes, and the scale leaves out every value that is not finite
@@ -165,8 +215,10 @@ pub fn fd_jacobian(f: impl Fn(&[f64]) -> Vec<f64>, x: &[f64], rel_step: f64) -> 
 ///
 /// # Errors
 ///
-/// [`FdMismatch`] for the worst entry, the one with the largest error, when an entry does not
-/// pass; `row` is 0. A NaN error counts as infinite, and of equal errors the first is reported.
+/// [`FdMismatch`] for the worst entry when an entry does not pass; `row` is 0. The worst entry
+/// is the one with the largest error under `Global`, and the one with the largest
+/// error/allowed under `Entry`. A NaN error, and under `Entry` an allowed error of 0, count as
+/// infinite, and of equal ranks the first is reported.
 ///
 /// # Panics
 ///
@@ -195,12 +247,13 @@ pub fn check_gradient(
     )
 }
 
-/// [`check_gradient`] for a Jacobian: the same test for every entry, with the scale taken over
-/// the whole matrix and the finite differences of [`fd_jacobian`].
+/// [`check_gradient`] for a Jacobian: the same test for every entry, with the finite
+/// differences of [`fd_jacobian`]. Under [`FdScale::Global`] the scale is taken over the whole
+/// matrix.
 ///
 /// # Errors
 ///
-/// [`FdMismatch`] for the worst entry, as for [`check_gradient`]; of equal errors, the first in
+/// [`FdMismatch`] for the worst entry, as for [`check_gradient`]; of equal ranks, the first in
 /// row-major order is reported.
 ///
 /// # Panics
@@ -242,36 +295,69 @@ fn compare(
     entries: impl Iterator<Item = (usize, usize, f64, f64)> + Clone,
     options: FdOptions,
 ) -> Result<(), FdMismatch> {
-    let scale = entries
-        .clone()
-        .flat_map(|(_, _, a, d)| [a, d])
-        .filter(|value| value.is_finite())
-        .fold(0.0_f64, |scale, value| scale.max(value.abs()));
-    let allowed = options.atol + options.rtol * scale;
+    // Under Global, one allowed error for every entry.
+    let global_allowed = match options.scale {
+        FdScale::Global => {
+            let scale = largest_finite_magnitude(entries.clone().flat_map(|(_, _, a, d)| [a, d]));
+            Some(options.atol + options.rtol * scale)
+        }
+        FdScale::Entry => None,
+    };
 
-    // A NaN error counts as infinite: it ranks above every finite error and ties with an
-    // infinite one. Of equal ranks, the first entry is kept.
-    let rank = |error: f64| if error.is_nan() { f64::INFINITY } else { error };
-    let mut worst: Option<FdMismatch> = None;
+    let mut worst: Option<(f64, FdMismatch)> = None;
     for (row, col, analytic, finite_difference) in entries {
         let error = (analytic - finite_difference).abs();
+        let allowed = global_allowed.unwrap_or_else(|| {
+            options.atol + options.rtol * largest_finite_magnitude([analytic, finite_difference])
+        });
         let passes = analytic.is_finite() && finite_difference.is_finite() && error <= allowed;
-        if passes || worst.as_ref().is_some_and(|w| rank(error) <= rank(w.error)) {
+        if passes {
             continue;
         }
-        worst = Some(FdMismatch {
+        // Of equal ranks, the first entry is kept.
+        let entry_rank = rank(options.scale, error, allowed);
+        if worst
+            .as_ref()
+            .is_some_and(|(worst_rank, _)| entry_rank <= *worst_rank)
+        {
+            continue;
+        }
+        let mismatch = FdMismatch {
             row,
             col,
             analytic,
             finite_difference,
             error,
             allowed,
-        });
+        };
+        worst = Some((entry_rank, mismatch));
     }
-    worst.map_or(Ok(()), Err)
+    worst.map_or(Ok(()), |(_, mismatch)| Err(mismatch))
 }
 
-/// The worst entry (largest error / allowed); row is 0 for a gradient.
+/// The largest |value| of the finite values; 0 when none is finite.
+fn largest_finite_magnitude(values: impl IntoIterator<Item = f64>) -> f64 {
+    values
+        .into_iter()
+        .filter(|value| value.is_finite())
+        .fold(0.0_f64, |largest, value| largest.max(value.abs()))
+}
+
+/// How bad a failing entry is: its error under Global, its error/allowed under Entry. A NaN
+/// error, and under Entry an allowed error of 0, rank as infinite: above every finite rank and
+/// equal to an infinite one.
+fn rank(scale: FdScale, error: f64, allowed: f64) -> f64 {
+    let rank = match scale {
+        FdScale::Global => error,
+        FdScale::Entry if allowed == 0.0 => f64::INFINITY,
+        FdScale::Entry => error / allowed,
+    };
+    if rank.is_nan() { f64::INFINITY } else { rank }
+}
+
+/// The worst entry of a failed check: the one with the largest error under
+/// [`FdScale::Global`], the one with the largest error/allowed under [`FdScale::Entry`]. `row`
+/// is 0 for a gradient.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 #[error(
     "entry ({row}, {col}): analytic {analytic:e}, finite difference {finite_difference:e}, \
@@ -288,6 +374,134 @@ pub struct FdMismatch {
     pub finite_difference: f64,
     /// |analytic − finite_difference|.
     pub error: f64,
-    /// atol + rtol·scale, the same for every entry.
+    /// The allowed error of this entry, atol + rtol·scale: the same for every entry under
+    /// [`FdScale::Global`], and with the entry's own scale, max(|a|, |d|), under
+    /// [`FdScale::Entry`].
     pub allowed: f64,
+}
+
+/// The thread counts of the determinism tests: ADR-0005's 1 and 16, and 2, 3 and 7.
+pub const THREAD_COUNTS: [usize; 5] = [1, 2, 3, 7, 16];
+
+// check_thread_counts takes the first run as the 1-thread reference.
+const _: () = assert!(THREAD_COUNTS[0] == 1);
+
+/// Runs `f` once in a new rayon pool of each size in THREAD_COUNTS, in that order, and
+/// compares each result with the 1-thread result bit for bit (f64::to_bits). Returns the
+/// 1-thread result.
+///
+/// The helper for the determinism test that ADR-0005 asks of every crate with parallel code.
+/// The comparison is of bits, not values: −0.0 differs from +0.0, and a NaN equals a NaN only
+/// when their bits are equal. Each pool is built for the call and `f` runs in it through
+/// `install`, never in the global pool, so tests that run at the same time in one process
+/// cannot change each other's pools. An empty result passes.
+///
+/// Only the rayon pool that runs `f` changes from one run to the next, so `f` must compute its
+/// result afresh in each call and do its parallel work in that pool. The check passes without
+/// testing:
+///
+/// - a result that `f` caches in its first call, in a `OnceLock` for example;
+/// - work that `f` divides by `std::thread::available_parallelism` instead of by the pool;
+/// - work in a pool that `f` builds itself, or on threads that `f` starts itself.
+///
+/// ```
+/// use formsim_core::par::ordered_sum;
+/// use formsim_core::testing::check_thread_counts;
+///
+/// let values: Vec<f64> = (1..=10_000).map(|i| 1.0 / f64::from(i)).collect();
+/// let sum = check_thread_counts(|| vec![ordered_sum(values.len(), |i| values[i])])
+///     .expect("ordered_sum gives the same bits for every number of threads");
+/// assert_eq!(sum.len(), 1);
+/// ```
+///
+/// # Errors
+///
+/// The first difference found, as a [`ThreadMismatch`]: in the first pool of THREAD_COUNTS
+/// whose result differs, its length if that differs, or else its first value that differs.
+/// The pools after it are not run.
+///
+/// # Panics
+///
+/// If a pool cannot be built. A panic in `f` propagates.
+pub fn check_thread_counts(f: impl Fn() -> Vec<f64> + Sync) -> Result<Vec<f64>, ThreadMismatch> {
+    let run = |threads: usize| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .unwrap_or_else(|error| {
+                panic!(
+                    "check_thread_counts: cannot build a rayon pool of {threads} threads: {error}"
+                )
+            })
+            .install(&f)
+    };
+    let reference = run(THREAD_COUNTS[0]);
+    for threads in THREAD_COUNTS.into_iter().skip(1) {
+        if let Some(mismatch) = first_difference(threads, &reference, &run(threads)) {
+            return Err(mismatch);
+        }
+    }
+    Ok(reference)
+}
+
+/// The first difference of `found`, the result with `threads` threads, from `expected`, the
+/// 1-thread result: a length that differs, or else the first value whose bits differ.
+fn first_difference(threads: usize, expected: &[f64], found: &[f64]) -> Option<ThreadMismatch> {
+    if expected.len() != found.len() {
+        return Some(ThreadMismatch::Length {
+            threads,
+            expected: expected.len(),
+            found: found.len(),
+        });
+    }
+    let index = expected
+        .iter()
+        .zip(found)
+        .position(|(e, f)| e.to_bits() != f.to_bits())?;
+    Some(ThreadMismatch::Value {
+        threads,
+        index,
+        expected: expected[index],
+        found: found[index],
+    })
+}
+
+/// How a result of [`check_thread_counts`] differs from the 1-thread result.
+///
+/// The derived `PartialEq` compares `expected` and `found` by value: +0.0 equals −0.0, and a
+/// NaN is not equal to itself. A test that checks a `Value` mismatch's bits compares
+/// `expected.to_bits()` and `found.to_bits()`.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum ThreadMismatch {
+    /// The result with `threads` threads has another length than the 1-thread result.
+    #[error(
+        "{threads} threads give {found} values where 1 thread gives {expected}: the result \
+         depends on the number of threads (ADR-0005)"
+    )]
+    Length {
+        /// The number of threads of the pool.
+        threads: usize,
+        /// The length of the 1-thread result.
+        expected: usize,
+        /// The length of the result with `threads` threads.
+        found: usize,
+    },
+    /// The first index whose bits differ from the 1-thread result.
+    #[error(
+        "{threads} threads give value {index} = {found:e} (bits {found_bits:#018x}) where \
+         1 thread gives {expected:e} (bits {expected_bits:#018x}): sum in a fixed order, with \
+         formsim_core::par (ADR-0005)",
+        found_bits = .found.to_bits(),
+        expected_bits = .expected.to_bits()
+    )]
+    Value {
+        /// The number of threads of the pool.
+        threads: usize,
+        /// The index of the value.
+        index: usize,
+        /// The value with 1 thread.
+        expected: f64,
+        /// The value with `threads` threads.
+        found: f64,
+    },
 }

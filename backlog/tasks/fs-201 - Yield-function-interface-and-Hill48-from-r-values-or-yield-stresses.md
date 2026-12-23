@@ -4,7 +4,7 @@ title: Yield-function interface and Hill48 from r-values or yield stresses
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:24Z'
-updated_date: '2026-12-13T18:09:42Z'
+updated_date: '2026-12-23T00:25:26Z'
 labels:
   - tier-b
   - lane-material
@@ -57,3 +57,9 @@ The yield-function interface in `formsim-material` that every return mapping and
 - [ ] #4 Public items documented; the theory chapter updated if a formula changed
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-017's review (#17, merged as d95ecdb): the per-entry check is FdOptions { scale: FdScale::Entry, atol, .. }, with atol above the rounding of the finite differences (FdScale::Entry's doc comment; for f from an iterative solve, the error is about the solver's tolerance over h). A Voigt Vec3 does not record whether it holds a stress or a strain, so Stress2::from_voigt(&strain.to_voigt()) compiles and takes γ12 as σ12: keep Voigt vectors inside the matrix code.
+<!-- SECTION:NOTES:END -->
