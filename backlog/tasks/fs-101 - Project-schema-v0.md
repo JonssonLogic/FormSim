@@ -5,12 +5,11 @@ status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:07:48Z'
-updated_date: '2026-12-23T06:46:40Z'
+updated_date: '2026-12-23T06:53:56Z'
 labels:
   - tier-a
   - lane-api
   - contract
-  - needs-owner
 milestone: m-1
 dependencies:
   - FS-005
@@ -128,4 +127,6 @@ Validation rules, each a `ProblemKind`: every number finite; t0, h and the blank
 2026-12-23 · Opus 5.5 (orchestrator) · Owner decisions on #16's round 2: (1) unblocked; a new implementer-a fixes round 2's Must fix and Should fix points on the existing branch, then round 3. (2) ReadError::FieldOfAnotherKind::choice becomes a small public enum (such as Choice { Shape, YieldFunction, Hardening, Geometry, Motion }) whose Display gives the English words, as ADR-0009 already does for Expected; ADR-0009 records it.
 
 2026-12-23 · Opus 5.5 (orchestrator) · Fix round 2 pushed (6b075ad..490b520: the two Must fix tests, the public Choice enum, the line-break column by serde_json's is_eof(), ADR-0009's reason for a motion's end, docs); 91 tests, CI green. Round 3 approved 490b520 (one optional wording point). Waiting for the owner's approval of ADR-0009 before the merge.
+
+2026-12-23 · Opus 5.5 (orchestrator) · The owner approved ADR-0009 as written: the format, the version rule, the defaults (speed 2000 mm/s, ramp 1 ms, end_of_last_motion, hourglass 0.05, 20 output states) and the hourglass range 0 < r <= 0.1. The orchestrator set it Accepted in 458c8d1; a scoped round 4 re-review of that commit, then the merge. Round 3's optional wording point (Choice called 'a list', as Expected is) is not adopted.
 <!-- SECTION:NOTES:END -->
