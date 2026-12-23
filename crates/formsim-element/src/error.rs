@@ -64,8 +64,12 @@ pub enum ElementError {
     },
 
     /// The material update failed at an integration point.
+    ///
+    /// The message includes the material's error, with its cause and fix. The error is a
+    /// field, not the error's [`source`](std::error::Error::source), so that a reporter that
+    /// walks the chain of causes prints it once.
     #[error(
-        "element {}, integration point {point} (counted from 0, from the bottom): {source}",
+        "element {}, integration point {point} (counted from 0, from the bottom): {error}",
         .element.0
     )]
     Material {
@@ -74,6 +78,6 @@ pub enum ElementError {
         /// The integration point, counted from 0 in ascending order of ζ.
         point: usize,
         /// The material's error, with its input.
-        source: MaterialError,
+        error: MaterialError,
     },
 }

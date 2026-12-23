@@ -304,7 +304,7 @@ struct ElementOutput {
 enum Failure {
     Degenerate,
     InvalidCorner { corner: usize, jacobian: f64 },
-    Material { point: usize, source: MaterialError },
+    Material { point: usize, error: MaterialError },
 }
 
 impl Failure {
@@ -316,10 +316,10 @@ impl Failure {
                 corner,
                 jacobian,
             },
-            Self::Material { point, source } => ElementError::Material {
+            Self::Material { point, error } => ElementError::Material {
                 element,
                 point,
-                source,
+                error,
             },
         }
     }
@@ -371,7 +371,7 @@ fn element_step(
         };
         let update = material
             .update(point, &d_eps)
-            .map_err(|source| Failure::Material { point: k, source })?;
+            .map_err(|error| Failure::Material { point: k, error })?;
         updated[k] = update.state;
         d_eps33 += weight * update.d_eps33;
         beyond_table |= update.beyond_table;
