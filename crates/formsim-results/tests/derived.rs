@@ -91,6 +91,30 @@ fn the_area_of_a_tilted_rectangle_comes_from_its_diagonals() {
 }
 
 #[test]
+fn the_area_of_a_trapezoid_is_7_exactly() {
+    // Parallel sides 4 and 3, 2 apart: (4 + 3)/2 · 2 = 7. A trapezoid is no parallelogram, so
+    // the area of two adjacent edges, |(x2 − x1) × (x4 − x1)| = 8, does not pass for it.
+    let nodes = [
+        [0.0, 0.0, 0.0],
+        [4.0, 0.0, 0.0],
+        [3.0, 2.0, 0.0],
+        [0.0, 2.0, 0.0],
+    ];
+    let mut out = [f32::NAN];
+    element_areas(&nodes, &[[0, 1, 2, 3]], &mut out);
+    assert_eq!(out, [7.0]);
+}
+
+#[test]
+fn the_area_of_a_triangle_stored_with_its_last_node_repeated_is_3_exactly() {
+    // Legs 3 and 2: 3 · 2/2 = 3, half the area of two adjacent edges.
+    let nodes = [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0], [0.0, 2.0, 0.0]];
+    let mut out = [f32::NAN];
+    element_areas(&nodes, &[[0, 1, 2, 2]], &mut out);
+    assert_eq!(out, [3.0]);
+}
+
+#[test]
 #[should_panic(expected = "node 4")]
 fn an_element_that_names_a_missing_node_panics() {
     let nodes = [
