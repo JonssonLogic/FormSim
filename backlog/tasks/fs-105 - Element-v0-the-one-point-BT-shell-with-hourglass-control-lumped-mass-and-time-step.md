@@ -72,7 +72,7 @@ Gauss–Legendre points come from Newton's method on the Legendre polynomial (sh
 - The mesh pass writes only its own slots and per-element outputs; never accumulate into shared arrays, and report the lowest failing element so that the report does not depend on the thread count.
 - No allocation inside the pass; the buffers are sized before it.
 - Elastic tests: M1's material is von Mises with hardening, so a test makes it elastic with the flat table [(0, 10⁶), (1, 10⁶)] MPa, whose yield stress no point reaches.
-- The tangent is not part of M1. When later tasks check tangents, they do not rely on `check_jacobian` alone while FS-017 is open (FS-006, note 12).
+- The tangent is not part of M1. Any derivative check compares entry by entry with `FdOptions { scale: FdScale::Entry, atol, .. }` from FS-017, with atol above the rounding of the finite differences, not with the default single scale (FS-006, note 12).
 
 **Out of scope:** the BWC warping correction, the physical hourglass stabilization of Belytschko and Leviathan (1994), the 2×2 mode, the C0 triangle (FS-211 to FS-213); tangents (FS-301); mass scaling (FS-232); the material frame (FS-207).
 <!-- SECTION:DESCRIPTION:END -->
