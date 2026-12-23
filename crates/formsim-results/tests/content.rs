@@ -520,6 +520,213 @@ fn a_record_that_breaks_the_content_rules_ends_the_readable_part() {
     assert_eq!(results.n_states(), 1);
 }
 
+/// What is wrong with the reader of a file of `records` (closed by an END record), if it does
+/// not stop before record `bad` with a cause that names every one of `words` and with the rest
+/// of the file ignored; None if it does.
+fn damage_missed(name: &str, records: &[Vec<u8>], bad: usize, words: &[String]) -> Option<String> {
+    let bytes = file_bytes(KIND_RESULTS, records, true);
+    let results = match Results::open(&file_with(name, &bytes)) {
+        Ok(results) => results,
+        Err(error) => return Some(format!("{name}: {error}")),
+    };
+    let offset = offset_of(records, bad) as u64;
+    match results.end() {
+        FileEnd::Damaged {
+            offset: found,
+            cause,
+        } if *found == offset => {
+            let absent: Vec<&String> = words.iter().filter(|w| !cause.contains(*w)).collect();
+            if !absent.is_empty() {
+                return Some(format!("{name}: {absent:?} not in: {cause}"));
+            }
+        }
+        other => return Some(format!("{name}: the file ends {other:?}")),
+    }
+    let ignored = bytes.len() as u64 - offset;
+    (results.ignored_bytes() != ignored).then(|| {
+        format!(
+            "{name}: {} bytes ignored, not {ignored}",
+            results.ignored_bytes()
+        )
+    })
+}
+
+#[test]
+fn every_row_rule_and_offsets_rule_ends_the_readable_part() {
+    // The operation has T = 2 tools: "punch" (4 vertices, 2 triangles) and "die ø50" (3
+    // vertices, 1 triangle), 13 name bytes in all. The mesh has N = 8, E = 3 and NIP = 7, so
+    // E·NIP = 21. The history record has R = 3 rows, so R·T = 6.
+    let operation = record_bytes(TAG_OPERATION, &operation_arrays(&two_tools()));
+    let mesh = record_bytes(TAG_MESH, &mesh_arrays(&strip_mesh()));
+    let words = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+    // The record's tag, the array that is replaced, the array put in its place, and words of
+    // the cause.
+    let mut cases: Vec<(u32, usize, Arr, Vec<String>)> = vec![
+        // OPERATION: one kind; T + 1 rows in each offsets array; offsets that start at 0,
+        // never fall and end at the rows of the array they index.
+        (
+            TAG_OPERATION,
+            0,
+            Arr::U32(1, vec![1, 1]),
+            words(&["array 0 (kind)", "2 rows"]),
+        ),
+        (
+            TAG_OPERATION,
+            2,
+            Arr::U32(1, vec![]),
+            words(&["array 2 (name offsets)", "0 rows"]),
+        ),
+        (
+            TAG_OPERATION,
+            4,
+            Arr::U32(1, vec![0, 7]),
+            words(&["array 4 (vertex offsets)", "2 rows", "has 3"]),
+        ),
+        (
+            TAG_OPERATION,
+            6,
+            Arr::U32(1, vec![0, 3]),
+            words(&["array 6 (triangle offsets)", "2 rows", "has 3"]),
+        ),
+        (
+            TAG_OPERATION,
+            2,
+            Arr::U32(1, vec![1, 5, 13]),
+            words(&["name offsets", "from 0 to 13"]),
+        ),
+        (
+            TAG_OPERATION,
+            2,
+            Arr::U32(1, vec![0, 5, 12]),
+            words(&["name offsets", "from 0 to 13"]),
+        ),
+        (
+            TAG_OPERATION,
+            4,
+            Arr::U32(1, vec![0, 8, 7]),
+            words(&["vertex offsets", "from 0 to 7"]),
+        ),
+        (
+            TAG_OPERATION,
+            6,
+            Arr::U32(1, vec![0, 2, 4]),
+            words(&["triangle offsets", "from 0 to 3"]),
+        ),
+        // MESH: one NIP; E initial thicknesses.
+        (
+            TAG_MESH,
+            0,
+            Arr::U32(1, vec![7, 7]),
+            words(&["array 0 (integration points)", "2 rows"]),
+        ),
+        (
+            TAG_MESH,
+            3,
+            Arr::F32(1, vec![1.0, 1.25]),
+            words(&["array 3 (initial thickness)", "2 rows", "3 elements"]),
+        ),
+        // STATE: 1 time, N nodes, E thicknesses, E·NIP stresses and plastic strains, E shear
+        // pairs, T tool positions.
+        (
+            TAG_STATE,
+            0,
+            Arr::F64(1, vec![0.0, 0.0125]),
+            words(&["array 0 (time)", "2 rows"]),
+        ),
+        (
+            TAG_STATE,
+            1,
+            Arr::F32(3, vec![0.0; 21]),
+            words(&["array 1 (node coordinates)", "7 rows", "8 nodes"]),
+        ),
+        (
+            TAG_STATE,
+            2,
+            Arr::F32(1, vec![1.0; 4]),
+            words(&["array 2 (thickness)", "4 rows", "3 elements"]),
+        ),
+        (
+            TAG_STATE,
+            3,
+            Arr::F32(3, vec![0.0; 60]),
+            words(&[
+                "array 3 (in-plane stress)",
+                "20 rows",
+                "21 integration points",
+            ]),
+        ),
+        (
+            TAG_STATE,
+            4,
+            Arr::F32(1, vec![0.0; 22]),
+            words(&[
+                "array 4 (plastic strain)",
+                "22 rows",
+                "21 integration points",
+            ]),
+        ),
+        (
+            TAG_STATE,
+            5,
+            Arr::F32(2, vec![0.0; 4]),
+            words(&["array 5 (transverse shear)", "2 rows", "3 elements"]),
+        ),
+        (
+            TAG_STATE,
+            6,
+            Arr::F32(3, vec![0.0; 3]),
+            words(&["array 6 (tool positions)", "2 tools"]),
+        ),
+        // HISTORY: R·T rows in the tool columns.
+        (
+            TAG_HISTORY,
+            9,
+            Arr::F32(3, vec![0.0; 15]),
+            words(&["array 9 (tool forces)", "5 rows", "need 6"]),
+        ),
+        (
+            TAG_HISTORY,
+            10,
+            Arr::F32(1, vec![0.0; 5]),
+            words(&["array 10 (tool strokes)", "5 rows", "need 6"]),
+        ),
+    ];
+    // HISTORY: R rows in every other column.
+    for index in 1..=8 {
+        let array = format!("array {index} (");
+        let rule = vec![
+            array,
+            "2 rows".to_owned(),
+            "array 0 (time) has 3".to_owned(),
+        ];
+        cases.push((TAG_HISTORY, index, Arr::F32(1, vec![0.0; 2]), rule));
+    }
+
+    let mut missed = Vec::new();
+    for (case, (tag, index, array, words)) in cases.into_iter().enumerate() {
+        let (mut arrays, before) = match tag {
+            TAG_OPERATION => (operation_arrays(&two_tools()), vec![]),
+            TAG_MESH => (mesh_arrays(&strip_mesh()), vec![operation.clone()]),
+            TAG_STATE => (
+                state_arrays(&telling_state()),
+                vec![operation.clone(), mesh.clone()],
+            ),
+            _ => (history_arrays(&telling_history()), vec![operation.clone()]),
+        };
+        arrays[index] = array;
+        let bad = before.len();
+        let mut records = before;
+        records.push(record_bytes(tag, &arrays));
+        let name = format!("rule-{case}.fsres");
+        missed.extend(damage_missed(&name, &records, bad, &words));
+    }
+    assert!(
+        missed.is_empty(),
+        "rules that the reader did not enforce:\n{}",
+        missed.join("\n")
+    );
+}
+
 #[test]
 fn the_container_opens_any_kind_and_lists_its_records() {
     let sample = sample();
