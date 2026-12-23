@@ -1,15 +1,16 @@
 ---
 id: FS-101
 title: Project schema v0
-status: Review
+status: Blocked
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:07:48Z'
-updated_date: '2026-12-23T00:12:02Z'
+updated_date: '2026-12-23T00:31:16Z'
 labels:
   - tier-a
   - lane-api
   - contract
+  - needs-owner
 milestone: m-1
 dependencies:
   - FS-005
@@ -121,4 +122,6 @@ Validation rules, each a `ProblemKind`: every number finite; t0, h and the blank
 2026-12-22 · Opus 5.5 (orchestrator) · Paused. Round 1 of #16 is fixed in 63ddbe3 and 12e3bb4 with both owner decisions: EndTime { EndOfLastMotion (default), At(f64) }, written as "end_of_last_motion", and ProblemKind::MotionEndOutOfRange at the motion (29 rules); 88 tests, CI green. New public API: EndTime, Expected::NumberOr, ReadError::FieldOfAnotherKind. Next: round 2 re-review of 12e3bb4; then the owner approves ADR-0009 (format, version rule, SPEC defaults: ramp 1 ms, 20 output states, hourglass 0.05 within 0 < r ≤ 0.1, speed 2000 mm/s, end at the last motion), and the merge. Follow-ups to file at the merge: point explicit.md's and shell.md's 'defaults go into SPEC.md with FS-101' lines at SPEC.md; explicit.md's ramp formulas divide by tr (0/0 at tr = 0), for the theory or FS-106; FS-111: validate before saving (a non-finite number is written as null), map LengthUnit to formsim-geom's, test that every valid project builds its hardening table, a warning channel for a density that looks like kg/m³, decide whether an absolute STL path or one with a backslash is an error; FS-108: escape control characters in error text.
 
 2026-12-23 · Opus 5.5 (orchestrator) · New session: branch freed; a new reviewer re-reviews 12e3bb4 (round 2).
+
+2026-12-23 · Opus 5.5 (orchestrator) · Blocked: #16's round 2 verdict requested changes at 12e3bb4, the second in a row on tier A, so the escalation rule needs the owner. The verdict found no bug. Must fix: two test gaps (a motion whose ramps break S >= V·tr and whose S/V + tr overflows must give only StrokeShorterThanRamps; the first field in document order decides between UnknownField and FieldOfAnotherKind). Should fix: ADR-0009's 'Without it' sentence, FieldOfAnotherKind::choice is English text in the contract (the file key or a small enum instead; settle before the owner approves ADR-0009), syntax errors at a line break are reported at column 1 of the next line, stale docs. Unblocked by the owner's decision on a new fix round and on choice.
 <!-- SECTION:NOTES:END -->
