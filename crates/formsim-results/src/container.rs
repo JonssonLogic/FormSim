@@ -9,8 +9,9 @@
 //! is little-endian. A writer that closes the file ends it with an [`tag::END`] record.
 //!
 //! [`ResultsWriter`](crate::ResultsWriter) writes containers and [`Container`] reads them.
-//! [`Results`](crate::Results) builds the forming content on both; other content, such as the
-//! blank state of `.fsstate` files (FS-244), uses [`Record`] and [`RecordView`] directly.
+//! [`Results`](crate::Results) reads the forming content through a [`Container`]; other
+//! content, such as the blank state of `.fsstate` files (FS-244), is written as [`Record`]s
+//! and read through [`RecordView`]s.
 
 use std::fmt;
 use std::fs::File;
@@ -42,7 +43,7 @@ pub const RECORD_HEADER_LEN: usize = 16;
 pub const ALIGN: usize = 8;
 
 /// The record types (tags) of format version 0. Tags that a reader does not know mark
-/// records that it skips (ADR-0010, "Changes").
+/// records that it skips (`docs/formats/results.md`, "Changes").
 pub mod tag {
     /// The last record of a file whose writer closed it.
     pub const END: u32 = 1;
@@ -112,7 +113,7 @@ impl Header {
 /// The element type of an array, with its code in the array directory.
 ///
 /// A new element type needs a new format version, because a version-0 reader could not step
-/// over an array whose element size it does not know (ADR-0010, "Changes").
+/// over an array whose element size it does not know (`docs/formats/results.md`, "Changes").
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum DType {
@@ -374,14 +375,20 @@ pub(crate) fn encode_record(tag: u32, arrays: &[ArrayRef<'_>], buf: &mut Vec<u8>
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum FileEnd {
-    /// The file ends with the END record: its writer's
-    /// [`finish`](crate::ResultsWriter::finish) closed it, after writing every record it was
-    /// given.
+    /// The reader came to the END record: the writer's
+    /// [`finish`](crate::ResultsWriter::finish) closed the file, after writing every record it
+    /// was given. FormSim writes nothing after the END record; bytes after it, which another
+    /// program appended, are not read, and `ignored_bytes()` counts them, so a closed file
+    /// with ignored bytes was changed after FormSim closed it.
     Closed,
     /// The file ends without the END record, at a record boundary or inside a record: its
     /// writer did not finish. The run crashed or was killed, or it stopped early and dropped
     /// its writer (which writes every record it was given, but not the END record), or it
     /// still runs.
+    ///
+    /// A record whose length field was damaged so that the record reaches past the end of the
+    /// file reads as cut too, not as damaged: the checksum can be checked only once the length
+    /// is trusted. The records read are the same either way.
     Cut,
     /// The record that starts at `offset` fails its checksum or does not follow the format,
     /// so the file is damaged from there, and the reader stopped before that record.
@@ -434,10 +441,11 @@ struct Scan {
 
 /// A container file, memory-mapped, with the index of its complete, valid records.
 ///
-/// [`open`](Self::open) checks every record's length and checksum, and stops at the first that
-/// fails either, or at the END record; [`end`](Self::end) says why it stopped, and
-/// [`ignored_bytes`](Self::ignored_bytes) how much of the file lies beyond. The END record
-/// itself is not among the records.
+/// [`open`](Self::open) checks every record's length, checksum and array directory, in the
+/// order of `docs/formats/results.md`, "Reading the records", and stops at the first record
+/// that is cut short or fails a check, or after the END record; [`end`](Self::end) says why it
+/// stopped, and [`ignored_bytes`](Self::ignored_bytes) how much of the file lies beyond. The
+/// END record itself is not among the records.
 pub struct Container {
     map: Mmap,
     scan: Scan,
@@ -509,8 +517,10 @@ impl Container {
         &self.scan.end
     }
 
-    /// The bytes after the last complete, valid record (after the END record of a closed
-    /// file, so 0 for a file that its writer closed normally).
+    /// The bytes that the reader did not read: from the first byte of the record at which it
+    /// stopped (cut short or damaged) to the end of the file, or, for a closed file, the bytes
+    /// after the END record, which FormSim never writes. 0 for a file that FormSim closed and
+    /// nothing changed afterwards.
     pub fn ignored_bytes(&self) -> u64 {
         (self.map.len() - self.scan.read_len) as u64
     }

@@ -61,9 +61,11 @@ pub struct MeshRecord {
 
 /// A state of the current mesh epoch: the blank and the tools at one time.
 ///
-/// Integration-point arrays are element-major: point k of element e is entry e·NIP + k, with
-/// the points ordered from the bottom (ζ = −1) to the top (ζ = +1) of the shell (shell.md,
-/// "Through-thickness integration"; ADR-0005 defines bottom and top).
+/// Integration-point arrays are element-major: point k of element e is entry e·NIP + k, and
+/// the points of an element are in ascending ζ, the thickness coordinate that is −1 at the
+/// bottom of the shell and +1 at its top (ADR-0005 defines bottom and top). The
+/// Gauss–Legendre points of shell.md, "Through-thickness integration", lie strictly inside,
+/// so the first and the last point are not on the surfaces.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct StateRecord {
     /// The time, in s.

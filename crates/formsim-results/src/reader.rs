@@ -13,14 +13,15 @@ use crate::error::ResultsError;
 /// A results file (`.fsres`), memory-mapped: the views it returns borrow their arrays from the
 /// map, without copying.
 ///
-/// [`open`](Self::open) checks every record's length and checksum (in [`Container`]) and the
-/// content rules of the format reference (every array where it belongs, with the element
-/// type and the number of rows the mesh and the operation call for), and indexes the
-/// operations, mesh epochs, states and history records. It stops at the first record that
-/// fails a check, as at the end of a file that a crash cut short (R-EXP-03): the records
-/// before it read as usual, [`end`](Self::end) says why the reader stopped, and
-/// [`ignored_bytes`](Self::ignored_bytes) how much it left unread. Indices past the end give
-/// None and never panic.
+/// [`open`](Self::open) checks every record's length, checksum and directory (in
+/// [`Container`]) and the content rules of the format reference (`docs/formats/results.md`,
+/// "Record order": the order of the records, every array where it belongs with the element
+/// type, columns and rows that the mesh and the operation call for, and the values that index
+/// other arrays), and indexes the operations, mesh epochs, states and history records. It
+/// stops at the first record that fails a check, as at the end of a file that a crash cut
+/// short (R-EXP-03): the records before it read as usual, [`end`](Self::end) says why the
+/// reader stopped, and [`ignored_bytes`](Self::ignored_bytes) how much it left unread. Indices
+/// past the end give None and never panic.
 pub struct Results {
     container: Container,
     index: Index,
@@ -260,14 +261,18 @@ impl Results {
         HistoryView { results: self }
     }
 
-    /// The bytes after the last record read: 0 for a file that its writer closed, and the
-    /// rest of the file after a record cut short or one that fails a check.
+    /// The bytes that the reader did not read: from the first byte of the record at which it
+    /// stopped (cut short, or failing its checksum or the content rules) to the end of the
+    /// file, or, for a closed file, the bytes after the END record, which FormSim never
+    /// writes. 0 for a file that FormSim closed and nothing changed afterwards; a viewer notes
+    /// a closed file with ignored bytes as changed after FormSim closed it.
     pub fn ignored_bytes(&self) -> u64 {
         self.ignored_bytes
     }
 
     /// How the file ends: closed by its writer, cut short, or damaged at a record that fails
-    /// its checksum or the content rules.
+    /// its checksum or the content rules. A viewer notes every end but
+    /// [`FileEnd::Closed`] as a run that did not finish.
     pub fn end(&self) -> &FileEnd {
         &self.end
     }
@@ -446,7 +451,7 @@ const HISTORY_ARRAYS: [Spec; 11] = [
 
 /// Checks that a record of `kind` has its known arrays, each with its element type and
 /// columns, and returns their numbers of rows. Arrays after them are left alone: a later
-/// writer may append arrays to a record (ADR-0010, "Changes").
+/// writer may append arrays to a record (`docs/formats/results.md`, "Changes").
 fn shapes<const N: usize>(
     record: &RecordView<'_>,
     kind: &str,
@@ -542,7 +547,8 @@ impl Index {
                 tag::MESH => ("mesh", index.add_mesh(position, &record)),
                 tag::STATE => ("state", index.add_state(position, &record)),
                 tag::HISTORY => ("history", index.add_history(position, &record)),
-                // A record of other content: a results reader skips it (ADR-0010).
+                // A record of other content: a results reader skips it
+                // (`docs/formats/results.md`, "Changes").
                 _ => continue,
             };
             if let Err(detail) = checked {

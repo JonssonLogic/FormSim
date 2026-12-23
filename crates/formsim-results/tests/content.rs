@@ -733,6 +733,36 @@ fn every_row_rule_and_offsets_rule_ends_the_readable_part() {
 }
 
 #[test]
+fn bytes_after_the_end_record_are_not_read_and_count_as_ignored() {
+    let records = [
+        record_bytes(TAG_OPERATION, &operation_arrays(&two_tools())),
+        record_bytes(TAG_MESH, &mesh_arrays(&strip_mesh())),
+        record_bytes(TAG_STATE, &state_arrays(&telling_state())),
+    ];
+    let mut bytes = file_bytes(KIND_RESULTS, &records, true);
+    let closed = bytes.len();
+    // A complete, valid state after the END record, and 5 bytes more. FormSim writes nothing
+    // after the END record, so another program appended them.
+    bytes.extend(record_bytes(TAG_STATE, &state_arrays(&telling_state())));
+    bytes.extend(b"tail.");
+    let after = (bytes.len() - closed) as u64;
+    let path = file_with("after-end.fsres", &bytes);
+
+    let results = Results::open(&path).expect("the file opens");
+    assert_eq!(results.end(), &FileEnd::Closed);
+    assert_eq!(
+        results.n_states(),
+        1,
+        "nothing after the END record is read"
+    );
+    assert_eq!(results.ignored_bytes(), after);
+    let container = Container::open(&path).expect("the container opens");
+    assert_eq!(container.end(), &FileEnd::Closed);
+    assert_eq!(container.n_records(), records.len());
+    assert_eq!(container.ignored_bytes(), after);
+}
+
+#[test]
 fn the_container_opens_any_kind_and_lists_its_records() {
     let sample = sample();
     let records = common::sample_records(&sample);
