@@ -64,8 +64,8 @@ pub enum ReadError {
     FieldOfAnotherKind {
         /// The field's path.
         path: String,
-        /// The choice between kinds, as messages name it, such as `motion`.
-        choice: &'static str,
+        /// The choice between kinds, such as [`Choice::Motion`].
+        choice: Choice,
         /// The object's kind, the value of its `type`, such as `fixed`.
         kind: &'static str,
         /// The field, such as `axis`.
@@ -144,6 +144,37 @@ impl fmt::Display for Expected {
     }
 }
 
+/// A choice between kinds, which [`ReadError::FieldOfAnotherKind`] names: an object whose
+/// `type` names its kind, such as a tool's motion, `fixed` or `prescribed`.
+///
+/// A list rather than English text, as [`Expected`] is, so that FS-111 can put each in its
+/// string table; `Display` gives the English words of the messages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    /// The blank's `shape`: `rectangle` or `circle`.
+    Shape,
+    /// The material's `yield_function`: `von_mises`.
+    YieldFunction,
+    /// The material's `hardening`: `table` or `swift`.
+    Hardening,
+    /// A tool's `geometry`: `stl`.
+    Geometry,
+    /// A tool's `motion`: `fixed` or `prescribed`.
+    Motion,
+}
+
+impl fmt::Display for Choice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Choice::Shape => "shape",
+            Choice::YieldFunction => "yield function",
+            Choice::Hardening => "hardening",
+            Choice::Geometry => "geometry",
+            Choice::Motion => "motion",
+        })
+    }
+}
+
 /// The names quoted, as a list: `"a"`, `"a" or "b"`, `"a", "b" or "c"`.
 fn one_of(names: &[&str]) -> String {
     let mut text = String::new();
@@ -163,7 +194,7 @@ fn one_of(names: &[&str]) -> String {
 
 fn field_of_another_kind(
     path: &str,
-    choice: &str,
+    choice: &Choice,
     kind: &str,
     field: &str,
     kinds: &[&str],
@@ -313,48 +344,48 @@ impl Named for Clamp {
     }
 }
 
-/// A choice between kinds, such as a tool's motion: an object whose `type` names its kind.
-struct Choice {
-    /// The choice, as messages name it.
-    name: &'static str,
+/// The kinds of a [`Choice`] and the fields of each.
+struct Kinds {
     /// The kinds: the values of `type`.
-    kinds: &'static [&'static str],
-    /// The fields of each kind, `type` included, in the order of `kinds`.
+    names: &'static [&'static str],
+    /// The fields of each kind, `type` included, in the order of `names`.
+    ///
+    /// Each list must hold exactly the fields that its kind's reader below reads: a field
+    /// listed but not read would be accepted and ignored, and a field read but not listed
+    /// would be rejected.
     fields: &'static [&'static [&'static str]],
 }
 
-const SHAPE: Choice = Choice {
-    name: "shape",
-    kinds: &["rectangle", "circle"],
-    fields: &[
-        &["type", "corner", "width", "height"],
-        &["type", "centre", "radius"],
-    ],
-};
-
-const YIELD_FUNCTION: Choice = Choice {
-    name: "yield function",
-    kinds: &["von_mises"],
-    fields: &[&["type"]],
-};
-
-const HARDENING: Choice = Choice {
-    name: "hardening",
-    kinds: &["table", "swift"],
-    fields: &[&["type", "points"], &["type", "k", "eps0", "n"]],
-};
-
-const GEOMETRY: Choice = Choice {
-    name: "geometry",
-    kinds: &["stl"],
-    fields: &[&["type", "file", "unit"]],
-};
-
-const MOTION: Choice = Choice {
-    name: "motion",
-    kinds: &["fixed", "prescribed"],
-    fields: &[&["type"], &["type", "axis", "stroke", "speed", "ramp_time"]],
-};
+impl Choice {
+    /// The choice's kinds and the fields of each.
+    fn kinds(self) -> &'static Kinds {
+        match self {
+            Choice::Shape => &Kinds {
+                names: &["rectangle", "circle"],
+                fields: &[
+                    &["type", "corner", "width", "height"],
+                    &["type", "centre", "radius"],
+                ],
+            },
+            Choice::YieldFunction => &Kinds {
+                names: &["von_mises"],
+                fields: &[&["type"]],
+            },
+            Choice::Hardening => &Kinds {
+                names: &["table", "swift"],
+                fields: &[&["type", "points"], &["type", "k", "eps0", "n"]],
+            },
+            Choice::Geometry => &Kinds {
+                names: &["stl"],
+                fields: &[&["type", "file", "unit"]],
+            },
+            Choice::Motion => &Kinds {
+                names: &["fixed", "prescribed"],
+                fields: &[&["type"], &["type", "axis", "stroke", "speed", "ramp_time"]],
+            },
+        }
+    }
+}
 
 /// Checks `format`, then `version`, before anything else in the document.
 fn format_and_version(root: &Object<'_>) -> Result<(), ReadError> {
@@ -385,7 +416,7 @@ fn blank(blank: Object<'_>) -> Result<Blank, ReadError> {
 }
 
 fn shape(shape: Object<'_>) -> Result<BlankShape, ReadError> {
-    if shape.kind(&SHAPE)? == "rectangle" {
+    if shape.kind(Choice::Shape)? == "rectangle" {
         Ok(BlankShape::Rectangle {
             corner: shape.numbers("corner")?,
             width: shape.number("width")?,
@@ -418,12 +449,12 @@ fn material(material: Object<'_>) -> Result<Material, ReadError> {
 
 fn yield_function(yield_function: Object<'_>) -> Result<YieldFunction, ReadError> {
     // Von Mises is the only kind of version 0.
-    yield_function.kind(&YIELD_FUNCTION)?;
+    yield_function.kind(Choice::YieldFunction)?;
     Ok(YieldFunction::VonMises)
 }
 
 fn hardening(hardening: Object<'_>) -> Result<Hardening, ReadError> {
-    if hardening.kind(&HARDENING)? == "table" {
+    if hardening.kind(Choice::Hardening)? == "table" {
         let points = hardening
             .array("points")?
             .map(|(item, path)| numbers(item, path).map(|[strain, stress]| (strain, stress)))
@@ -451,7 +482,7 @@ fn tool(tool: Object<'_>) -> Result<Tool, ReadError> {
 
 fn geometry(geometry: Object<'_>) -> Result<ToolGeometry, ReadError> {
     // STL is the only kind of version 0.
-    geometry.kind(&GEOMETRY)?;
+    geometry.kind(Choice::Geometry)?;
     Ok(ToolGeometry::Stl {
         file: geometry.string("file")?,
         unit: geometry.named("unit")?,
@@ -459,7 +490,7 @@ fn geometry(geometry: Object<'_>) -> Result<ToolGeometry, ReadError> {
 }
 
 fn motion(motion: Object<'_>) -> Result<Motion, ReadError> {
-    if motion.kind(&MOTION)? == "fixed" {
+    if motion.kind(Choice::Motion)? == "fixed" {
         Ok(Motion::Fixed)
     } else {
         Ok(Motion::Prescribed(PrescribedMotion {
@@ -554,43 +585,42 @@ impl<'a> Object<'a> {
     /// The first field, in document order, that the kind does not have gives
     /// [`ReadError::FieldOfAnotherKind`] if another kind of the choice has it, and
     /// [`ReadError::UnknownField`] if none has.
-    fn kind(&self, choice: &Choice) -> Result<&'static str, ReadError> {
+    fn kind(&self, choice: Choice) -> Result<&'static str, ReadError> {
         self.no_duplicates()?;
+        let &Kinds { names, fields } = choice.kinds();
         let (value, path) = self.field("type")?;
         let index = match value {
-            Json::String(name) => choice.kinds.iter().position(|kind| kind == name),
+            Json::String(name) => names.iter().position(|kind| kind == name),
             _ => None,
         };
         let Some(index) = index else {
-            return Err(wrong_type(path, Expected::OneOf(choice.kinds), value));
+            return Err(wrong_type(path, Expected::OneOf(names), value));
         };
-        let (kind, fields) = (choice.kinds[index], choice.fields[index]);
+        let (kind, kind_fields) = (names[index], fields[index]);
         let Some((key, _)) = self
             .members
             .iter()
-            .find(|(key, _)| !fields.contains(&key.as_str()))
+            .find(|(key, _)| !kind_fields.contains(&key.as_str()))
         else {
             return Ok(kind);
         };
         let path = self.path.key(key).into_string();
-        let Some(field) = choice
-            .fields
+        let Some(field) = fields
             .iter()
             .flat_map(|fields| fields.iter().copied())
             .find(|field| field == key)
         else {
             return Err(ReadError::UnknownField { path });
         };
-        let kinds = choice
-            .kinds
+        let kinds = names
             .iter()
-            .zip(choice.fields)
+            .zip(fields)
             .filter(|(_, fields)| fields.contains(&field))
             .map(|(kind, _)| *kind)
             .collect();
         Err(ReadError::FieldOfAnotherKind {
             path,
-            choice: choice.name,
+            choice,
             kind,
             field,
             kinds,
@@ -778,10 +808,17 @@ mod tests {
     /// Each kind of a choice has a list of fields, and each list holds `type`.
     #[test]
     fn every_kind_of_a_choice_has_its_fields_with_type() {
-        for choice in [&SHAPE, &YIELD_FUNCTION, &HARDENING, &GEOMETRY, &MOTION] {
-            assert_eq!(choice.kinds.len(), choice.fields.len(), "{}", choice.name);
-            for fields in choice.fields {
-                assert!(fields.contains(&"type"), "{}", choice.name);
+        for choice in [
+            Choice::Shape,
+            Choice::YieldFunction,
+            Choice::Hardening,
+            Choice::Geometry,
+            Choice::Motion,
+        ] {
+            let kinds = choice.kinds();
+            assert_eq!(kinds.names.len(), kinds.fields.len(), "{choice}");
+            for fields in kinds.fields {
+                assert!(fields.contains(&"type"), "{choice}");
             }
         }
     }

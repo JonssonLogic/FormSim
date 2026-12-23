@@ -5,8 +5,8 @@ mod common;
 
 use common::{edited, example, example_text, object_at};
 use formsim_model::{
-    BlankShape, Clamp, EndTime, Expected, Forming, Hardening, Hourglass, Motion, PrescribedMotion,
-    Project, ReadError,
+    BlankShape, Choice, Clamp, EndTime, Expected, Forming, Hardening, Hourglass, Motion,
+    PrescribedMotion, Project, ReadError,
 };
 use serde_json::{Value, json};
 
@@ -229,7 +229,7 @@ fn unknown_field_at_every_level_is_rejected_with_its_path() {
 
 fn another_kind(
     path: &str,
-    choice: &'static str,
+    choice: Choice,
     kind: &'static str,
     field: &'static str,
     kinds: &[&'static str],
@@ -243,8 +243,9 @@ fn another_kind(
     }
 }
 
-/// A field that another kind of the same choice has is reported with the object's kind and
-/// the kinds that have the field, not as a field that version 0 does not have.
+/// A field that another kind of the same choice has is reported with the choice, the
+/// object's kind and the kinds that have the field, not as a field that version 0 does not
+/// have.
 #[test]
 fn field_of_another_kind_names_the_kinds_that_have_it() {
     let cases: Vec<(bool, &str, &str, Value, ReadError)> = vec![
@@ -255,7 +256,7 @@ fn field_of_another_kind_names_the_kinds_that_have_it() {
             json!(100.0),
             another_kind(
                 "/blank/shape/width",
-                "shape",
+                Choice::Shape,
                 "circle",
                 "width",
                 &["rectangle"],
@@ -268,7 +269,7 @@ fn field_of_another_kind_names_the_kinds_that_have_it() {
             json!(50.0),
             another_kind(
                 "/blank/shape/radius",
-                "shape",
+                Choice::Shape,
                 "rectangle",
                 "radius",
                 &["circle"],
@@ -281,7 +282,7 @@ fn field_of_another_kind_names_the_kinds_that_have_it() {
             json!(550.0),
             another_kind(
                 "/material/hardening/k",
-                "hardening",
+                Choice::Hardening,
                 "table",
                 "k",
                 &["swift"],
@@ -294,7 +295,7 @@ fn field_of_another_kind_names_the_kinds_that_have_it() {
             json!([[0.0, 300.0], [0.1, 400.0]]),
             another_kind(
                 "/material/hardening/points",
-                "hardening",
+                Choice::Hardening,
                 "swift",
                 "points",
                 &["table"],
@@ -307,7 +308,7 @@ fn field_of_another_kind_names_the_kinds_that_have_it() {
             json!([0.0, 0.0, 1.0]),
             another_kind(
                 "/tools/1/motion/axis",
-                "motion",
+                Choice::Motion,
                 "fixed",
                 "axis",
                 &["prescribed"],
@@ -320,7 +321,7 @@ fn field_of_another_kind_names_the_kinds_that_have_it() {
             json!(10.0),
             another_kind(
                 "/tools/1/motion/stroke",
-                "motion",
+                Choice::Motion,
                 "fixed",
                 "stroke",
                 &["prescribed"],
@@ -334,7 +335,7 @@ fn field_of_another_kind_names_the_kinds_that_have_it() {
             json!("fixed"),
             another_kind(
                 "/tools/0/motion/axis",
-                "motion",
+                Choice::Motion,
                 "fixed",
                 "axis",
                 &["prescribed"],
@@ -363,7 +364,7 @@ fn field_of_another_kind_names_the_kinds_that_have_it() {
     assert_eq!(
         another_kind(
             "/tools/1/motion/axis",
-            "motion",
+            Choice::Motion,
             "fixed",
             "axis",
             &["prescribed"]
@@ -372,6 +373,21 @@ fn field_of_another_kind_names_the_kinds_that_have_it() {
         "/tools/1/motion/axis: a \"fixed\" motion has no field \"axis\"; a \"prescribed\" \
          motion has. Fix: remove it, or set \"type\" to \"prescribed\""
     );
+}
+
+/// `Choice` names a choice between kinds for FS-111's string table; its `Display` gives the
+/// English words that the messages use.
+#[test]
+fn choices_read_as_english_words() {
+    for (choice, words) in [
+        (Choice::Shape, "shape"),
+        (Choice::YieldFunction, "yield function"),
+        (Choice::Hardening, "hardening"),
+        (Choice::Geometry, "geometry"),
+        (Choice::Motion, "motion"),
+    ] {
+        assert_eq!(choice.to_string(), words);
+    }
 }
 
 /// A misspelt field is reported as unknown, not the real field as missing.
@@ -429,7 +445,7 @@ fn first_field_in_document_order_decides_between_unknown_and_another_kind() {
         read(&fixed_with("\"axis\": [0, 0, 1],\n        \"zzz\": 1")),
         Err(another_kind(
             "/tools/1/motion/axis",
-            "motion",
+            Choice::Motion,
             "fixed",
             "axis",
             &["prescribed"]

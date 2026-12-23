@@ -61,6 +61,12 @@ runs a different project than the file describes.
 `type` field; an object keyed by the kind (`{"circle": {...}}`); or optional fields side by
 side. The `type` field reads best and keeps one object per choice.
 
+**How an error names a choice between kinds** (`FieldOfAnotherKind`, below): English words,
+such as "yield function", which FS-111 would have to match as strings that the compiler does
+not check; the object's key in the file, such as `yield_function`, which is checked no
+better; or a small enum, whose `Display` gives the English words, as `Expected` does for
+`WrongType`.
+
 **Defaults:** written into every file, or left out when equal to the default. Leaving them
 out makes a changed default change old projects.
 
@@ -104,9 +110,12 @@ stops at the first error:
 A syntax error carries its line and column, and `UnknownFormat` and `UnsupportedVersion`
 name the `format` or the `version` field in their message. Every other error carries the
 JSON pointer (RFC 6901) of its field, such as `/tools/1/motion/stroke`. `WrongType` carries
-an `Expected` value (an object, a number, a count, one of these names, ...) rather than
-English text, so that FS-111 can translate it. A UTF-8 byte order mark is ignored. Reading
-fills in the defaults of omitted optional fields; it does not check the rules.
+an `Expected` value (an object, a number, a count, one of these names, ...), and
+`FieldOfAnotherKind` a `Choice` (`Shape`, `YieldFunction`, `Hardening`, `Geometry` or
+`Motion`), with the kinds and the field named as the file names them. Both are enums rather
+than English text, so that FS-111 can translate them; their `Display` gives the English
+words of the messages. A UTF-8 byte order mark is ignored. Reading fills in the defaults of
+omitted optional fields; it does not check the rules.
 
 **Writing.** `Project::to_json` writes every field, defaults included, in a fixed order:
 two spaces of indentation, arrays of numbers on one line, `\n` line ends and a final
@@ -202,13 +211,14 @@ wave speed. At rm = 0.1 that is ω·a/c ≈ 0.6, well inside the central-differe
 `Project::FORMAT` and `Project::VERSION`: a project in memory is always the current version.
 `Forming::end_time` is an `EndTime`, the rule or a time, as the file holds it, and not an
 `Option<f64>` whose `None` would have to mean the rule.
-`ProblemKind` and `ReadError` are not `#[non_exhaustive]`, so that FS-111's match over them
-stops compiling when a rule is added, until the rule has a message ID.
+`ProblemKind`, `ReadError`, `Expected` and `Choice` are not `#[non_exhaustive]`, so that
+FS-111's match over them stops compiling when a variant is added, until it has a message ID.
 
 ## Consequences
 
 - FS-111 opens projects with `from_json` and `validate`, resolves each STL file against the
-  project folder, and maps `ProblemKind`, `ReadError` and `Expected` to its string table.
+  project folder, and maps `ProblemKind`, `ReadError`, `Expected` and `Choice` to its string
+  table.
 - The runs (FS-106, FS-108) take the end time from `Project::end_time`, after `validate`
   reports no problem, and FS-111 shows the end of the last motion as a rule, with the time it
   gives now.
@@ -231,3 +241,8 @@ range, or asks for changes.
 Decided by the owner on 2026-12-22, in the first review of FS-101's pull request: the end
 of the last motion is written as the rule (option 3 of "The end time"), and a motion's end
 must be finite and greater than 0, a rule of its own reported at the motion.
+
+Decided by the owner on 2026-12-23, in the second review: `FieldOfAnotherKind` names its
+choice with a small public enum, `Choice`, whose `Display` gives the English words, as
+`Expected` does, and not with English text (the last option of "How an error names a choice
+between kinds").

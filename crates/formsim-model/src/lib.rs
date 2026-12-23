@@ -23,5 +23,5 @@ pub use project::{
     Blank, BlankShape, Boundary, Clamp, EndTime, Forming, Hardening, Hourglass, LengthUnit,
     Material, Motion, PrescribedMotion, Project, Role, Tool, ToolGeometry, YieldFunction,
 };
-pub use read::{Expected, ReadError};
+pub use read::{Choice, Expected, ReadError};
 pub use validate::{Problem, ProblemKind};
