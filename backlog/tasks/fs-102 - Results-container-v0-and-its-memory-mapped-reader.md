@@ -5,11 +5,12 @@ status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:07:49Z'
-updated_date: '2026-12-23T00:12:00Z'
+updated_date: '2026-12-23T06:58:32Z'
 labels:
   - tier-a
   - lane-results
   - contract
+  - needs-owner
 milestone: m-1
 dependencies:
   - FS-005
@@ -134,4 +135,6 @@ The M1 forming content, defined in `docs/formats/results.md` (explicit.md#output
 2026-12-22 · Opus 5.5 (orchestrator) · Paused. #18's round 1 verdict requested changes at aeb877f: one Must fix (element_areas is tested only on parallelograms; add a trapezoid of area 7 and a triangle stored as [0,1,2,2] of area 3) and 11 Should fix points, mostly the contract text of docs/formats/results.md (every rule that stops the reader, the order of the checks, a damaged length reads as cut) and in the code one sync_all in finish(). The fix round has not started. For the owner with ADR-0010: the implementer's three questions (END only from finish(); a record that breaks the content rules ends the readable part; f64 times), which the reviewer agrees with, and a fourth: a damaged length field reads as cut, which the reviewer recommends documenting. Follow-ups to file at the merge: f64 times in ARCHITECTURE.md:224 once approved; decide #[non_exhaustive] for the four error enums before FS-111 maps them; the MESH record needs the integration rule once Lobatto comes (FS-211); a re-scan from the last good record for a live view; write the header in create(); FS-108 and FS-111 call finish() or drop the writer before exiting; FS-106 writes integration points from the bottom (ζ = −1) up; FS-244 registers its tags in results.md; compressed records in a later format version.
 
 2026-12-23 · Opus 5.5 (orchestrator) · New session: the paused agents are gone. Branch freed; a new implementer-a continues on task/FS-102-results-container with round 1's fix round.
+
+2026-12-23 · Opus 5.5 (orchestrator) · Round 1's fix round (dcad7af..05c5522) and round 2's (4657a44..60c04b0, with ResultsError::Sync) are pushed; 57 tests, CI green. Round 2 approved 05c5522 and round 3 approved 60c04b0, with one Should fix (the doc of Open at container.rs:463), which the implementer fixes. Waiting for the owner's approval of ADR-0010 before the merge.
 <!-- SECTION:NOTES:END -->
