@@ -63,9 +63,12 @@ Sections and the acceptance criteria they serve:
     resultants, hourglass resultants and energy, nodal forces and Δte. The second ways: the
     forces as derivatives of the internal power (virtual power), the internal-power identity
     for random velocities, equilibrium, the resultants by exact integration of the polynomial
-    stress profile, the rates through the isoparametric Jacobian, the hourglass energy as the
-    change of Q²/2C, NIP 7 against NIP 5, and objectivity (the same step on the unrotated
-    element). Then how far an f64 run and 1-ulp changes of the inputs move the values.
+    stress profile, the rates through the isoparametric Jacobian, the rates as the exact
+    gradients of affine fields on the warped midpoint configuration (random fields, and the
+    scenario's own v and ω through their affine interpolants, which exist because the nodes are
+    not coplanar), the hourglass energy as the change of Q²/2C, NIP 7 against NIP 5, and
+    objectivity (the same step on the unrotated element). Then how far an f64 run and 1-ulp
+    changes of the inputs move the values.
 AC #10 compares the element with FS-104's update; its reference is FS-104's function with the
 BH250 curve under crates/, so this script gives no values for it. AC #14 and #15 need none.
 
@@ -491,7 +494,8 @@ def internal_power(g, v, w, res, q, kappa):
 
 def iso_gradients(xh, yh):
     """∂NI/∂x̂ and ∂NI/∂ŷ of the bilinear shape functions at the centre through the Jacobian of
-    the isoparametric map, and the area 4 det J(0, 0) (det J is linear in ξ and η)."""
+    the isoparametric map, which shell.md#area-and-b says B1 and B2 are, and the area
+    4 det J(0, 0) (det J is linear in ξ and η)."""
     xi, eta = (-1, 1, 1, -1), (-1, -1, 1, 1)
     a = sum(xi[i] * xh[i] for i in range(4)) / 4  # ∂x̂/∂ξ
     b = sum(eta[i] * xh[i] for i in range(4)) / 4  # ∂x̂/∂η
@@ -520,6 +524,50 @@ def corner_jacobians(x, e3):
     return [dot(cross(sub(x[(i + 1) % 4], x[i]), sub(x[(i - 1) % 4], x[i])), e3) for i in range(4)]
 
 
+def affine_fit(x, u):
+    """The affine field u(x) = u0 + G (x − x̄) through the values uI at the four nodes xI (global
+    components, 50 digits), from the 4×4 systems [1, (xI − x̄)ᵀ] (u0k, Gk1, Gk2, Gk3)ᵀ = uIk,
+    k = 1..3; G[k][l] = ∂uk/∂xl. The systems are regular when the nodes are not coplanar, that is
+    when zw ≠ 0: on a warped element any four nodal values have exactly one affine interpolant."""
+    xb = [(x[0][k] + x[1][k] + x[2][k] + x[3][k]) / 4 for k in range(3)]
+    a = mp.matrix([[1] + sub(p, xb) for p in x])
+    u0, grad = [], []
+    for k in range(3):
+        sol = mp.lu_solve(a, mp.matrix([u[i][k] for i in range(4)]))
+        u0.append(sol[0])
+        grad.append([sol[1], sol[2], sol[3]])
+    return u0, grad
+
+
+def gradient_rates(g, v0, gv, w0, gw):
+    """The rates of shell.md#velocity-strains and #hourglass-control in closed form for the affine
+    fields v = v0 + Gv (x − x̄) and ω = w0 + Gw (x − x̄) on the configuration g: from the exact
+    gradients in the element frame, L̂ = Eᵀ Gv E and K̂ = Eᵀ Gw E (L̂[i][j] = ∂v̂i/∂x̂j, since
+    xI − x̄ = E r̂I), and the centroid values Eᵀ v0 and Eᵀ w0 = (1/4) ΣI θ̂I. It rests on the
+    properties shell.md states: ΣI BaI = 0, B1I x̂I = B2I ŷI = 1, B1I ŷI = B2I x̂I = 0, and with
+    ẑI = zw hI (#corotational-frame) BaI ẑI = zw BaI hI = 0 (#area-and-b), so B1 and B2 take
+    ∂/∂x̂ and ∂/∂ŷ exactly; ΣI τI = τI x̂I = τI ŷI = 0 and τI ẑI = zw τI hI = 4 zw
+    (#hourglass-control, with BaI hI = 0 and hI hI = 4), so τ takes 4 zw ∂/∂ẑ."""
+    lv = [[dot(g.frame[i], matvec(gv, g.frame[j])) for j in range(3)] for i in range(3)]  # L̂ = Eᵀ Gv E
+    lw = [[dot(g.frame[i], matvec(gw, g.frame[j])) for j in range(3)] for i in range(3)]  # K̂ = Eᵀ Gw E
+    tc = local(g.frame, w0)  # θ̂ at the centroid
+    z4 = 4 * g.zw
+    return NS(
+        dm=[lv[0][0], lv[1][1], lv[0][1] + lv[1][0]],  # Dᵐ = (∂v̂x/∂x̂, ∂v̂y/∂ŷ, ∂v̂x/∂ŷ + ∂v̂y/∂x̂)
+        kd=[lw[1][0], -lw[0][1], lw[1][1] - lw[0][0]],  # κ̇ = (∂θ̂y/∂x̂, −∂θ̂x/∂ŷ, ∂θ̂y/∂ŷ − ∂θ̂x/∂x̂)
+        g31=lv[2][0] + tc[1], g23=lv[2][1] - tc[0],  # γ̇31 = ∂v̂z/∂x̂ + θ̂y, γ̇23 = ∂v̂z/∂ŷ − θ̂x
+        # q̇ᴹ: 4 zw times the departure from the fibre kinematics of shell.md#velocity-strains,
+        # ∂v̂x/∂ẑ = θ̂y and ∂v̂y/∂ẑ = −θ̂x; then q̇ᴮα = 4 zw ∂θ̂α/∂ẑ and q̇ᵂ = 4 zw ∂v̂z/∂ẑ
+        q=[z4 * (lv[0][2] - tc[1]), z4 * (lv[1][2] + tc[0]), z4 * lw[0][2], z4 * lw[1][2], z4 * lv[2][2]],
+        unc=[z4 * lv[0][2], z4 * lv[1][2]],  # without the warping terms: τI v̂αI = 4 zw ∂v̂α/∂ẑ
+        lv=lv, tc=tc)
+
+
+def rate_groups(r):
+    return {"D^m": r.dm, "kappa_dot": r.kd, "gamma_dot": [r.g31, r.g23], "q_dot M": r.q[:2],
+            "q_dot B": r.q[2:4], "q_dot W": r.q[4:], "q_dot M without (B.11)": r.unc}
+
+
 def cayley(w):
     """R = (I − W/2)⁻¹ (I + W/2) (shell.md#which-configuration) in closed form,
     R = I + 4/(4 + |w|²) (W + W²/2): Rodrigues' formula with tan(θ/2) = |w|/2."""
@@ -544,7 +592,8 @@ def rotation_mp():
 # ---------------------------------------------------------------- Gauss-Legendre rules
 
 def legendre(n, x):
-    """P_n(x) and P_{n−1}(x) by Bonnet's recurrence (k + 1) P_{k+1} = (2k + 1) x P_k − k P_{k−1}."""
+    """P_n(x) and P_{n−1}(x) by Bonnet's recurrence (k + 1) P_{k+1} = (2k + 1) x P_k − k P_{k−1}
+    (Press et al. 2007, §4.6, as gauleg uses it)."""
     p0, p1 = 1, x
     for k in range(1, n):
         p0, p1 = p1, ((2 * k + 1) * x * p1 - k * p0) / (k + 1)
@@ -1360,6 +1409,48 @@ def section_scenario(rot):
                                               ref.r.dm + ref.r.kd + [ref.r.g31, ref.r.g23] + ref.r.q))
     check(d_rates <= AGREE, "AC #13: the rates with B from the isoparametric Jacobian and tau from the null vector")
     print(f"    rates with B from the isoparametric Jacobian and tau as the null vector of (1, x_hat, y_hat): {float(d_rates):.0e}")
+
+    # The exact gradients on the warped midpoint configuration: random affine fields with general
+    # (not skew) gradients, then the scenario's own v and ω through their affine interpolants
+    gm, xm = ref.gm, ref.xm
+    d_zh = max(abs(gm.zh[i] - gm.zw * H[i]) for i in range(4)) / abs(gm.zw)
+    check(d_zh <= AGREE, "the warped midpoint configuration has z_hat = zw h (shell.md#corotational-frame)")
+    rnd = random.Random(2)
+
+    def rvec():
+        return [mpf(rnd.uniform(-100, 100)) for _ in range(3)]
+
+    d_aff, d_fit = mpf(0), mpf(0)
+    for _ in range(5):
+        v0, w0, gv, gw = rvec(), rvec(), [rvec() for _ in range(3)], [rvec() for _ in range(3)]
+        v = [add(v0, matvec(gv, sub(p, gm.xbar))) for p in xm]  # vI = v0 + Gv (xI − x̄)
+        w = [add(w0, matvec(gw, sub(p, gm.xbar))) for p in xm]  # ωI = w0 + Gw (xI − x̄)
+        exact, got = rate_groups(gradient_rates(gm, v0, gv, w0, gw)), rate_groups(rates(gm, v, w))
+        d_aff = max(d_aff, max(nrel(got[key], exact[key]) for key in exact))
+        fv0, fgv = affine_fit(xm, v)
+        d_fit = max(d_fit, nrel(fv0 + fgv[0] + fgv[1] + fgv[2], v0 + gv[0] + gv[1] + gv[2]))
+    check(d_aff <= AGREE, "AC #13: the rates of random affine fields = their exact gradients on the warped midpoint")
+    check(d_fit <= AGREE, "the affine fit recovers a known affine field")
+    fv0, fgv = affine_fit(xm, [[M(c) for c in p] for p in SC_V])
+    fw0, fgw = affine_fit(xm, [[M(c) for c in p] for p in SC_W])
+    ex = gradient_rates(gm, fv0, fgv, fw0, fgw)
+    exact, got = rate_groups(ex), rate_groups(ref.r)
+    d_sc = max(nrel(got[key], exact[key]) for key in exact)
+    check(d_sc <= AGREE, "AC #13: the scenario's rates = the exact gradients of the affine interpolants of v, omega")
+    print(f"    exact gradients on the warped midpoint configuration, where z_hat = zw h within {float(d_zh):.0e} relative:")
+    print("      B1 and B2 take d/dx_hat and d/dy_hat of any affine field and tau takes 4 zw d/dz_hat, so the rates")
+    print("      follow in closed form from the gradients in the element frame, L_hat = E^T G E (D^m = (L_hat11,")
+    print("      L_hat22, L_hat12 + L_hat21), the hourglass rates 4 zw d/dz_hat, and so on):")
+    print("      5 random affine fields v = v0 + Gv (x - xbar), omega = w0 + Gw (x - xbar), Gv and Gw general:"
+          f" {float(d_aff):.0e}")
+    print("      the scenario's own v and omega: the four midpoint nodes are not coplanar (zw != 0), so each has")
+    print("        exactly one affine interpolant; its gradients give D^m, kappa_dot, gamma_dot and the five")
+    print(f"        hourglass rates within {float(d_sc):.0e}")
+    dvx, dvy = ex.lv[0][2], ex.lv[1][2]
+    print("      there qM = 4 zw (dvx/dz_hat - theta_y, dvy/dz_hat + theta_x)")
+    print(f"        = 4 zw ({num(dvx, 12)} - ({num(ex.tc[1], 12)}), {num(dvy, 12)} + ({num(ex.tc[0], 12)})) 1/s:")
+    print("        the (B.11) terms measure the departure from the fibre kinematics v_x = v_x^m + z_hat theta_y,")
+    print("        v_y = v_y^m - z_hat theta_x (shell.md#velocity-strains), which confirms their sign")
 
     per_mode = (ref.consts[0], ref.consts[0], ref.consts[1], ref.consts[1], ref.consts[2])
     de_alt = sum((ref.q1[i] ** 2 - M(SC_Q[i]) ** 2) / (2 * per_mode[i]) for i in range(5))
