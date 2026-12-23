@@ -48,7 +48,8 @@ fn patch() -> (Vec<Vec3>, Vec<[NodeId; 4]>) {
 const INTERIOR: std::ops::Range<usize> = 4..8;
 
 /// Runs one step from the stress-free patch with the displacements `u` and the rotations
-/// `theta` of the step, applied over Δt; returns the states, the outputs and x_{n+1}.
+/// `theta` of the step, applied over Δt; returns the states, the outputs, x_{n+1} and the
+/// elements.
 fn one_step(
     u: impl Fn(&Vec3) -> Vec3,
     theta: impl Fn(&Vec3) -> Vec3,

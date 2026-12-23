@@ -219,9 +219,9 @@ fn resultants_integrate_through_the_thickness() {
     }
 }
 
-/// The nodal forces are internal forces (M a = fext − fint, shell.md, "Nodal forces"): a
-/// square in tension pulls its right-hand nodes in +x and its left-hand nodes in −x, each with
-/// half the edge force.
+/// The nodal forces are internal forces, fint in M a = fext − fint (shell.md, "Nodal
+/// forces"): in a square in tension fint points outward, +x at the right-hand nodes and −x at
+/// the left-hand nodes, each half the edge force, so the element pulls those nodes inward.
 #[test]
 fn tension_gives_outward_internal_forces() {
     let a = 2.0;

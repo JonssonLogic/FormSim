@@ -52,7 +52,9 @@ fn one_rigid_rotation_leaves_a_stress_free_element_stress_free() {
         }
         .run(&material, 7.85e-9, &p, &mut states)
         .expect("a valid step");
-        // A strain increment of 1e-14 gives at most about 2e-9 MPa.
+        // E·1e-14 ≈ 2.1e-9 MPa: the size of the stress that strain increments at criterion 4's
+        // 1e-14 give (an equibiaxial one gives E/(1 − ν)·1e-14 ≈ 2.9e-9 MPa, a transverse
+        // shear G·1e-14 ≈ 8e-10 MPa).
         for (k, point) in states.points().iter().enumerate() {
             let s = point.stress;
             for value in [s.s11, s.s22, s.s12] {
@@ -63,7 +65,8 @@ fn one_rigid_rotation_leaves_a_stress_free_element_stress_free() {
             assert_abs(value, 0.0, E * 1e-14, "transverse shear");
         }
         for value in states.hourglass()[0] {
-            // Q is a force: C Δt q̇ with C ≈ 3000 N/mm and Δt q̇ ≈ 1e-14 mm.
+            // Qᴹ and Qᵂ are forces (N) and Qᴮ is a moment (N·mm): C Δt q̇, with C at most
+            // CM ≈ 2900 N/mm and Δt q̇ at criterion 4's 1e-14, so at most about 3e-11.
             assert_abs(value, 0.0, 1e-10, "hourglass resultant");
         }
         // 1e-14: criterion 4's limit on the strain increments, of which t changes by
@@ -79,11 +82,12 @@ fn one_rigid_rotation_leaves_a_stress_free_element_stress_free() {
 /// evaluated at the midpoint, the forces would lag by half a step's rotation.
 ///
 /// The velocities are those of shell.md's rigid-rotation test ("Which configuration"),
-/// vI = (W xI,n+1/2 + (I − W/2) d)/Δt with x_{n+1} = R x_n + d: rigid about the midpoint
-/// configuration to the rounding. Velocities taken as (x_{n+1} − x_n)/Δt would carry the
-/// rounding of R instead, whose departure from orthogonality, about 2e-16 per step, compounds
-/// into a stretch of about 4e-14 over the 1000 steps: a real strain, which moves σ23 by about
-/// 1e-9 of its 5 MPa.
+/// vI = W xI,n+1/2/Δt, with the translation's term (I − W/2) d/Δt added for
+/// x_{n+1} = R x_n + d. Velocities taken as (x_{n+1} − x_n)/Δt would carry the rounding of
+/// the f64 R instead, which departs by a few ulp from the rotation that ω = w/Δt describes.
+/// That error repeats in every step, and the element integrates it as strain, most of it as
+/// transverse shear: over the 1000 steps σ23 then moves by 9.8e-9 MPa, 2.0e-9 of its 5 MPa,
+/// which fails the criterion's 1e-9 (measured; with shell.md's velocities, by 8.9e-12 MPa).
 #[test]
 fn prestressed_element_rotated_through_two_pi_keeps_its_state() {
     let material = elastic_material(E, NU);
@@ -328,8 +332,8 @@ fn single_element_matches_the_material_point() {
 }
 
 /// shell.md, "Hourglass control" and "Pitfalls": the resultants grow by Δt C q̇ with the
-/// constants of the midpoint geometry and tn, the energy is Δt Σ Q̄ q̇, and the forces use τ at
-/// x_{n+1}. A centred square stretched by 2 % in the step (side 2 mm at x_n, 2.04 mm at
+/// constants of the midpoint geometry and tn, and the energy is Δt Σ Q̄ q̇. A centred square
+/// stretched by 2 % in the step (side 2 mm at x_n, 2.04 mm at
 /// x_{n+1}, so 2.02 mm at the midpoint; elastic, so the step also thins it), with hourglass
 /// velocities on top: v̂x = c1 h, v̂y = c2 h, θ̂x = c3 h and v̂z = c4 h. On a square τ = h, so
 /// q̇ = 4 (c1, c2, c3, 0, c4), and from Q = 0 the step gives Q = Δt C q̇ with the square's
@@ -383,7 +387,9 @@ fn hourglass_resultants_use_the_midpoint_geometry_and_t_n() {
         1e-12,
         "ΔEhg = Δt Σ Q̄ q̇",
     );
-    // The transverse forces are those of the w mode alone, with τ = h at x_{n+1}.
+    // The transverse forces are those of the w mode alone, fz = τ Qᵂ with τ = h. A square has
+    // τ = h at every size, so this cannot tell which configuration gives τ; the 2π test and
+    // the verifier's test do.
     for (i, slot) in outputs.forces().iter().enumerate() {
         assert_rel(
             slot[2],

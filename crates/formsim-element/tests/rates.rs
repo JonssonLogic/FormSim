@@ -79,7 +79,8 @@ fn hourglass_rates_follow_their_definitions() {
     assert_abs(q[3], 0.0, 1e-14, "q̇ᴮy of a uniform rotation");
     assert_abs(q[4], 0.5 * tau_tau, 1e-14, "q̇ᵂ");
 
-    // θ̂ = (h, −2h, 5h): the bending rates τ·h and the warping terms (Σ h = 0) vanish.
+    // θ̂ = (h, −2h, 5h) and v = 0: the bending rates are τ·h and −2 τ·h, the membrane rates
+    // vanish (their warping terms because Σ h = 0), and so does the w rate.
     let omega: [Vec3; 4] = std::array::from_fn(|i| Vec3::new(H[i], -2.0 * H[i], 5.0 * H[i]));
     let tau_h: f64 = tau.iter().zip(&H).map(|(t, h)| t * h).sum();
     let q = hourglass_rates(&g, &[Vec3::zeros(); 4], &omega);

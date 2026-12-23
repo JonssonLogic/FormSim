@@ -36,8 +36,9 @@ fn gauss_points_match_abramowitz_and_stegun() {
     }
 }
 
-/// The rule is symmetric exactly, so that a stress symmetric through the thickness gives no
-/// moment, and the middle point of an odd rule is exactly 0.
+/// The rule is symmetric exactly, so that the terms ±ζk of a stress symmetric through the
+/// thickness cancel pair by pair, and its moment is 0 up to the rounding of the sum; the
+/// middle point of an odd rule is exactly 0.
 #[test]
 fn gauss_rule_is_exactly_symmetric() {
     for nip in 3..=9 {
