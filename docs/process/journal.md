@@ -7,6 +7,77 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-23 · Work session (Opus 5.5)
+
+A new session that finished the work the previous one paused with. Its agents were gone, so
+the orchestrator freed their branches and started new agents on them. Every task that was in
+flight is merged.
+
+- **Started:**
+  - reviewers: FS-017 round 2, FS-101 rounds 2 to 4, FS-102 rounds 2 to 4, and FS-105 rounds
+    1 and 2 with the verifier's pull request;
+  - implementer-a: FS-102's fix rounds, FS-105 from its work in progress, and FS-101's
+    second fix round;
+  - FS-105's verifier, from its work in progress.
+- **Merged:**
+  - #17, FS-017 (d95ecdb), after two rounds: `FdScale::Entry` for per-entry derivative
+    checks, `check_thread_counts`, and the Voigt conversions of `Stress2` and `Strain2`.
+  - #16, FS-101 (bc4b0ed), after four rounds, with ADR-0009 accepted. Round 2 found no bug,
+    but two test gaps: a mutant of each passed all tests.
+  - #18, FS-102 (ad9c8d4), after four rounds, with ADR-0010 accepted. Round 2's fixes added
+    `ResultsError::Sync` for a failed sync after the END record.
+  - #19, FS-105's reference values (2b68d15), and #20, FS-105 (6b70d15), after two rounds.
+    Round 1 found four test gaps and no bug. The verifier's values match within 4.4e-15. The
+    baseline is 1.42 ms elastic and 7.47 ms plastic per step of 10 000 elements with NIP 7.
+- **Decided by the owner:**
+  - The session's effort: xhigh.
+  - FS-101: round 2 was the second "changes requested" verdict in a row on tier A, so the
+    escalation rule blocked the task. The owner chose a new tier-A fix round.
+  - FS-101: `ReadError::FieldOfAnotherKind` names its choice with a public enum, `Choice`,
+    whose `Display` gives the English words.
+  - ADR-0009 approved as written: the format, the version rule, the defaults (speed
+    2000 mm/s, ramp 1 ms, the end of the last motion, hourglass coefficients 0.05, 20 output
+    states) and the hourglass range 0 < r ≤ 0.1.
+  - ADR-0010 approved as written: the container, the sync after the END record with its own
+    error, and the four points (END only from `finish()`; a record that breaks the content
+    rules ends the readable part; f64 times; a damaged length that reaches past the end reads
+    as cut).
+- **Decided by the orchestrator:**
+  - FS-017's three small round-2 points went to a follow-up task rather than a fix round:
+    its implementer was gone.
+  - FS-102's round-2 points were fixed before the owner's approval, because one of them, the
+    `Sync` error, changed the contract the owner approves.
+  - After each approval, the orchestrator set the ADR to Accepted on the task branch, and the
+    reviewer re-reviewed that commit before the merge.
+  - FS-105's one round-2 point, a doc sentence, went to FS-262.
+- **Filed:**
+  - FS-259 (formsim-core: tolerance checks, docs, the thread-count helper);
+  - FS-260 (theory: the defaults in SPEC.md, and the ramp at tr = 0);
+  - FS-261 (formsim-results: f64 times in ARCHITECTURE.md, the header in `create()`, a
+    re-scan for a live view);
+  - FS-262 (formsim-element: `step`'s preconditions, a finite element state, criterion 8's
+    limit);
+  - notes on FS-006, FS-105, FS-106, FS-108, FS-111, FS-113, FS-201, FS-203, FS-207, FS-211,
+    FS-235 and FS-244.
+- **Problems:**
+  - FS-101's merge put #18 in conflict in CHANGELOG.md and docs/decisions/README.md, and
+    GitHub ran no CI on #18 until its implementer merged main.
+  - A Bash `cd` into a worktree moved the session's working directory there. A subshell,
+    `( cd … && … )`, avoids it.
+  - #20's merge cancelled main's CI run for #19's merge. The later run covers the same code
+    and passed.
+- **For the owner, when the tasks are detailed:**
+  - FS-111: whether the error enums of all crates are `#[non_exhaustive]` (formsim-model's
+    are not, the others are), decided together before FS-111 maps them to message IDs.
+  - FS-259: whether `FdOptions` rejects bad tolerances, which adds a panic or an error to
+    FS-005's functions.
+- **Next:**
+  1. A Preparation session for the rest of M1: the scaffolds of FS-103, FS-109 and FS-112,
+     then FS-108 and FS-113, and FS-011, FS-012 and FS-013; also detail FS-260, which FS-106
+     needs.
+  2. Then a Work session for the tasks those make Ready, then FS-106, which waits for FS-103
+     and FS-112.
+
 ## 2026-12-22 · Work session (Opus 5.5), from 2026-12-15
 
 One session with breaks at the usage limit. The owner paused it on 2026-12-22, with work in
