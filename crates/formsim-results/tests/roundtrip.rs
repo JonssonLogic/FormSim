@@ -56,6 +56,45 @@ fn a_mesh_5_states_and_100_history_rows_read_back_bit_for_bit_as_slices_of_the_m
     }
 }
 
+/// Windows refuses to cut a file while a map of it exists (ERROR_USER_MAPPED_FILE), so the cut
+/// shows that the reader views the file itself: a reader that copied the file into memory and
+/// closed it would let the cut through.
+#[cfg(windows)]
+#[test]
+fn the_reader_holds_a_map_of_the_file_while_it_lives() {
+    const ERROR_USER_MAPPED_FILE: i32 = 1224;
+    let sample = sample();
+    let path = fresh_path("mapped.fsres");
+    write_sample(&path, &sample);
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+        .expect("the file opens for cutting");
+    let openers: [(&str, &dyn Fn() -> Results); 2] = [
+        ("open", &|| Results::open(&path).expect("the file opens")),
+        ("from_file", &|| {
+            Results::from_file(&file).expect("the file opens")
+        }),
+    ];
+    for (how, opener) in openers {
+        let results = opener();
+        let error = file
+            .set_len(0)
+            .expect_err("a mapped file cannot be cut on Windows");
+        assert_eq!(
+            error.raw_os_error(),
+            Some(ERROR_USER_MAPPED_FILE),
+            "{how}: {error}"
+        );
+        let state = results.state(4).expect("state 4");
+        assert_state(&state, &sample.states[4], results.container().bytes(), how);
+        drop(results);
+    }
+    file.set_len(0)
+        .expect("once no reader maps the file, it can be cut");
+}
+
 #[test]
 fn the_same_records_give_the_same_bytes_and_nothing_else() {
     let sample = sample();
