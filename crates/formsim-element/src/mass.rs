@@ -25,6 +25,8 @@ pub struct ElementMass {
 /// The mass and the rotary inertia of the element with the initial nodes `x0` (mm), the
 /// density `density` (t/mm³) and the initial thickness `t0` (mm), from the initial area
 /// A0 = |r31 × r42|/2. They do not change during the run; mass scaling (FS-232) adds to them.
+///
+/// The density and t0 must be finite and positive; they are not checked.
 pub fn element_mass(x0: &[Vec3; 4], density: f64, t0: f64) -> ElementMass {
     let area = diagonal_area(x0);
     let mass = density * t0 * area;
@@ -43,6 +45,8 @@ pub fn element_mass(x0: &[Vec3; 4], density: f64, t0: f64) -> ElementMass {
 ///
 /// Each node adds its quarters in the order of the elements, starting from +0.0, as
 /// `formsim_core::par::gather` would. A node that no element names gets 0.
+///
+/// The density and t0 must be finite and positive; they are not checked.
 ///
 /// # Panics
 ///
@@ -68,6 +72,9 @@ pub fn lumped_mass(
 
 /// The plane-stress wave speed c = √(E / (ρ (1 − ν²))) in mm/s, with E in MPa and the density
 /// in t/mm³. Plasticity does not change it.
+///
+/// The density must be finite and positive; it is not checked (0 gives an infinite c, and a
+/// negative density NaN).
 pub fn wave_speed(elastic: &Elastic, density: f64) -> f64 {
     let nu = elastic.poisson_ratio();
     (elastic.youngs_modulus() / (density * (1.0 - nu * nu))).sqrt()
@@ -80,6 +87,10 @@ pub fn wave_speed(elastic: &Elastic, density: f64) -> f64 {
 /// [`step`](crate::step) computes the same values at x_{n+1}, bit for bit. Runs in parallel
 /// over elements; each element writes only its own entry, so the result does not depend on
 /// the number of threads.
+///
+/// Neither the density nor the elements are checked. The density must be finite and
+/// positive, and a degenerate element gives a Δte of 0 or NaN ([`characteristic_length`]),
+/// which the caller must reject before it takes the smallest Δte: `f64::min` drops a NaN.
 ///
 /// # Panics
 ///

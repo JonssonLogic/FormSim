@@ -34,11 +34,12 @@ pub enum ElementError {
     },
 
     /// The element's nodes give no frame at x_{n+1/2} or x_{n+1}: its diagonals are parallel,
-    /// its side 1–2 lies along its normal, or a coordinate is not finite.
+    /// its side 1–2 has zero length or lies along its normal, or a coordinate is not finite.
     #[error(
-        "element {} has collapsed (its diagonals are parallel, or a coordinate is not \
-         finite): the simulation diverged or the mesh folded; reduce the time step or refine \
-         the mesh there, and report it as a bug in FormSim if the model is valid",
+        "element {} has collapsed (its diagonals are parallel, its side from node 1 to node 2 \
+         has no length in the element's plane, or a coordinate is not finite): the simulation \
+         diverged or the mesh folded; reduce the time step or refine the mesh there, and \
+         report it as a bug in FormSim if the model is valid",
         .element.0
     )]
     Degenerate {

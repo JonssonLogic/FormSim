@@ -104,8 +104,9 @@ impl StepOutputs {
 /// 1. **Validity** at xn+1: the frame exists ([`ElementError::Degenerate`]) and every corner
 ///    Jacobian is positive ([`ElementError::InvalidCorner`]).
 /// 2. **Rates** at the midpoint configuration xn+1/2 = (xn + xn+1)/2, so that a rigid
-///    rotation gives no strain: the frame, A, B, τ and zw there, the velocities in its frame,
-///    the [`StrainRates`](crate::StrainRates) and the hourglass rates.
+///    rotation gives no strain: the frame, which must exist there too
+///    ([`ElementError::Degenerate`]), A, B, τ and zw there, the velocities in its frame, the
+///    [`StrainRates`](crate::StrainRates) and the hourglass rates.
 /// 3. **Layers:** at each Gauss point, Δεk = Δt (Dᵐ + ẑk κ̇) with ẑk = ζk tn/2, and the
 ///    material update ([`VonMises::update`]).
 /// 4. **Transverse shear**, elastic: σ31 += G Δt γ̇31 and σ23 += G Δt γ̇23.
@@ -125,13 +126,27 @@ impl StepOutputs {
 /// A failed element keeps the state it had, gets zero forces and zero hourglass energy, and
 /// its Δte is still computed; the other elements step as usual.
 ///
+/// The density and Δt must be finite and positive, and the states must come from
+/// [`ElementStates::new`] or from passes that returned `Ok`. The pass does not check them:
+/// the caller validates the project's values once, before the first step. With other values
+/// the outputs mean nothing; a density of 0 or below, for example, gives a Δte of 0 or NaN
+/// without an error.
+///
 /// # Errors
 ///
 /// The failure of the lowest failing element, so that the report does not depend on the
-/// number of threads. Within an element, the checks run in the order above:
-/// [`ElementError::Degenerate`] (at xn+1, then at xn+1/2), [`ElementError::InvalidCorner`]
-/// for its first corner with JI <= 0 (or not finite), and [`ElementError::Material`] for its
-/// first failing integration point, counted from the bottom.
+/// number of threads. Within an element the checks run in this order, and the first that
+/// fails is reported:
+///
+/// 1. [`ElementError::Degenerate`] if xn+1 gives no frame;
+/// 2. [`ElementError::InvalidCorner`] for the first corner, counted from 0, whose Jacobian at
+///    xn+1 is <= 0 or not finite;
+/// 3. [`ElementError::Degenerate`] if xn+1/2 gives no frame;
+/// 4. [`ElementError::Material`] for the first failing integration point, counted from the
+///    bottom.
+///
+/// After an error the states mix two times: the elements that stepped hold their state at
+/// tn+1, the failed ones theirs at tn. Neither write them to the results nor step them again.
 ///
 /// # Panics
 ///

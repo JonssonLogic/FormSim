@@ -22,7 +22,8 @@ pub struct GaussRule {
     weights: [f64; MAX_NIP],
 }
 
-/// Newton steps per root at most; from the starting values below, 5 or 6 are enough.
+/// Newton steps per root at most; from the starting values below, 3 to 5 are enough for
+/// NIP 3 to 9.
 const MAX_NEWTON_STEPS: usize = 100;
 
 /// A Newton step this small has reached the root to the precision of f64: quadratic

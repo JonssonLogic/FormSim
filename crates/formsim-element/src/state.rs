@@ -33,6 +33,8 @@ impl ElementStates {
     /// The state at the start of a run (explicit.md, "Central differences"): `n_elements`
     /// elements of the thickness `t0` (mm), with zero stress and ε̄p = 0 at each of the
     /// `params.nip()` points, and zero transverse shear and hourglass resultants.
+    ///
+    /// t0 must be finite and positive; it is not checked.
     pub fn new(n_elements: usize, params: &ShellParams, t0: f64) -> Self {
         let nip = params.nip();
         Self {

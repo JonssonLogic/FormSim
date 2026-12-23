@@ -51,8 +51,8 @@ fn mesh() -> (Vec<Vec3>, Vec<[NodeId; 4]>) {
     (nodes, elements)
 }
 
-/// The kinematics of one step with random velocities and angular velocities of up to
-/// `scale` (mm/s and rad/s): 10 keeps every point elastic, 10⁴ makes most of them yield.
+/// The nodal kinematics of one step: x_n, x_{n+1}, and the velocities and angular
+/// velocities.
 struct Motion {
     x_n: Vec<Vec3>,
     x_next: Vec<Vec3>,
@@ -60,6 +60,9 @@ struct Motion {
     angular_velocity: Vec<Vec3>,
 }
 
+/// The kinematics of one step from `x_n` with random velocities and angular velocities of up
+/// to `scale` (mm/s and rad/s; SplitMix64 seed 1): 10 keeps every point elastic, 10⁴ makes
+/// most of them yield.
 fn motion(x_n: &[Vec3], scale: f64) -> Motion {
     let mut rng = SplitMix64::new(1);
     let mut random = || {

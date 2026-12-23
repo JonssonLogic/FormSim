@@ -71,8 +71,9 @@ impl Geometry {
     /// counterclockwise about the normal).
     ///
     /// Returns `None` when the frame does not exist: when the diagonals are parallel (2A = 0),
-    /// when side 1–2 lies along ê3, or when a coordinate is not finite. A valid mesh never has
-    /// such an element; the mesh pass reports it as [`ElementError::Degenerate`].
+    /// when side 1–2 has zero length or lies along ê3 (so that it has no direction in the
+    /// element plane), or when a coordinate is not finite. A valid mesh never has such an
+    /// element; the mesh pass reports it as [`ElementError::Degenerate`].
     ///
     /// [`ElementError::Degenerate`]: crate::ElementError::Degenerate
     pub fn new(x: &[Vec3; 4]) -> Option<Self> {
