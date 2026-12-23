@@ -1,6 +1,6 @@
 # ADR-0009: Project schema, version 0
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Needs owner: yes (contract and defaults)
 - Tasks: FS-101
@@ -236,8 +236,8 @@ FS-111's match over them stops compiling when a variant is added, until it has a
 
 ## Approval
 
-Pending: the owner approves the format, the version rule, the defaults and the hourglass
-range, or asks for changes.
+Accepted by the owner on 2026-12-23, in FS-101's pull request (#16), after its third review:
+the format, the version rule, the defaults and the hourglass range, as written.
 
 Decided by the owner on 2026-12-22, in the first review of FS-101's pull request: the end
 of the last motion is written as the rule (option 3 of "The end time"), and a motion's end

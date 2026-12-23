@@ -13,7 +13,7 @@ the context, the options, the decision and its consequences, and who approved it
 | [0006](0006-corotational-shell-in-two-modes.md) | A corotational shell element in two modes | Accepted |
 | [0007](0007-explicit-forming-then-implicit-springback.md) | Explicit forming, then implicit springback | Accepted |
 | [0008](0008-penalty-contact-on-smoothed-tools.md) | Penalty contact on smoothed rigid tools | Accepted |
-| [0009](0009-project-schema-v0.md) | Project schema, version 0 | Proposed |
+| [0009](0009-project-schema-v0.md) | Project schema, version 0 | Accepted |
 
 **Writing an ADR:** copy [the template](../process/templates/adr.md) to
 `NNNN-short-title.md` with the next free number, and follow "Decisions" in
