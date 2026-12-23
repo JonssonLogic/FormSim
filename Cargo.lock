@@ -239,6 +239,13 @@ dependencies = [
 [[package]]
 name = "formsim-element"
 version = "0.0.0"
+dependencies = [
+ "criterion",
+ "formsim-core",
+ "formsim-material",
+ "rayon",
+ "thiserror",
+]
 
 [[package]]
 name = "formsim-explicit"
