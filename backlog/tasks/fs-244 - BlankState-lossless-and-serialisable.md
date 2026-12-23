@@ -4,7 +4,7 @@ title: 'BlankState: lossless and serialisable'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:09:11Z'
-updated_date: '2026-12-13T18:10:14Z'
+updated_date: '2026-12-23T07:11:53Z'
 labels:
   - tier-a
   - lane-geometry
@@ -51,3 +51,9 @@ The `BlankState` of ADR-0004 in `formsim-mesh`: the mesh with its refinement tre
 - [ ] #4 Public items documented; the theory chapter updated if a formula changed
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-102 (#18, merged as ad9c8d4; ADR-0010 accepted): write the blank-state records (content kind 2, f64 arrays) with ResultsWriter::write_record, tags from 6, registered in docs/formats/results.md, and read them through Container. A change to the results content is a contract change.
+<!-- SECTION:NOTES:END -->

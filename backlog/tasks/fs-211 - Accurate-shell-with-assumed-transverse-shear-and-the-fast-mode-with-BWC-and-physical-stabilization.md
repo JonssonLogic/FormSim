@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:39Z'
-updated_date: '2026-12-13T18:10:27Z'
+updated_date: '2026-12-23T07:11:54Z'
 labels:
   - tier-a
   - lane-element
@@ -59,3 +59,9 @@ ADR-0006's two element modes in `formsim-element`: the accurate mode with 2×2 i
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-102 (#18, merged as ad9c8d4; ADR-0010 accepted): the MESH record stores neither the integration rule nor the ζk. The Lobatto option needs them as an appended array (compatible, but a contract change: label contract).
+<!-- SECTION:NOTES:END -->

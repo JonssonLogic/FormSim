@@ -4,7 +4,7 @@ title: 'App v0: a results viewer with the thinning fringe and animation'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-13T18:09:40Z'
+updated_date: '2026-12-23T07:11:53Z'
 labels:
   - tier-b
   - lane-results
@@ -64,3 +64,9 @@ The first version of `formsim-app`, the eframe desktop app, as a results viewer:
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-102 (#18, merged as ad9c8d4; ADR-0010 accepted): compute derived variables with StateView::mesh (the state's own epoch). Show a note that the run did not finish when Results::end() is FileEnd::Cut, that the file is damaged when it is FileEnd::Damaged (its run may have finished), and that the file was changed after FormSim closed it when it is Closed with ignored_bytes() > 0. The content errors of Results::open(path) name no file: add the path to the message.
+<!-- SECTION:NOTES:END -->

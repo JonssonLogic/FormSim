@@ -4,7 +4,7 @@ title: 'Explicit v0: the time loop with prescribed tools, contact, energies and 
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:07Z'
-updated_date: '2026-12-23T06:57:21Z'
+updated_date: '2026-12-23T07:11:51Z'
 labels:
   - tier-a
   - lane-explicit
@@ -114,4 +114,6 @@ The pieces of the loop (the central-difference updates of steps 2, 4, 8 and 9, t
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-101 (#16, ADR-0009 accepted): take the end time from Project::end_time after validate reports no problem. A ramp time of 0 is valid and means no ramp: explicit.md's ramp formulas are 0/0 at tr = 0, so evaluate s(t) = V t up to T = S/V, then S (FS-260 updates the theory).
+
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-102 (#18, merged as ad9c8d4; ADR-0010 accepted): write through ResultsWriter: an OPERATION with the tools, a MESH, then STATE and HISTORY records, with integration points in ascending ζ (−1 at the bottom, +1 at the top), handing the writer owned copies. Times are f64.
 <!-- SECTION:NOTES:END -->

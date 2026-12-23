@@ -1,11 +1,11 @@
 ---
 id: FS-102
 title: Results container v0 and its memory-mapped reader
-status: Review
+status: Done
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:07:49Z'
-updated_date: '2026-12-23T07:02:49Z'
+updated_date: '2026-12-23T07:11:55Z'
 labels:
   - tier-a
   - lane-results
@@ -99,27 +99,27 @@ The M1 forming content, defined in `docs/formats/results.md` (explicit.md#output
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A file with a mesh, 5 states and 100 history rows, filled with values from SplitMix64 (seed 1), reads back bit for bit, f32 and f64 arrays alike, and every array the reader returns is a slice into the memory map
-- [ ] #2 Truncation (R-EXP-03): the round-trip file cut at every byte offset from 0 to its full length never panics; a cut inside the header gives an error that says the file is incomplete, and every later cut opens, gives exactly the complete records and reports the remaining bytes as ignored
-- [ ] #3 A flipped bit in the payload of state 3 makes the reader stop before state 3 and report the ignored bytes; states 0 to 2 still read bit for bit
-- [ ] #4 A file with a wrong magic string or an unknown format version is rejected with an error that names what was found and what is supported
-- [ ] #5 Writing the same records twice gives byte-identical files, and the file contains no timestamp or path
-- [ ] #6 Every array starts at an offset aligned for its type (4 bytes for f32, 8 for f64, or more as the ADR states), checked over every array of the round-trip file
-- [ ] #7 The writer's errors reach the caller: with a destination that fails after N bytes (a test sink), the error comes back from a later write or from finish(), never as a panic and never dropped; with a sink that blocks, the producer blocks once the queue holds its capacity; a writer dropped without finish() still writes every queued record, and the file reads back complete
-- [ ] #8 The M1 forming content of docs/formats/results.md (mesh, states, histories) is written and read back field by field, for a mesh of 3 elements with 7 integration points and 2 tools, each tool with its name and a triangle mesh; state(n_states) returns None
-- [ ] #9 thinning and thickness_strain give 0.2 and ln 0.8 = -0.2231435513 for t0 = 2.5, t = 2.0 (both exact in f32), within 3e-8 absolute, two f32 ulps at these values, because the result is stored as f32; element_areas gives the rectangle (0,0,0), (3,0,0), (3,2,0), (0,2,0) the area 6 exactly; nodal_mean on two elements with areas 1 and 3 and values 0.125 and 0.375 gives the shared nodes 0.3125 exactly and the other nodes their element's value
-- [ ] #10 ADR-0010 (Needs owner: yes) records the layout, the checksum and the options weighed (for example a custom container, a zip of npy arrays, HDF5); docs/formats/results.md specifies the layout byte by byte, enough to write a reader in another language
-- [ ] #11 cargo xtask check passes
+- [x] #1 A file with a mesh, 5 states and 100 history rows, filled with values from SplitMix64 (seed 1), reads back bit for bit, f32 and f64 arrays alike, and every array the reader returns is a slice into the memory map
+- [x] #2 Truncation (R-EXP-03): the round-trip file cut at every byte offset from 0 to its full length never panics; a cut inside the header gives an error that says the file is incomplete, and every later cut opens, gives exactly the complete records and reports the remaining bytes as ignored
+- [x] #3 A flipped bit in the payload of state 3 makes the reader stop before state 3 and report the ignored bytes; states 0 to 2 still read bit for bit
+- [x] #4 A file with a wrong magic string or an unknown format version is rejected with an error that names what was found and what is supported
+- [x] #5 Writing the same records twice gives byte-identical files, and the file contains no timestamp or path
+- [x] #6 Every array starts at an offset aligned for its type (4 bytes for f32, 8 for f64, or more as the ADR states), checked over every array of the round-trip file
+- [x] #7 The writer's errors reach the caller: with a destination that fails after N bytes (a test sink), the error comes back from a later write or from finish(), never as a panic and never dropped; with a sink that blocks, the producer blocks once the queue holds its capacity; a writer dropped without finish() still writes every queued record, and the file reads back complete
+- [x] #8 The M1 forming content of docs/formats/results.md (mesh, states, histories) is written and read back field by field, for a mesh of 3 elements with 7 integration points and 2 tools, each tool with its name and a triangle mesh; state(n_states) returns None
+- [x] #9 thinning and thickness_strain give 0.2 and ln 0.8 = -0.2231435513 for t0 = 2.5, t = 2.0 (both exact in f32), within 3e-8 absolute, two f32 ulps at these values, because the result is stored as f32; element_areas gives the rectangle (0,0,0), (3,0,0), (3,2,0), (0,2,0) the area 6 exactly; nodal_mean on two elements with areas 1 and 3 and values 0.125 and 0.375 gives the shared nodes 0.3125 exactly and the other nodes their element's value
+- [x] #10 ADR-0010 (Needs owner: yes) records the layout, the checksum and the options weighed (for example a custom container, a zip of npy arrays, HDF5); docs/formats/results.md specifies the layout byte by byte, enough to write a reader in another language
+- [x] #11 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
-- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -139,3 +139,9 @@ The M1 forming content, defined in `docs/formats/results.md` (explicit.md#output
 
 2026-12-23 · Opus 5.5 (orchestrator) · The owner approved ADR-0010 as written: the container format, the sync after END with ResultsError::Sync, and the four points (END only from finish(); a record that breaks the content rules ends the readable part; f64 times; a damaged length that reaches past the end reads as cut). Next: the implementer's doc fix of Open, the orchestrator sets ADR-0010 Accepted on the branch, a scoped re-review, then the merge.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as ad9c8d4 (#18), after four review rounds; the owner accepted ADR-0010. The .fsres/.fsstate container v0: checksummed, aligned, memory-mapped records, a writer thread with finish() and one sync, and a reader that reports Closed, Cut or Damaged. Follow-ups: FS-261, notes on FS-106, FS-108, FS-111, FS-113, FS-211 and FS-244.
+<!-- SECTION:FINAL_SUMMARY:END -->

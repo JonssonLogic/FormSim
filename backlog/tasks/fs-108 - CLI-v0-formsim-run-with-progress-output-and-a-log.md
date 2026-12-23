@@ -4,7 +4,7 @@ title: 'CLI v0: formsim run, with progress output and a log'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:11Z'
-updated_date: '2026-12-23T06:57:20Z'
+updated_date: '2026-12-23T07:11:52Z'
 labels:
   - tier-c
   - lane-api
@@ -70,4 +70,6 @@ The headless runner `formsim` in `formsim-cli`, on top of `formsim-api` and noth
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-101 (#16): escape control characters in error text printed to the terminal (a project's field values and names come from the file).
+
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-102 (#18, merged as ad9c8d4; ADR-0010 accepted): process::exit or panic = "abort" loses up to 4 queued records: call finish(), or drop the writer, before exiting.
 <!-- SECTION:NOTES:END -->
