@@ -8,7 +8,9 @@
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::process;
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
+use std::time::Duration;
 
 use formsim_core::testing::SplitMix64;
 use formsim_results::{
@@ -19,11 +21,48 @@ use formsim_results::{
 // ------------------------------------------------------------------------------------------
 // Temporary files
 
-/// This test run's temporary folder for results files.
+/// This test process's temporary folder for results files. Every process has its own, so that
+/// test runs side by side in one worktree do not remove each other's files; what earlier runs
+/// left behind is removed once it is a day old.
 pub fn temp_dir() -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("formsim-results");
-    fs::create_dir_all(&dir).expect("the temporary folder can be created");
-    dir
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("formsim-results");
+        remove_old_entries(&root);
+        let dir = root.join(format!("process-{}", process::id()));
+        fs::create_dir_all(&dir).expect("the temporary folder can be created");
+        dir
+    })
+    .clone()
+}
+
+/// Removes the files and folders in `root` that have not changed for a day. One that cannot be
+/// removed (because a run still uses it) stays until a later run.
+fn remove_old_entries(root: &Path) {
+    const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+    let Ok(entries) = fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        let old = metadata
+            .modified()
+            .ok()
+            .and_then(|modified| modified.elapsed().ok())
+            .is_some_and(|age| age > DAY);
+        if old {
+            let path = entry.path();
+            let removed = if metadata.is_dir() {
+                fs::remove_dir_all(&path)
+            } else {
+                fs::remove_file(&path)
+            };
+            // A failure leaves the entry for a later run, which tries again.
+            drop(removed);
+        }
+    }
 }
 
 /// A path in the temporary folder with no file at it. Each test uses its own names.
