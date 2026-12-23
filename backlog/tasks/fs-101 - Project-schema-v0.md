@@ -1,15 +1,16 @@
 ---
 id: FS-101
 title: Project schema v0
-status: In Progress
+status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:07:48Z'
-updated_date: '2026-12-23T06:21:10Z'
+updated_date: '2026-12-23T06:46:40Z'
 labels:
   - tier-a
   - lane-api
   - contract
+  - needs-owner
 milestone: m-1
 dependencies:
   - FS-005
@@ -125,4 +126,6 @@ Validation rules, each a `ProblemKind`: every number finite; t0, h and the blank
 2026-12-23 · Opus 5.5 (orchestrator) · Blocked: #16's round 2 verdict requested changes at 12e3bb4, the second in a row on tier A, so the escalation rule needs the owner. The verdict found no bug. Must fix: two test gaps (a motion whose ramps break S >= V·tr and whose S/V + tr overflows must give only StrokeShorterThanRamps; the first field in document order decides between UnknownField and FieldOfAnotherKind). Should fix: ADR-0009's 'Without it' sentence, FieldOfAnotherKind::choice is English text in the contract (the file key or a small enum instead; settle before the owner approves ADR-0009), syntax errors at a line break are reported at column 1 of the next line, stale docs. Unblocked by the owner's decision on a new fix round and on choice.
 
 2026-12-23 · Opus 5.5 (orchestrator) · Owner decisions on #16's round 2: (1) unblocked; a new implementer-a fixes round 2's Must fix and Should fix points on the existing branch, then round 3. (2) ReadError::FieldOfAnotherKind::choice becomes a small public enum (such as Choice { Shape, YieldFunction, Hardening, Geometry, Motion }) whose Display gives the English words, as ADR-0009 already does for Expected; ADR-0009 records it.
+
+2026-12-23 · Opus 5.5 (orchestrator) · Fix round 2 pushed (6b075ad..490b520: the two Must fix tests, the public Choice enum, the line-break column by serde_json's is_eof(), ADR-0009's reason for a motion's end, docs); 91 tests, CI green. Round 3 approved 490b520 (one optional wording point). Waiting for the owner's approval of ADR-0009 before the merge.
 <!-- SECTION:NOTES:END -->
