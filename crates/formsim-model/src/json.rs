@@ -136,7 +136,7 @@ pub(crate) fn parse(text: &str) -> Result<Json, ReadError> {
 }
 
 /// The line and the column, in characters from 1, of serde_json's line (from 1) and column
-/// in bytes, for an error that reached the end of the text when `at_end`.
+/// in bytes; `at_end` tells whether the error is that the text ended too early.
 ///
 /// serde_json's column counts the bytes of the line up to the byte at fault, that byte
 /// included, so the column is that of the character holding the byte. Right after a line
