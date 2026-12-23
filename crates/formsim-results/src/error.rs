@@ -67,9 +67,27 @@ pub enum ResultsError {
         /// The bytes that the writer wrote without an error before the failure: the file
         /// header and the records whose write and flush both succeeded. It is a lower bound of
         /// the file's length: the file may also hold some or all of the bytes of the record
-        /// whose write or flush failed. When the sync after the END record fails, every byte
-        /// was written, and `written` counts them all.
+        /// whose write or flush failed.
         written: u64,
+        /// The operating system's error.
+        #[source]
+        source: Arc<io::Error>,
+    },
+
+    /// Every record and the END record were written, but the sync after the END record
+    /// failed: the operating system could not confirm that the file reached the disk. Only the
+    /// file of [`ResultsWriter::create`](crate::ResultsWriter::create) is synced. If the bytes
+    /// did reach the disk, the file reads as [`FileEnd::Closed`](crate::FileEnd::Closed), with
+    /// no ignored bytes; opening it again tells.
+    #[error(
+        "the operating system could not confirm that {} reached the disk: {source}; every \
+         record and the END record were written, so once the disk or the network drive is \
+         back, open the file again to check it",
+        .path.display()
+    )]
+    Sync {
+        /// The file.
+        path: PathBuf,
         /// The operating system's error.
         #[source]
         source: Arc<io::Error>,

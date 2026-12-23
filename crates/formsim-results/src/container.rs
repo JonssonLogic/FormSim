@@ -380,6 +380,10 @@ pub enum FileEnd {
     /// was given. FormSim writes nothing after the END record; bytes after it, which another
     /// program appended, are not read, and `ignored_bytes()` counts them, so a closed file
     /// with ignored bytes was changed after FormSim closed it.
+    ///
+    /// A run whose `finish()` returned [`ResultsError::Sync`] wrote its END record too, but
+    /// the operating system could not confirm that the file reached the disk. If it did, the
+    /// file reads as closed when it is opened again.
     Closed,
     /// The file ends without the END record, at a record boundary or inside a record: its
     /// writer did not finish. The run crashed or was killed, or it stopped early and dropped

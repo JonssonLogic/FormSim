@@ -407,6 +407,26 @@ fn create_refuses_a_file_that_exists() {
     assert!(matches!(error, ResultsError::Create { .. }), "{error:?}");
 }
 
+#[cfg(windows)]
+#[test]
+fn create_syncs_its_file_after_the_end_record_and_a_failed_sync_names_the_file() {
+    // On Windows, the device NUL can be created as a new file and takes every write, but it
+    // cannot be synced ("Incorrect function."). So finish() fails only if create() syncs the
+    // file after the END record, and the error names NUL only if create() kept the path.
+    let nul = std::path::Path::new("NUL");
+    let writer = ResultsWriter::create(nul, Header::RESULTS).expect("NUL can be created");
+    let error = writer.finish().expect_err("NUL cannot be synced");
+    let ResultsError::Sync { path, .. } = &error else {
+        panic!("expected a sync error, got {error:?}");
+    };
+    assert_eq!(path, nul);
+    let message = error.to_string();
+    assert!(
+        message.starts_with("the operating system could not confirm that NUL reached the disk"),
+        "{message}"
+    );
+}
+
 /// Asserts that `result` is an InvalidRecord error for `record` whose reason contains every
 /// one of `words`.
 fn assert_refused(result: Result<(), ResultsError>, record: &str, words: &[&str]) {

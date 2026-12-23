@@ -92,7 +92,8 @@ impl ResultsWriter {
     /// a queue of [`DEFAULT_QUEUE_CAPACITY`] records. The thread writes the file header
     /// first. After the END record, [`finish`](Self::finish) syncs the file to the disk, once,
     /// so that an error that the operating system reports only then (a network drive, a
-    /// quota) comes back from `finish()` and is not lost when the file is closed.
+    /// quota) comes back from `finish()`, as [`ResultsError::Sync`], and is not lost when the
+    /// file is closed.
     ///
     /// # Errors
     ///
@@ -112,13 +113,11 @@ impl ResultsWriter {
                 }
             }
         })?;
-        let destination = Destination {
-            sink: file,
-            path: Some(path.to_path_buf()),
-            sync: File::sync_all,
-            written: 0,
-        };
-        Self::start(destination, header, DEFAULT_QUEUE_CAPACITY)
+        Self::start(
+            Destination::file(file, path),
+            header,
+            DEFAULT_QUEUE_CAPACITY,
+        )
     }
 
     /// Starts a writer whose thread writes the file into `sink`, for example a buffer in a
@@ -141,13 +140,7 @@ impl ResultsWriter {
         header: Header,
         queue_capacity: usize,
     ) -> Result<Self, ResultsError> {
-        let destination = Destination {
-            sink,
-            path: None,
-            sync: |_| Ok(()),
-            written: 0,
-        };
-        Self::start(destination, header, queue_capacity)
+        Self::start(Destination::sink(sink), header, queue_capacity)
     }
 
     /// Starts the writer's thread, which writes into `destination`, with a queue of
@@ -250,9 +243,10 @@ impl ResultsWriter {
     ///
     /// # Errors
     ///
-    /// The writer's first error: the records written before it stay readable, but the file
-    /// has no END record. Or the error of the sync: the END record was written, but the
-    /// operating system could not confirm that the file reached the disk.
+    /// The writer's first error ([`ResultsError::Write`], or [`ResultsError::WriterPanicked`]
+    /// after a bug): the records written before it stay readable, but the file has no END
+    /// record. Or [`ResultsError::Sync`]: every record and the END record were written, but
+    /// the operating system could not confirm that the file reached the disk.
     pub fn finish(mut self) -> Result<WriteSummary, ResultsError> {
         match mem::replace(&mut self.state, State::Stopped) {
             State::Running(worker) => {
@@ -372,25 +366,57 @@ fn check_record(record: &Record) -> Result<(), ResultsError> {
     Ok(())
 }
 
-/// Where the writer's thread writes: the sink, the file's path for its errors, and the sync
-/// that ends a closed file.
+/// Where the writer's thread writes: the sink and, for the file of `create()`, its path and its
+/// sync.
 struct Destination<W> {
     sink: W,
-    /// The file that `create()` made; None for a sink of `from_writer()`.
-    path: Option<PathBuf>,
-    /// Runs once, after the END record. For the file of `create()` it is `File::sync_all`,
-    /// which waits until the file is on the disk, so that an error that the operating system
-    /// reports only then (a network drive, a quota), and that closing the file would drop,
-    /// comes back from `finish()`.
-    sync: fn(&W) -> io::Result<()>,
+    /// The file that `create()` made; None for a sink of `from_writer()`, which the errors do
+    /// not name and which is not synced.
+    created: Option<Created<W>>,
     /// The bytes written so far: the file header and the records written completely.
     written: u64,
 }
 
+/// The file that `create()` made: its path and its sync. Only this file is synced, so the
+/// error of a failed sync always has a path to name.
+struct Created<W> {
+    /// The path, which the errors name.
+    path: PathBuf,
+    /// Runs once, after the END record: `File::sync_all`, which waits until the file is on the
+    /// disk, so that an error that the operating system reports only then (a network drive, a
+    /// quota), and that closing the file would drop, comes back from `finish()`.
+    sync: fn(&W) -> io::Result<()>,
+}
+
+impl Destination<File> {
+    /// The destination of `create()`: `file`, which `create()` made at `path`. The errors name
+    /// `path`, and the file is synced after the END record.
+    fn file(file: File, path: &Path) -> Self {
+        Self {
+            sink: file,
+            created: Some(Created {
+                path: path.to_path_buf(),
+                sync: File::sync_all,
+            }),
+            written: 0,
+        }
+    }
+}
+
 impl<W: Write> Destination<W> {
+    /// The destination of `from_writer()`: `sink`, which the errors do not name and which is
+    /// not synced.
+    fn sink(sink: W) -> Self {
+        Self {
+            sink,
+            created: None,
+            written: 0,
+        }
+    }
+
     /// The writer's thread: writes the file header, then each record as it arrives, until the
-    /// END record (after which it syncs the file) or until the queue closes. Returns the
-    /// length of the file, or the first error.
+    /// END record (after which it syncs the file of `create()`) or until the queue closes.
+    /// Returns the length of the file, or the first error.
     fn write_file(
         mut self,
         header: Header,
@@ -402,7 +428,7 @@ impl<W: Write> Destination<W> {
             content.encode(&mut buf);
             self.append(&buf)?;
             if matches!(content, Content::End) {
-                (self.sync)(&self.sink).map_err(|source| self.error(source))?;
+                self.sync()?;
                 break;
             }
         }
@@ -415,24 +441,34 @@ impl<W: Write> Destination<W> {
         self.sink
             .write_all(bytes)
             .and_then(|()| self.sink.flush())
-            .map_err(|source| self.error(source))?;
+            .map_err(|source| ResultsError::Write {
+                path: self.created.as_ref().map(|created| created.path.clone()),
+                written: self.written,
+                source: Arc::new(source),
+            })?;
         self.written += bytes.len() as u64;
         Ok(())
     }
 
-    /// The error of a write, flush or sync that failed.
-    fn error(&self, source: io::Error) -> ResultsError {
-        ResultsError::Write {
-            path: self.path.clone(),
-            written: self.written,
+    /// Syncs the file of `create()`, after its END record; a sink of `from_writer()` is not
+    /// synced.
+    fn sync(&self) -> Result<(), ResultsError> {
+        let Some(created) = &self.created else {
+            return Ok(());
+        };
+        (created.sync)(&self.sink).map_err(|source| ResultsError::Sync {
+            path: created.path.clone(),
             source: Arc::new(source),
-        }
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::process;
     use std::sync::{Mutex, PoisonError};
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
 
@@ -478,17 +514,77 @@ mod tests {
         }
     }
 
-    fn recorded(sink: &Recorded) -> Destination<Recorded> {
+    /// A destination as `create()` makes one, at run.fsres, but with `sink` and `sync`.
+    fn created(sink: &Recorded, sync: fn(&Recorded) -> io::Result<()>) -> Destination<Recorded> {
         Destination {
             sink: sink.clone(),
-            path: None,
-            sync: Recorded::sync,
+            created: Some(Created {
+                path: PathBuf::from("run.fsres"),
+                sync,
+            }),
             written: 0,
         }
     }
 
+    /// A destination as `create()` makes one, whose sync records the length of the file.
+    fn recorded(sink: &Recorded) -> Destination<Recorded> {
+        created(sink, Recorded::sync)
+    }
+
     /// The header (24 bytes) and the END record (24 bytes) of a file without other records.
     const EMPTY_FILE: usize = 48;
+
+    /// An empty file in the system's temporary folder, removed on drop.
+    struct TempFile(PathBuf);
+
+    impl TempFile {
+        /// A new file, with a name that no other test run uses.
+        fn new() -> Self {
+            let nanos = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |time| time.as_nanos());
+            let name = format!("formsim-results-unit-{}-{nanos}.fsres", process::id());
+            let path = std::env::temp_dir().join(name);
+            File::create_new(&path).expect("the temporary file can be created");
+            Self(path)
+        }
+    }
+
+    impl Drop for TempFile {
+        fn drop(&mut self) {
+            // A file that cannot be removed stays in the temporary folder.
+            drop(fs::remove_file(&self.0));
+        }
+    }
+
+    #[test]
+    fn the_destination_of_create_has_a_sync_and_names_the_file_in_its_errors() {
+        // That the sync runs is checked through create() in tests/writer.rs, on Windows.
+        let file = TempFile::new();
+        let destination = Destination::file(
+            File::open(&file.0).expect("the file opens for reading"),
+            &file.0,
+        );
+        let created = destination
+            .created
+            .as_ref()
+            .expect("the file of create() has a path and a sync");
+        assert_eq!(created.path, file.0);
+
+        // The handle is read-only, so the header cannot be written, and the error names the
+        // file.
+        let writer = ResultsWriter::start(destination, Header::RESULTS, 1).expect("it starts");
+        let error = writer
+            .finish()
+            .expect_err("a read-only handle takes no header");
+        assert!(
+            matches!(
+                &error,
+                ResultsError::Write { path: Some(path), written: 0, .. } if *path == file.0
+            ),
+            "{error:?}"
+        );
+    }
 
     #[test]
     fn finish_syncs_the_file_once_after_the_end_record() {
@@ -509,32 +605,33 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_sync_comes_back_from_finish_and_names_the_file() {
-        let destination = Destination {
-            sink: Vec::new(),
-            path: Some(PathBuf::from("run.fsres")),
-            sync: |_| Err(io::Error::other("the network drive went away")),
-            written: 0,
-        };
+    fn a_failed_sync_comes_back_from_finish_as_a_sync_error_that_names_the_file() {
+        let sink = Recorded::default();
+        let destination = created(&sink, |_| {
+            Err(io::Error::other("the network drive went away"))
+        });
         let writer = ResultsWriter::start(destination, Header::RESULTS, 1).expect("it starts");
         let error = writer
             .finish()
             .expect_err("finish() reports the failed sync");
-        let ResultsError::Write {
-            path,
-            written,
-            source,
-        } = &error
-        else {
-            panic!("expected a write error, got {error:?}");
+        assert_eq!(
+            sink.bytes.lock().map(|bytes| bytes.len()).ok(),
+            Some(EMPTY_FILE),
+            "the header and the END record were written before the sync"
+        );
+        let ResultsError::Sync { path, source } = &error else {
+            panic!("expected a sync error, got {error:?}");
         };
-        assert_eq!(path.as_deref(), Some(Path::new("run.fsres")));
-        assert_eq!(*written, EMPTY_FILE as u64, "every byte was written");
+        assert_eq!(path, Path::new("run.fsres"));
         assert_eq!(source.to_string(), "the network drive went away");
         let message = error.to_string();
         assert!(
-            message.starts_with("writing run.fsres failed after 48 bytes: the network drive"),
+            message.starts_with(
+                "the operating system could not confirm that run.fsres reached the disk: the \
+                 network drive went away; every record and the END record were written"
+            ),
             "{message}"
         );
+        assert!(message.contains("open the file again"), "{message}");
     }
 }

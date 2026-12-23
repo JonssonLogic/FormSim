@@ -104,14 +104,17 @@ A custom container (option 1) with CRC-32/ISO-HDLC (checksum option 1). The layo
 - **Writing:** append only. The writer creates a new file (never overwriting one), and its
   thread writes each record with one write and a flush, so a record leaves the process as soon
   as it is written. The queue holds 4 records by default. The thread keeps its first I/O error
-  and stops; a later call returns that error, and so do the calls after it and `finish()`
-  (records handed over before the thread stopped are not written, although their calls
-  returned Ok). After the END record, `finish()` syncs the file to the disk, once per run
-  (`File::sync_all`), so that an error that the operating system reports only then, such as a
-  network drive that went away or a full quota, comes back from `finish()` instead of being
-  lost when the file is closed. Records are not synced one by one: a crash of the process keeps
-  every record written, while a power failure may lose the last records, which the checksum
-  then shows.
+  and stops; a later call returns that error, and so do the calls after it and `finish()`.
+  The record whose write failed and the records still in the queue when the thread stopped
+  are lost, although their calls returned Ok; the records written before stay readable. After
+  the END record, `finish()` syncs the file to the disk, once per run (`File::sync_all`), so
+  that an error that the operating system reports only then, such as a network drive that went
+  away or a full quota, comes back from `finish()` instead of being lost when the file is
+  closed. It comes back as its own error, `ResultsError::Sync`: every record and the END
+  record were written, but the operating system could not confirm that the file reached the
+  disk, so the message asks the user to open the file again once the drive is back. Records
+  are not synced one by one: a crash of the process keeps every record written, while a power
+  failure may lose the last records, which the checksum then shows.
 - **Results content** (content kind 1), M1: OPERATION (tag 2: the operation's kind and its
   tools' names and triangle meshes in their own frames), MESH (tag 3: NIP, the reference node
   coordinates, the elements and t0), STATE (tag 4: the time, the node coordinates, the
