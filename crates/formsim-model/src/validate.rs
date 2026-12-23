@@ -7,6 +7,7 @@ use crate::project::{
     Blank, BlankShape, EndTime, Forming, Hardening, Hourglass, Material, Motion, PrescribedMotion,
     Project, Tool,
 };
+use crate::read::END_OF_LAST_MOTION;
 
 /// A broken rule: where it is and what it is.
 #[derive(Clone, Debug, PartialEq)]
@@ -27,8 +28,9 @@ pub struct Problem {
 /// t/mm³ (ADR-0005).
 #[derive(Clone, Debug, PartialEq)]
 pub enum ProblemKind {
-    /// A number is NaN or infinite. JSON cannot hold such numbers, so only a project built or
-    /// changed in memory has them; no rule computes one from finite values.
+    /// A number of the project is NaN or infinite. JSON cannot hold such numbers, so only a
+    /// project built or changed in memory has them. A value computed from finite ones, such
+    /// as a motion's end, is never reported as `NotFinite`.
     NotFinite {
         /// The number.
         value: f64,
@@ -663,8 +665,10 @@ impl fmt::Display for Problem {
             ),
             K::EndTimeNotPositive { end_time } => (
                 format!("the end time is {end_time:?} s, but it must be greater than 0"),
-                "give the end time in s, or \"end_of_last_motion\" to end with the last motion"
-                    .to_owned(),
+                format!(
+                    "give the end time in s, or \"{END_OF_LAST_MOTION}\" to end with the last \
+                     motion"
+                ),
             ),
             K::TimeStepFactorOutOfRange { factor } => (
                 format!(

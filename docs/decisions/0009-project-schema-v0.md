@@ -63,9 +63,9 @@ side. The `type` field reads best and keeps one object per choice.
 
 **How an error names a choice between kinds** (`FieldOfAnotherKind`, below): English words,
 such as "yield function", which FS-111 would have to match as strings that the compiler does
-not check; the object's key in the file, such as `yield_function`, which is checked no
-better; or a small enum, whose `Display` gives the English words, as `Expected` does for
-`WrongType`.
+not check; the object's key in the file, such as `yield_function`, as the error names the
+kinds and the field, but still a string; or a small enum, whose `Display` gives the English
+words, as `Expected` does for `WrongType`.
 
 **Defaults:** written into every file, or left out when equal to the default. Leaving them
 out makes a changed default change old projects.
@@ -185,11 +185,12 @@ reported at the later tool, naming the first.
 **A motion's end** T = S/V + tr, evaluated as written, must be finite and greater than 0
 (`MotionEndOutOfRange`, reported at the motion, `/tools/i/motion`, after the problems of its
 fields). It is the last timing rule, checked when S, V and tr pass theirs and S ≥ V·tr
-holds. Without it, S = 1e300 mm at V = 1e-300 mm/s gives the end of the last motion
-infinity, and S = 5e-324 mm at V = 2 mm/s with tr = 0 gives it 0: problems at an end time
-that the file leaves to the motions, with a fix that the file already follows. With it, the
-end of the last motion is valid whenever every motion is, and only a project built or
-changed in memory holds a number that is not finite.
+holds. Without it, S = 1e300 mm at V = 1e-300 mm/s makes the end of the last motion
+infinite, and S = 5e-324 mm at V = 2 mm/s with tr = 0 makes it 0, although every field
+passes its own rule. `validate` does not check the computed end, so no problem would be
+reported, and a run would start with that end. With it, the end of the last motion is valid
+whenever every motion is, and only a project built or changed in memory holds a number that
+is not finite.
 
 The rules: every number finite; t0, h and the blank's width, height and radius > 0; ρ > 0,
 E > 0 and 0 ≤ ν < 0.5; the table and Swift rules of docs/theory/material.md#hardening (at

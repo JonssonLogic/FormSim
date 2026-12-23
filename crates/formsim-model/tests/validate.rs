@@ -602,7 +602,8 @@ fn motions_at_the_edges_of_their_rules_are_valid() {
     }
 }
 
-/// Verifies FS-101 AC #7: no moving tool and no end time; an end time of 0.
+/// Verifies FS-101 AC #7: no tool that moves while the end time is the end of the last
+/// motion, the default, so no time is given; and an end time of 0.
 #[test]
 fn end_time_rules_give_one_problem_each() {
     let mut no_motion = example();
@@ -999,7 +1000,7 @@ fn project_a() -> (Project, Vec<(&'static str, ProblemKind, &'static str)>) {
     (project, expected)
 }
 
-/// A circle, Swift hardening, no tools and no end time.
+/// A circle, Swift hardening, no tools, and the end time at the end of the last motion.
 fn project_b() -> (Project, Vec<(&'static str, ProblemKind, &'static str)>) {
     let mut project = example();
     project.blank.shape = BlankShape::Circle {
@@ -1503,7 +1504,8 @@ fn motion_ends_at_stroke_over_speed_plus_ramp_time() {
     assert_eq!(end(10.0, 2000.0, 5e-3), 10.0 / 2000.0 + 5e-3);
 }
 
-/// The end time given wins; without one, the largest motion end, wherever it is.
+/// A given end time wins; the end of the last motion is the largest motion end, wherever it
+/// is.
 #[test]
 fn end_time_is_the_given_one_or_the_largest_motion_end() {
     let mut project = example();

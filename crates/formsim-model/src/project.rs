@@ -289,9 +289,9 @@ impl Forming {
 
 /// When the forming run ends.
 ///
-/// The file keeps the rule as well as a time: `"end_time": "end_of_last_motion"`, or a number
-/// of seconds. So the end of the last motion follows later changes to the motions, also after
-/// the project is saved and opened again (ADR-0009).
+/// The file holds either the rule, `"end_time": "end_of_last_motion"`, or a number of
+/// seconds. So the end of the last motion follows later changes to the motions, also after the
+/// project is saved and opened again (ADR-0009).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum EndTime {
     /// At the end of the last motion, the largest T = S/V + tr over the prescribed motions

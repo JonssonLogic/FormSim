@@ -249,8 +249,8 @@ here.
 `motion` with `"type": "prescribed"`: the stroke with half-cosine ramps of
 docs/theory/explicit.md#tool-motion, along the axis, starting at t = 0. It ends at
 T = S/V + tr, which must be a finite number greater than 0 (`MotionEndOutOfRange`, reported
-at the motion, `/tools/i/motion`): a stroke and a speed so far apart that S/V overflows, or
-underflows to 0, are an error, which usually means a wrong unit.
+at the motion, `/tools/i/motion`). Only extreme values break this rule: S/V + tr overflows,
+as with S = 1e300 mm at V = 1e-300 mm/s, or S/V underflows to 0 with tr = 0.
 
 | Field | Type | Unit | Default | Meaning and rule |
 |---|---|---|---|---|
