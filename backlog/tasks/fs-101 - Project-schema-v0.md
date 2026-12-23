@@ -1,11 +1,11 @@
 ---
 id: FS-101
 title: Project schema v0
-status: Review
+status: Done
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:07:48Z'
-updated_date: '2026-12-22T14:03:00Z'
+updated_date: '2026-12-23T06:57:22Z'
 labels:
   - tier-a
   - lane-api
@@ -85,28 +85,28 @@ Validation rules, each a `ProblemKind`: every number finite; t0, h and the blank
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A version 0 project with every field set, the example in docs/formats/project.md (which a test reads), reads, writes and reads back to an equal value, and writing it twice gives identical bytes
-- [ ] #2 f64 values survive writing and reading bit for bit: 1000 random values (SplitMix64 seed 1) spread over magnitudes from 1e-300 to 1e300, plus 0.1, 7.85e-9 and 5e-324, placed in the example's fields
-- [ ] #3 Reading checks the format and the version first: an unknown format string or a version of 1, -1 or "0" gives an error that names the value found and the version supported, also when the file has unknown fields as well
-- [ ] #4 Reading rejects an unknown field at every level (top level, blank, material, hardening, a tool, a motion, the forming settings) with an error that names its JSON path
-- [ ] #5 A project that omits every optional field reads with SPEC.md's defaults (time-step factor 0.9, NIP 7, hourglass coefficients 0.05, the tool speed 2000 mm/s, the ADR's ramp time, the end time at the end of the last motion, the ADR's number of output states), and to_json writes them all
-- [ ] #6 validate() reports each blank and material rule with its JSON path: t0, h, width, height and radius that are 0, negative or not finite; density 0; E 0; ν of -0.1 and 0.5; a table with one point, a first ε̄p of 0.001, a repeated ε̄p, a decreasing σy, and σy 0; Swift with K 0, ε0 0, n -0.1 and n 1 (material.md#hardening)
-- [ ] #7 validate() reports each tool and settings rule with its JSON path: no tools, two tools with the same name, a zero axis, S 0, V 0, tr -1e-3, S < V·tr (explicit.md#tool-motion), no moving tool and no end time, an end time of 0, time-step factors 0 and 1.01, NIP 2 and 10, a negative hourglass coefficient, and 0 output states
-- [ ] #8 Each invalid case alone gives exactly one problem (no follow-on problems); projects holding as many invalid cases as can coexist (one value per field), together covering every rule, give every problem in document order; and the example gives none
-- [ ] #9 Every problem's Display names the field and gives a cause and a fix in English, and ProblemKind is an enum that carries the values involved, so that FS-111 can map each kind to a message ID
-- [ ] #10 Roles come only from the role field (R-GEO-05): giving the tools reversed names, swapping their STL file names and naming a die "punch" changes no role and no validation result
-- [ ] #11 ADR-0009 (Needs owner: yes) records the format, the version rule, the defaults and the options weighed; docs/formats/project.md documents every field with its unit, default and rule; SPEC.md's Defaults table gains the proposed defaults
-- [ ] #12 cargo xtask check passes
+- [x] #1 A version 0 project with every field set, the example in docs/formats/project.md (which a test reads), reads, writes and reads back to an equal value, and writing it twice gives identical bytes
+- [x] #2 f64 values survive writing and reading bit for bit: 1000 random values (SplitMix64 seed 1) spread over magnitudes from 1e-300 to 1e300, plus 0.1, 7.85e-9 and 5e-324, placed in the example's fields
+- [x] #3 Reading checks the format and the version first: an unknown format string or a version of 1, -1 or "0" gives an error that names the value found and the version supported, also when the file has unknown fields as well
+- [x] #4 Reading rejects an unknown field at every level (top level, blank, material, hardening, a tool, a motion, the forming settings) with an error that names its JSON path
+- [x] #5 A project that omits every optional field reads with SPEC.md's defaults (time-step factor 0.9, NIP 7, hourglass coefficients 0.05, the tool speed 2000 mm/s, the ADR's ramp time, the end time at the end of the last motion, the ADR's number of output states), and to_json writes them all
+- [x] #6 validate() reports each blank and material rule with its JSON path: t0, h, width, height and radius that are 0, negative or not finite; density 0; E 0; ν of -0.1 and 0.5; a table with one point, a first ε̄p of 0.001, a repeated ε̄p, a decreasing σy, and σy 0; Swift with K 0, ε0 0, n -0.1 and n 1 (material.md#hardening)
+- [x] #7 validate() reports each tool and settings rule with its JSON path: no tools, two tools with the same name, a zero axis, S 0, V 0, tr -1e-3, S < V·tr (explicit.md#tool-motion), no moving tool and no end time, an end time of 0, time-step factors 0 and 1.01, NIP 2 and 10, a negative hourglass coefficient, and 0 output states
+- [x] #8 Each invalid case alone gives exactly one problem (no follow-on problems); projects holding as many invalid cases as can coexist (one value per field), together covering every rule, give every problem in document order; and the example gives none
+- [x] #9 Every problem's Display names the field and gives a cause and a fix in English, and ProblemKind is an enum that carries the values involved, so that FS-111 can map each kind to a message ID
+- [x] #10 Roles come only from the role field (R-GEO-05): giving the tools reversed names, swapping their STL file names and naming a die "punch" changes no role and no validation result
+- [x] #11 ADR-0009 (Needs owner: yes) records the format, the version rule, the defaults and the options weighed; docs/formats/project.md documents every field with its unit, default and rule; SPEC.md's Defaults table gains the proposed defaults
+- [x] #12 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
-- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -115,4 +115,24 @@ Validation rules, each a `ProblemKind`: every number finite; t0, h and the blank
 2026-12-15 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-101-project-schema. Agent: implementer-a.
 
 2026-12-22 · Opus 5.5 · `formsim-project.json` version 0 in formsim-model: types (`project.rs`), an order-keeping JSON tree on serde_json's parser (`json.rs`), `Project::from_json` (`read.rs`), `Project::to_json` (`write.rs`), and `Project::validate` with 28 `ProblemKind`s and English messages (`validate.rs`); `docs/formats/project.md`, ADR-0009, SPEC.md's defaults · all 77 tests pass and `cargo xtask check` is green; ADR-0009 is Proposed and needs the owner's approval before the merge; the PR lacks the `contract` label because the repository has none · follow-up: a warning when the density looks like kg/m³ (ρ > 1e-6 t/mm³) needs a warning channel, which suits FS-111's diagnostics; FS-111 decides whether an absolute STL path or one with `\` is an error; STATUS.md lists ADR-0009 once regenerated · open questions for the owner: the proposed defaults (ramp time 1 ms, 20 output states, hourglass coefficients 0.05) and the hourglass range 0 < r ≤ 0.1 · `cargo test -p formsim-model`; `cargo xtask check -q`
+
+2026-12-22 · Opus 5.5 (orchestrator) · Owner decisions on #16's round 1 Should fix 1 and 2 (ADR-0009): (1) with no end time set, the file stores the rule: to_json writes "end_time": "end_of_last_motion", and a file without end_time still reads as that rule, so the end follows later changes to the motions and the file round-trips exactly. (2) A motion's end S/V + tr must be finite and > 0, as part of its timing rule, with a new problem kind (such as MotionEndOutOfRange) reported at the motion: 29 rules. Both go into this fix round and ADR-0009.
+
+2026-12-22 · Opus 5.5 (orchestrator) · Paused. Round 1 of #16 is fixed in 63ddbe3 and 12e3bb4 with both owner decisions: EndTime { EndOfLastMotion (default), At(f64) }, written as "end_of_last_motion", and ProblemKind::MotionEndOutOfRange at the motion (29 rules); 88 tests, CI green. New public API: EndTime, Expected::NumberOr, ReadError::FieldOfAnotherKind. Next: round 2 re-review of 12e3bb4; then the owner approves ADR-0009 (format, version rule, SPEC defaults: ramp 1 ms, 20 output states, hourglass 0.05 within 0 < r ≤ 0.1, speed 2000 mm/s, end at the last motion), and the merge. Follow-ups to file at the merge: point explicit.md's and shell.md's 'defaults go into SPEC.md with FS-101' lines at SPEC.md; explicit.md's ramp formulas divide by tr (0/0 at tr = 0), for the theory or FS-106; FS-111: validate before saving (a non-finite number is written as null), map LengthUnit to formsim-geom's, test that every valid project builds its hardening table, a warning channel for a density that looks like kg/m³, decide whether an absolute STL path or one with a backslash is an error; FS-108: escape control characters in error text.
+
+2026-12-23 · Opus 5.5 (orchestrator) · New session: branch freed; a new reviewer re-reviews 12e3bb4 (round 2).
+
+2026-12-23 · Opus 5.5 (orchestrator) · Blocked: #16's round 2 verdict requested changes at 12e3bb4, the second in a row on tier A, so the escalation rule needs the owner. The verdict found no bug. Must fix: two test gaps (a motion whose ramps break S >= V·tr and whose S/V + tr overflows must give only StrokeShorterThanRamps; the first field in document order decides between UnknownField and FieldOfAnotherKind). Should fix: ADR-0009's 'Without it' sentence, FieldOfAnotherKind::choice is English text in the contract (the file key or a small enum instead; settle before the owner approves ADR-0009), syntax errors at a line break are reported at column 1 of the next line, stale docs. Unblocked by the owner's decision on a new fix round and on choice.
+
+2026-12-23 · Opus 5.5 (orchestrator) · Owner decisions on #16's round 2: (1) unblocked; a new implementer-a fixes round 2's Must fix and Should fix points on the existing branch, then round 3. (2) ReadError::FieldOfAnotherKind::choice becomes a small public enum (such as Choice { Shape, YieldFunction, Hardening, Geometry, Motion }) whose Display gives the English words, as ADR-0009 already does for Expected; ADR-0009 records it.
+
+2026-12-23 · Opus 5.5 (orchestrator) · Fix round 2 pushed (6b075ad..490b520: the two Must fix tests, the public Choice enum, the line-break column by serde_json's is_eof(), ADR-0009's reason for a motion's end, docs); 91 tests, CI green. Round 3 approved 490b520 (one optional wording point). Waiting for the owner's approval of ADR-0009 before the merge.
+
+2026-12-23 · Opus 5.5 (orchestrator) · The owner approved ADR-0009 as written: the format, the version rule, the defaults (speed 2000 mm/s, ramp 1 ms, end_of_last_motion, hourglass 0.05, 20 output states) and the hourglass range 0 < r <= 0.1. The orchestrator set it Accepted in 458c8d1; a scoped round 4 re-review of that commit, then the merge. Round 3's optional wording point (Choice called 'a list', as Expected is) is not adopted.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as bc4b0ed (#16), after four review rounds; the owner accepted ADR-0009. formsim-project.json version 0: an order-keeping reader with JSON-pointer errors, a writer that writes every field, and validate() with 29 rules; SPEC.md's new defaults. Follow-ups: FS-260 (theory), notes on FS-106, FS-108 and FS-111.
+<!-- SECTION:FINAL_SUMMARY:END -->

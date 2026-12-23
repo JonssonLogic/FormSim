@@ -3,11 +3,11 @@ id: FS-017
 title: >-
   formsim-core follow-ups: tangent checks that catch wrong small entries, a
   determinism helper and Voigt vectors
-status: In Progress
+status: Done
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T12:38:57Z'
-updated_date: '2026-12-19T21:22:03Z'
+updated_date: '2026-12-23T00:25:29Z'
 labels:
   - tier-a
   - lane-core
@@ -107,25 +107,25 @@ pub mod math {
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 check_jacobian with FdScale::Entry, rtol 1e-6 and atol 1e-6 rejects, reporting row 0 and col 1, the Jacobian of F(x) = (1e3·x0 + 1e-4·x1·x2, 1e3·x1 − 1e-4·x0², 1e3·x2 + 1e-4·sin x0) at x = (0.5, −0.3, 1.2) with J[0][1] = −1.2e-4 instead of 1.2e-4, and accepts the correct Jacobian; the same wrong Jacobian passes with the default options (FdScale::Global: error 2.4e-4 against an allowed 1.0e-3; computed by the orchestrator), and a test shows it
-- [ ] #2 check_gradient with FdScale::Entry, rtol 1e-6 and atol 1e-6 rejects the gradient of f(x) = 1e3·x0² + 1e-4·x1 at x = (1, 1) with its second component negated, reporting col 1, and accepts the correct gradient (2000, 1e-4); the default options accept both (allowed 2e-3; computed by the orchestrator)
-- [ ] #3 Under FdScale::Entry, FdMismatch::allowed is atol + rtol·max(|a|, |d|) of the reported entry, and of several failing entries the largest error/allowed is reported: in the Jacobian example with J[0][0] = 1000.002 and J[0][1] = −1.2e-4, Entry (rtol 1e-6, atol 1e-6) reports (0, 1) and the default options report (0, 0) (computed by the orchestrator)
-- [ ] #4 Under FdScale::Entry, a zero entry whose finite difference is 0 passes with atol = 0, and an entry with a NaN or infinite analytic value fails with a finite allowed error
-- [ ] #5 FdOptions::default() has scale FdScale::Global, and FS-005's tests in crates/formsim-core/tests/ pass unchanged
-- [ ] #6 check_thread_counts returns, bit for bit, the sequential reference for a closure that returns ordered_sum and ordered_sum_n of 100 000 values ±10^u (u uniform in [−8, 8], SplitMix64 seed 1) followed by gather of random contributions on a 100 × 100 quad mesh
-- [ ] #7 check_thread_counts reports ThreadMismatch::Value { threads: 2, index: 0, expected: 1.0, found: 2.0 } for a closure that returns vec![rayon::current_num_threads() as f64], ThreadMismatch::Length { threads: 2, expected: 1, found: 2 } for one that returns vec![0.0; rayon::current_num_threads()], and a Value mismatch at 2 threads for one that returns +0.0 with 1 thread and −0.0 otherwise
-- [ ] #8 Stress2 { s11: 1.0, s22: 2.0, s12: 3.0 }.to_voigt() and Strain2 { e11: 1.0, e22: 2.0, g12: 3.0 }.to_voigt() are both (1, 2, 3), with γ12 not halved; from_voigt(to_voigt(x)) is x bit for bit for 100 random states of each type (seed 1)
-- [ ] #9 For 100 random stress and strain pairs (seed 1), |σ.work(ε) − σ.to_voigt().dot(&ε.to_voigt())| <= 1e-15·(|s11·e11| + |s22·e22| + |s12·g12|): two orders of summing three products differ by at most about 6.7e-16 of that sum
-- [ ] #10 cargo xtask check passes
+- [x] #1 check_jacobian with FdScale::Entry, rtol 1e-6 and atol 1e-6 rejects, reporting row 0 and col 1, the Jacobian of F(x) = (1e3·x0 + 1e-4·x1·x2, 1e3·x1 − 1e-4·x0², 1e3·x2 + 1e-4·sin x0) at x = (0.5, −0.3, 1.2) with J[0][1] = −1.2e-4 instead of 1.2e-4, and accepts the correct Jacobian; the same wrong Jacobian passes with the default options (FdScale::Global: error 2.4e-4 against an allowed 1.0e-3; computed by the orchestrator), and a test shows it
+- [x] #2 check_gradient with FdScale::Entry, rtol 1e-6 and atol 1e-6 rejects the gradient of f(x) = 1e3·x0² + 1e-4·x1 at x = (1, 1) with its second component negated, reporting col 1, and accepts the correct gradient (2000, 1e-4); the default options accept both (allowed 2e-3; computed by the orchestrator)
+- [x] #3 Under FdScale::Entry, FdMismatch::allowed is atol + rtol·max(|a|, |d|) of the reported entry, and of several failing entries the largest error/allowed is reported: in the Jacobian example with J[0][0] = 1000.002 and J[0][1] = −1.2e-4, Entry (rtol 1e-6, atol 1e-6) reports (0, 1) and the default options report (0, 0) (computed by the orchestrator)
+- [x] #4 Under FdScale::Entry, a zero entry whose finite difference is 0 passes with atol = 0, and an entry with a NaN or infinite analytic value fails with a finite allowed error
+- [x] #5 FdOptions::default() has scale FdScale::Global, and FS-005's tests in crates/formsim-core/tests/ pass unchanged
+- [x] #6 check_thread_counts returns, bit for bit, the sequential reference for a closure that returns ordered_sum and ordered_sum_n of 100 000 values ±10^u (u uniform in [−8, 8], SplitMix64 seed 1) followed by gather of random contributions on a 100 × 100 quad mesh
+- [x] #7 check_thread_counts reports ThreadMismatch::Value { threads: 2, index: 0, expected: 1.0, found: 2.0 } for a closure that returns vec![rayon::current_num_threads() as f64], ThreadMismatch::Length { threads: 2, expected: 1, found: 2 } for one that returns vec![0.0; rayon::current_num_threads()], and a Value mismatch at 2 threads for one that returns +0.0 with 1 thread and −0.0 otherwise
+- [x] #8 Stress2 { s11: 1.0, s22: 2.0, s12: 3.0 }.to_voigt() and Strain2 { e11: 1.0, e22: 2.0, g12: 3.0 }.to_voigt() are both (1, 2, 3), with γ12 not halved; from_voigt(to_voigt(x)) is x bit for bit for 100 random states of each type (seed 1)
+- [x] #9 For 100 random stress and strain pairs (seed 1), |σ.work(ε) − σ.to_voigt().dot(&ε.to_voigt())| <= 1e-15·(|s11·e11| + |s22·e22| + |s12·g12|): two orders of summing three products differ by at most about 6.7e-16 of that sum
+- [x] #10 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -134,4 +134,16 @@ pub mod math {
 2026-12-13 · Opus 5.5 (orchestrator) · Detailed: a per-entry scale, not a per-row one, because a wrong coupling term shares its row with the diagonal; the Voigt conversions of FS-006's note 10 are added here; a rayon pool that cannot be built panics, since no test can recover from it. Ready: tier A, and FS-005 is Done.
 
 2026-12-19 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-017-core-follow-ups. Agent: implementer-a.
+
+2026-12-22 · Opus 5.5 · formsim-core's `testing` gains `FdScale` as `FdOptions::scale`: `Global`, the default and FS-005's rule, and `Entry`, which allows each entry atol + rtol·max(|a|, |d|) and reports the worst error/allowed. It also gains `THREAD_COUNTS`, `check_thread_counts` and `ThreadMismatch`. `math` gains `to_voigt` and `from_voigt` for `Stress2` and `Strain2`, with γ12 as stored · all 10 criteria met; 110 tests pass in formsim-core, 35 of them new in `tests/fd_scale.rs`, `tests/thread_counts.rs` and `tests/voigt.rs` plus one doctest, and FS-005's tests are unchanged; `cargo xtask check` is green · follow-up: (1) FS-201, FS-203 and FS-207 check tangents with `FdOptions { scale: FdScale::Entry, atol, .. }`, with atol above the rounding of the finite differences (see `FdScale::Entry`'s doc comment); FS-105's pitfall and FS-006's note 12, which say not to rely on `check_jacobian` alone while FS-017 is open, can now point to `FdScale::Entry`. (2) The crate summary in `lib.rs` describes `testing` without the thread-count check; `lib.rs` is outside this task's paths. (3) FS-005's `tests/par.rs` keeps its own loop over the thread counts; moving it to the helper was out of scope · open questions: none · `cargo test -p formsim-core --test fd_scale --test thread_counts --test voigt`; `cargo xtask check -q`
+
+2026-12-22 · Opus 5.5 (orchestrator) · Paused. #17's round 1 verdict approved ec9e28a with five Should fix points; the implementer fixed them in fb8d36e (115 tests, CI green; the commit subject says four tests where it adds five, as the round comment notes). Next: a short round 2 re-review of fb8d36e, then the merge. Follow-ups to file at the merge: validate FdOptions' tolerances; update lib.rs's crate summary and ARCHITECTURE.md for check_thread_counts and FdScale; move FS-005's tests/par.rs to the helper; for FS-201, FS-203 and FS-207, a Voigt Vec3 does not record whether it is a stress or a strain; after the merge, point FS-105's pitfall and FS-006's note 12 at FdScale::Entry.
+
+2026-12-23 · Opus 5.5 (orchestrator) · New session: branch freed; a new reviewer re-reviews fb8d36e (round 2).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as d95ecdb (#17), after two review rounds. FdScale::Entry for per-entry tangent checks, check_thread_counts for bit-identical results across rayon pools, and Voigt conversions of Stress2 and Strain2. Follow-ups in FS-259; notes on FS-201, FS-203, FS-207 and FS-006.
+<!-- SECTION:FINAL_SUMMARY:END -->

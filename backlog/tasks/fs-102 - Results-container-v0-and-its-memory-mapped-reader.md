@@ -1,11 +1,11 @@
 ---
 id: FS-102
 title: Results container v0 and its memory-mapped reader
-status: In Progress
+status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:07:49Z'
-updated_date: '2026-12-15T21:21:55Z'
+updated_date: '2026-12-23T07:02:49Z'
 labels:
   - tier-a
   - lane-results
@@ -128,4 +128,14 @@ The M1 forming content, defined in `docs/formats/results.md` (explicit.md#output
 2026-12-15 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-102-results-container. Agent: implementer-a.
 
 2026-12-15 · Opus 5.5 (orchestrator) · The five-hour usage limit stopped the first implementer-a before it wrote anything, and its empty worktree was removed. Branch freed; a new implementer-a started on task/FS-102-results-container.
+
+2026-12-22 · Opus 5.5 (implementer-a) · The `.fsres`/`.fsstate` container v0 in `formsim-results`: `container.rs` (header, checksummed records of aligned arrays, `Container` and `RecordView`), `crc.rs` (CRC-32), `content.rs` (the M1 records and the writer's checks), `writer.rs` (`ResultsWriter`), `reader.rs` (`Results` and its views), `derived.rs`; ADR-0010 and `docs/formats/results.md` · All 11 acceptance criteria met, 42 tests pass, cargo xtask check green; the truncation test takes about 4 s and the writer tests about 5 s in debug. The API differs from the task's sketch in two places: `Results::mesh()` returns `Option<MeshView>`, because a file cut before its MESH record has no mesh; and the writer has `write_operation`, `write_mesh` and `write_record` besides `write_state` and `write_history`. `Results::from_file` maps a file that is open already; the truncation test uses it because reopening a file just changed costs about 10 ms on Windows (an on-access scan), which made the test take 135 s · Follow-up: FS-106 writes an OPERATION with the tools, a MESH, then STATE and HISTORY records, with integration points from the bottom (ζ = −1) to the top, and hands the writer owned copies; FS-111 maps every `ResultsError` variant (including `Map`) to a message ID and calls `finish()` at the end of a run (a run that drops the writer instead leaves a file that reads as not finished); FS-113 shows its note when `Results::end()` is not `FileEnd::Closed`; FS-244 writes its blank-state records with `ResultsWriter::write_record` (tags from 6, registered in `docs/formats/results.md`) and reads them through `Container`. Possible later tasks: an fsync on `finish()` for durability after a power failure, and compressed records in a later format version · Open questions for the owner, from ADR-0010's Decision: (1) only `finish()` writes the END record, not a drop; (2) a record that breaks the content rules ends the readable part instead of being skipped; (3) times are f64 in an otherwise f32 file · `cargo test -p formsim-results`; `cargo xtask check -q`
+
+2026-12-22 · Opus 5.5 (orchestrator) · Paused. #18's round 1 verdict requested changes at aeb877f: one Must fix (element_areas is tested only on parallelograms; add a trapezoid of area 7 and a triangle stored as [0,1,2,2] of area 3) and 11 Should fix points, mostly the contract text of docs/formats/results.md (every rule that stops the reader, the order of the checks, a damaged length reads as cut) and in the code one sync_all in finish(). The fix round has not started. For the owner with ADR-0010: the implementer's three questions (END only from finish(); a record that breaks the content rules ends the readable part; f64 times), which the reviewer agrees with, and a fourth: a damaged length field reads as cut, which the reviewer recommends documenting. Follow-ups to file at the merge: f64 times in ARCHITECTURE.md:224 once approved; decide #[non_exhaustive] for the four error enums before FS-111 maps them; the MESH record needs the integration rule once Lobatto comes (FS-211); a re-scan from the last good record for a live view; write the header in create(); FS-108 and FS-111 call finish() or drop the writer before exiting; FS-106 writes integration points from the bottom (ζ = −1) up; FS-244 registers its tags in results.md; compressed records in a later format version.
+
+2026-12-23 · Opus 5.5 (orchestrator) · New session: the paused agents are gone. Branch freed; a new implementer-a continues on task/FS-102-results-container with round 1's fix round.
+
+2026-12-23 · Opus 5.5 (orchestrator) · Round 1's fix round (dcad7af..05c5522) and round 2's (4657a44..60c04b0, with ResultsError::Sync) are pushed; 57 tests, CI green. Round 2 approved 05c5522 and round 3 approved 60c04b0, with one Should fix (the doc of Open at container.rs:463), which the implementer fixes. Waiting for the owner's approval of ADR-0010 before the merge.
+
+2026-12-23 · Opus 5.5 (orchestrator) · The owner approved ADR-0010 as written: the container format, the sync after END with ResultsError::Sync, and the four points (END only from finish(); a record that breaks the content rules ends the readable part; f64 times; a damaged length that reaches past the end reads as cut). Next: the implementer's doc fix of Open, the orchestrator sets ADR-0010 Accepted on the branch, a scoped re-review, then the merge.
 <!-- SECTION:NOTES:END -->

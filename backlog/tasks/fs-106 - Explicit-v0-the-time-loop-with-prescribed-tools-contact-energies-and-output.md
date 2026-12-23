@@ -4,7 +4,7 @@ title: 'Explicit v0: the time loop with prescribed tools, contact, energies and 
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:07Z'
-updated_date: '2026-12-13T18:09:31Z'
+updated_date: '2026-12-23T06:57:21Z'
 labels:
   - tier-a
   - lane-explicit
@@ -109,3 +109,9 @@ The pieces of the loop (the central-difference updates of steps 2, 4, 8 and 9, t
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-101 (#16, ADR-0009 accepted): take the end time from Project::end_time after validate reports no problem. A ramp time of 0 is valid and means no ramp: explicit.md's ramp formulas are 0/0 at tr = 0, so evaluate s(t) = V t up to T = S/V, then S (FS-260 updates the theory).
+<!-- SECTION:NOTES:END -->

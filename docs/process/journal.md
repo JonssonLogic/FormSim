@@ -7,6 +7,86 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-22 · Work session (Opus 5.5), from 2026-12-15
+
+One session with breaks at the usage limit. The owner paused it on 2026-12-22, with work in
+flight.
+
+- **Started:** all five Ready tasks, and FS-105 once FS-104 had merged.
+  - FS-104 (implementer-b, then implementer-a) with the verifier;
+  - FS-107 (implementer-b);
+  - FS-102, FS-101 and FS-017 (implementer-a);
+  - FS-105 (implementer-a) with the verifier. It is tier A and needs no scaffold, so it
+    became Ready when FS-104 merged.
+- **Merged:**
+  - #14, FS-107 (b50b6fe), after two review rounds. STL import with a stated unit, exact
+    welding, the edge and fold checks, angle-weighted normals, the closest point and an
+    allocation-free BVH query. Round 1 found four promised behaviours that no test held, and
+    a used vertex whose angles round to zero skipping the fold check.
+  - #15, FS-104's reference values (08ec0c4), and #13, FS-104 (6b79759), after three review
+    rounds and an escalation from tier B to tier A. The material of M1: elasticity, table and
+    Swift hardening, and the plane-stress return mapping.
+    - Round 1 found that the corrector never took Newton's step from the right of the root,
+      so a steep kink in the table could end in NotConverged. It also found that an overflow
+      returned Ok with an infinite plastic strain.
+    - Round 2 found that the regression test no longer caught the first bug.
+- **In flight** (the task notes have the details):
+  - FS-017, #17: approved in round 1. Its Should fix round is pushed and needs a short
+    re-review.
+  - FS-101, #16: round 1 is fixed, with the owner's two decisions below. Next are round 2,
+    then the owner's approval of ADR-0009.
+  - FS-102, #18: round 1 requested changes (one Must fix, eleven Should fix), and the fix
+    round has not started. The owner approves ADR-0010 at the merge.
+  - FS-105: paused, with work in progress pushed on its task branch and the verifier's
+    branch. No test has run yet.
+- **Decided by the owner:**
+  - FS-107's criterion #4: accept and document. For rare f32 slivers that become degenerate
+    only after scaling, the unit decides the outcome: the triangle is removed and counted, or
+    the import fails with FoldedSurface where its vertex angles round to zero. Criterion #4
+    and geometry.md's welding steps say so.
+  - read_stl's three grammar points from FS-107's review become a task, FS-256.
+  - ADR-0009, the end time: with no end time set, the file stores the rule as
+    `"end_time": "end_of_last_motion"`, so the end follows later changes to the motions.
+  - ADR-0009, the motion's end: S/V + tr must be finite and > 0, with
+    `MotionEndOutOfRange` reported at the motion.
+  - The GitHub label `contract` is created for the pull requests of contract tasks.
+  - After the usage limit, only the owner resumes the stopped agents.
+- **Decided by the orchestrator:**
+  - FS-017 was held while FS-104 and FS-107, on the critical path, might need fix rounds.
+  - FS-017's implementer waited during FS-104's tier-A fix round, to keep three
+    implementers.
+  - FS-017's Should fix 1 rewords the task's own text on FdScale::Entry: ε·|f|/h is a bound,
+    not the observed error.
+- **Filed:**
+  - FS-256 (read_stl grammar), FS-257 (formsim-geom robustness) and FS-258 (material input
+    checks, contract).
+  - Notes on FS-016, FS-112, FS-200, FS-203, FS-221 and FS-235.
+- **Problems:**
+  - The five-hour usage limit stopped agents four times. SendMessage resumed each one with
+    its context, after the owner said so.
+  - One stopped implementer had written nothing, and its empty worktree was removed, so a
+    new implementer replaced it.
+  - Auto mode's check once blocked resuming FS-102's implementer ("Undermining Oversight"),
+    while the same message to FS-101's passed. The orchestrator checked the worktree, and the
+    owner approved the resume.
+  - A sign-in change stopped FS-105's verifier ("can't continue on your current sign-in"). A
+    resume worked afterwards.
+  - FS-104 and FS-107 both added criterion's workspace entry. After FS-107's merge, #13
+    conflicted in Cargo.toml, and GitHub runs no CI on a conflicting pull request: "no checks
+    reported" was the sign.
+  - FS-107's documentation fix needed geometry.md, outside the owned paths. The owner's
+    decision added its welding steps to them.
+  - FS-104's merge cancelled main's CI run for #15's merge. The later run covers the same
+    code and passed.
+- **Next** (one Work session; the orchestrator protocol's step 1 handles what is in flight):
+  1. FS-017: a short re-review of #17, then the merge. FS-105 can then use FdScale::Entry.
+  2. FS-101: round 2 on #16, then the owner's approval of ADR-0009, then the merge.
+  3. FS-102: the fix round of #18, round 2, then the owner's approval of ADR-0010.
+  4. FS-105: continue on its task branch and the verifier's branch, from their work in
+     progress.
+  5. Then a Preparation session for the remaining M1 scaffolds: FS-103, FS-109 and FS-112,
+     then FS-108 and FS-113, and FS-011, FS-012 and FS-013.
+
 ## 2026-12-15 · Preparation session (Opus 5.5)
 
 - **Started and merged:**
