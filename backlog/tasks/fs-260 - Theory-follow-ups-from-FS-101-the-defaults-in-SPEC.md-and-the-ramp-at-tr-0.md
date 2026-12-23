@@ -1,9 +1,10 @@
 ---
 id: FS-260
 title: 'Theory follow-ups from FS-101: the defaults in SPEC.md, and the ramp at tr = 0'
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-23T06:57:17Z'
+updated_date: '2026-12-23T22:52:36Z'
 labels:
   - tier-c
   - lane-explicit
@@ -16,21 +17,48 @@ ordinal: 260000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Follow-up from the review of FS-101 (#16), now that ADR-0009 is accepted and SPEC.md holds the defaults:
+Follow-up from the review of FS-101 (#16), now that ADR-0009 is accepted and SPEC.md holds the defaults. Documentation only; FS-106 implements the tr = 0 case (see its note). There is no scaffold: the changes are given below.
 
-- docs/theory/explicit.md (the stroke with smooth ramps) and docs/theory/shell.md (hourglass coefficients) say that the defaults "go into SPEC.md with the project schema (FS-101)". Point both at SPEC.md's Defaults and give the values: speed 2000 mm/s, ramp time 1 ms, hourglass coefficients 0.05 within 0 < r <= 0.1.
-- explicit.md's ramp formulas divide by tr: s(t) = (V/2)(t - (tr/π) sin(π t/tr)) is 0/0 at tr = 0, which ADR-0009 allows (tr >= 0; a ramp time of 0 means no ramp). State the limit for tr = 0: s(t) = V t for 0 <= t <= T = S/V, then S, with the velocity jumping to V at t = 0 and to 0 at T.
+**Requirements:** none.
 
-Documentation only; FS-106 implements the tr = 0 case (see its note). Owned paths: docs/theory/explicit.md and docs/theory/shell.md.
+**Owned paths:** `docs/theory/explicit.md` and `docs/theory/shell.md`.
+
+**Contracts:** none.
+
+**Theory:** these two chapters, with SPEC.md's "Defaults" and ADR-0009.
+
+**The changes:**
+
+1. explicit.md, "The stroke with smooth ramps", the bullet on speeds: replace "their defaults go into SPEC.md with the project schema (FS-101)" with a pointer to SPEC.md's Defaults and the values: V = 2000 mm/s and tr = 1 ms.
+2. shell.md, "Coefficients": replace "their defaults go into SPEC.md with the project schema (FS-101)" with a pointer to SPEC.md's Defaults and the value: 0.05 for each of rm, rb and rw. Add the range 0 < r ≤ 0.1, which ADR-0009 allows.
+3. explicit.md, after "The pieces join exactly …", add the case tr = 0. ADR-0009 allows it: a ramp time of 0 means no ramp. The ramp formulas are 0/0 there. Their limit is:
+   - s(t) = V t for 0 ≤ t ≤ T = S/V, and s(t) = S for t ≥ T;
+   - the velocity jumps to V at t = 0 and to 0 at T.
+
+   Say that this case is evaluated with its own formula, not with the ramp formulas and a small tr.
+
+**Pitfalls:** take the values from SPEC.md and ADR-0009, not from this description, and check that they agree.
+
+**Out of scope:** any other change to the chapters; the code (FS-106).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 explicit.md's stroke section points at SPEC.md's Defaults with V = 2000 mm/s and tr = 1 ms, and no longer says that the defaults go into SPEC.md
+- [ ] #2 shell.md's hourglass coefficients point at SPEC.md's Defaults with 0.05 for rm, rb and rw, within 0 < r ≤ 0.1 (ADR-0009), and no longer say that the defaults go into SPEC.md
+- [ ] #3 explicit.md states the case tr = 0: s(t) = V t for 0 ≤ t ≤ T = S/V, then S, with the velocity jumping to V at t = 0 and to 0 at T, evaluated with its own formula
+- [ ] #4 cargo xtask check passes
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Acceptance tests pass, with the evidence in the pull request
 - [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
-- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
-- [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
+- [ ] #3 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23 · Opus 5.5 (orchestrator) · Detailed with the changes to make. Ready without a scaffold: documentation only.
+<!-- SECTION:NOTES:END -->
