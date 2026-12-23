@@ -183,6 +183,9 @@ fn normal_is_perpendicular_to_both_diagonals() {
     let r = rodrigues(u, 0.7);
     let x = reference_nodes().map(|xi| r * xi);
     let g = Geometry::new(&x).expect("not degenerate");
+    // 1e-14: the rotated nodes carry a few ulp of rounding, and so do the unit vectors and the
+    // diagonals (about 2.7 mm) made from them; the normal of the edges at node 1 would give
+    // ê3 · r31 ≈ −0.24.
     assert_abs(g.e3().dot(&(x[2] - x[0])), 0.0, 1e-14, "ê3 · r31");
     assert_abs(g.e3().dot(&(x[3] - x[1])), 0.0, 1e-14, "ê3 · r42");
     // ê1 lies along side 1–2 projected onto the element plane.

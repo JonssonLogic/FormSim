@@ -66,6 +66,8 @@ fn one_rigid_rotation_leaves_a_stress_free_element_stress_free() {
             // Q is a force: C Δt q̇ with C ≈ 3000 N/mm and Δt q̇ ≈ 1e-14 mm.
             assert_abs(value, 0.0, 1e-10, "hourglass resultant");
         }
+        // 1e-14: criterion 4's limit on the strain increments, of which t changes by
+        // exp(½ Σ wk Δε33,k).
         assert_rel(states.thickness()[0], 1.0, 1e-14, "thickness");
     }
 }
@@ -368,6 +370,8 @@ fn hourglass_resultants_use_the_midpoint_geometry_and_t_n() {
     let cw = R_HG * KAPPA * G * t_n.powi(3) / (6.0 * a * a);
     let q_dot = [4.0 * c[0], 4.0 * c[1], 4.0 * c[2], 0.0, 4.0 * c[3]];
     let expected: [f64; 5] = std::array::from_fn(|k| dt * [cm, cm, cb, cb, cw][k] * q_dot[k]);
+    // 1e-12 here and below: the stretched nodes are not exact in binary, so the code's A, BB
+    // and τ carry a few ulp; the mix-ups this test catches change the values by 1.5 % or more.
     let q = states.hourglass()[0];
     for (k, name) in ["Qᴹx", "Qᴹy", "Qᴮx", "Qᴮy", "Qᵂ"].iter().enumerate() {
         assert_rel(q[k], expected[k], 1e-12, name);
@@ -408,6 +412,8 @@ fn transverse_shear_is_stored_without_kappa() {
         .expect("a valid step");
 
     let (s23, s31) = (G * dt * -psi, G * dt * phi);
+    // 1e-12 here and below: a few roundings of each product and sum; κ in the stored shear
+    // would change the values by a sixth.
     let [stored23, stored31] = states.transverse_shear()[0];
     assert_rel(stored23, s23, 1e-12, "σ23 = G Δt γ̇23, without κ");
     assert_rel(stored31, s31, 1e-12, "σ31 = G Δt γ̇31, without κ");

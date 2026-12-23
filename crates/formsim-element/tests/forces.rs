@@ -94,6 +94,8 @@ fn hourglass_forces_follow_their_definitions() {
     let (tau, zw) = (g.tau(), g.warping());
     let q = [0.3, -0.5, 0.7, 0.11, -0.13];
     let f = hourglass_forces(&g, &q);
+    // 1e-15: the expected values are the code's products, but for one addition: a few ulp of
+    // values below 1.
     for i in 0..4 {
         assert_abs(f[i][0], tau[i] * q[0], 1e-15, "f̂x = τ Qᴹx");
         assert_abs(f[i][1], tau[i] * q[1], 1e-15, "f̂y = τ Qᴹy");
@@ -189,6 +191,8 @@ fn resultants_integrate_through_the_thickness() {
             .collect();
         let r: Resultants = resultants(&points, [7.0, -3.0], t, p.rule());
         let what = format!("NIP {nip}");
+        // 1e-14: Gauss integrates σ(ζ) = a + b ζ exactly, so only the rounding of the rule and
+        // of the NIP-term sums remains, a few ulp; 1e-15 for f̂23 and f̂31, one product each.
         assert_rel(r.membrane.s11, t * a.s11, 1e-14, &format!("{what}: f̂11"));
         assert_rel(r.membrane.s22, t * a.s22, 1e-14, &format!("{what}: f̂22"));
         assert_rel(r.membrane.s12, t * a.s12, 1e-14, &format!("{what}: f̂12"));
@@ -240,6 +244,7 @@ fn tension_gives_outward_internal_forces() {
     };
     let f = internal_forces(&g, &r);
     let half_edge = n11 * a / 2.0;
+    // 1e-15: B is exact in binary on this square, so each force is exact but for one rounding.
     for (i, expected) in [-half_edge, half_edge, half_edge, -half_edge]
         .into_iter()
         .enumerate()

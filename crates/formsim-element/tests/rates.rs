@@ -72,6 +72,7 @@ fn hourglass_rates_follow_their_definitions() {
     let v: [Vec3; 4] = std::array::from_fn(|i| Vec3::new(tau[i], 2.0 * tau[i], 0.5 * tau[i]));
     let omega = [theta; 4];
     let q = hourglass_rates(&g, &v, &omega);
+    // 1e-14 here and below: a few ulp of rates of order τ·τ ≈ 4 to 2 τ·h = 8.
     assert_abs(q[0], tau_tau - 4.0 * zw * theta.y, 1e-14, "q̇ᴹx");
     assert_abs(q[1], 2.0 * tau_tau + 4.0 * zw * theta.x, 1e-14, "q̇ᴹy");
     assert_abs(q[2], 0.0, 1e-14, "q̇ᴮx of a uniform rotation");
@@ -148,6 +149,8 @@ fn rates_at_x_next_stretch_a_rotating_element_by_one_minus_cos() {
     let end = Geometry::new(&x_next).expect("not degenerate");
     let wrong = strain_rates(&end, &v.map(|a| end.to_local(&a)), &[end.to_local(&w); 4]);
     let stretch = 1.97391438629e-5;
+    // 1e-9: above the 12 digits that the verifier prints, and below the 3.3e-6 by which
+    // Δθ²/2 differs from 1 − cos Δθ.
     assert_rel(wrong.membrane.e11, stretch, 1e-9, "Dᵐ11 Δt at x_(n+1)");
     assert_rel(wrong.membrane.e22, stretch, 1e-9, "Dᵐ22 Δt at x_(n+1)");
     assert_abs(wrong.membrane.g12, 0.0, ATOL, "Dᵐ12 Δt at x_(n+1)");
@@ -171,6 +174,8 @@ fn velocity_strains_have_shell_md_signs() {
         Vec3::new(-1.0, 1.0, 0.0),
     ];
     let g = Geometry::new(&x).expect("not degenerate");
+    // 1e-15 throughout: B is exact in binary on this square (±1/4), so only the last rounding
+    // of the sums remains.
     assert_abs(g.area(), a * a, 1e-15, "A");
 
     // Membrane: v = (0.1 x + 0.3 y, 0.2 y + 0.5 x, 0) gives Dᵐ = (0.1, 0.2, 0.3 + 0.5).

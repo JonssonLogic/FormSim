@@ -71,6 +71,8 @@ fn lumped_mass_gives_each_node_a_quarter() {
     let (mass, inertia) = lumped_mass(&nodes, &elements, RHO, 0.5);
     let me = RHO * 0.5 * 1.0;
     let ie = 0.125 * me;
+    // 1e-15: each quarter is a product of exact binary numbers with ρ, and each node adds at
+    // most two of them.
     for (n, count) in [1.0, 2.0, 1.0, 1.0, 2.0, 1.0, 0.0].into_iter().enumerate() {
         assert_rel(
             mass[n],
@@ -97,7 +99,8 @@ fn rotary_inertia_takes_the_larger_of_the_two_terms() {
         Vec3::new(side, side, 0.0),
         Vec3::new(0.0, side, 0.0),
     ];
-    // A0/8 = 0.03125 against t0²/12 = 0.75 at t0 = 3 mm.
+    // A0/8 = 0.03125 against t0²/12 = 0.75 at t0 = 3 mm. 1e-15 here and below: products of
+    // exact binary numbers with ρ, one or two roundings each.
     let m = element_mass(&x, RHO, 3.0);
     assert_rel(m.alpha, 9.0 / 12.0, 1e-15, "αe = t0²/12");
     assert_rel(m.mass, RHO * 3.0 * side * side, 1e-15, "me");
