@@ -934,6 +934,19 @@ fn syntax_error_column_counts_characters() {
     assert_eq!((line, column), (33, 33));
 }
 
+/// A line break at fault, such as one pasted into a tool's name, is reported at the end of
+/// its line, one column after the last character, and not at the start of the next line.
+#[test]
+fn syntax_error_at_a_line_break_is_at_the_end_of_its_line() {
+    let text = example_text().replacen("\"Dome punch\"", "\"Dome\npunch\"", 1);
+    let error = read(&text).unwrap_err();
+    let ReadError::Syntax { line, column, .. } = error else {
+        panic!("not a syntax error: {error:?}")
+    };
+    // Line 33 is `      "name": "Dome`: 19 characters, then the line break.
+    assert_eq!((line, column), (33, 20));
+}
+
 /// The end of a text that ends with a line break is on the empty last line, at column 1.
 #[test]
 fn syntax_error_at_the_end_after_a_line_break_is_at_column_1() {

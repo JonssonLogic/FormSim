@@ -26,8 +26,9 @@ pub enum ReadError {
     Syntax {
         /// The line of the error, from 1.
         line: usize,
-        /// The column of the error, in characters from 1; at the end of the text, the column
-        /// of the last character, or 1 on an empty line.
+        /// The column of the error, in characters from 1. A line break at fault is one column
+        /// after the last character of its line. At the end of the text, the column is that
+        /// of the last character, or 1 on an empty last line.
         column: usize,
         /// The parser's description of the error.
         message: String,

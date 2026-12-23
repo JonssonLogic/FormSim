@@ -115,7 +115,8 @@ impl<'de> Visitor<'de> for JsonVisitor {
 ///
 /// # Errors
 ///
-/// [`ReadError::Syntax`] with serde_json's line and message, and the column in characters.
+/// [`ReadError::Syntax`] with serde_json's message, and the line and the column in characters
+/// of the place at fault.
 pub(crate) fn parse(text: &str) -> Result<Json, ReadError> {
     serde_json::from_str(text).map_err(|error| {
         let (line, bytes) = (error.line(), error.column());
@@ -125,24 +126,37 @@ pub(crate) fn parse(text: &str) -> Result<Json, ReadError> {
             Some(cause) => cause.to_owned(),
             None => message,
         };
+        let (line, column) = char_place(text, line, bytes, error.is_eof());
         ReadError::Syntax {
             line,
-            column: char_column(text, line, bytes),
+            column,
             message,
         }
     })
 }
 
-/// The column, in characters from 1, of serde_json's column in bytes on line `line` (from
-/// 1): the character that holds the byte, or 1 where serde_json gives 0, at the start of an
-/// empty line.
-fn char_column(text: &str, line: usize, bytes: usize) -> usize {
+/// The line and the column, in characters from 1, of serde_json's line (from 1) and column
+/// in bytes, for an error that reached the end of the text when `at_end`.
+///
+/// serde_json's column counts the bytes of the line up to the byte at fault, that byte
+/// included, so the column is that of the character holding the byte. Right after a line
+/// break it is 0, which has two meanings:
+///
+/// - at the end of a text that ends with a line break: column 1 of the empty last line;
+/// - otherwise the line break itself is at fault, such as one inside a string: the line
+///   before, one column after its last character.
+fn char_place(text: &str, line: usize, bytes: usize, at_end: bool) -> (usize, usize) {
+    if bytes == 0 && line > 1 && !at_end {
+        let before = text.split('\n').nth(line - 2).unwrap_or("");
+        return (line - 1, before.chars().count() + 1);
+    }
     let line_text = text.split('\n').nth(line.saturating_sub(1)).unwrap_or("");
-    line_text
+    let column = line_text
         .char_indices()
         .take_while(|&(i, _)| i < bytes)
         .count()
-        .max(1)
+        .max(1);
+    (line, column)
 }
 
 /// The value as FormSim writes it: objects and arrays one member per line, indented by two
@@ -437,15 +451,26 @@ mod tests {
     }
 
     /// Columns count characters from 1, not bytes: `å` takes two bytes, and the `x` is the
-    /// 9th character. At the end of the text the column is that of the last character, or 1
-    /// on an empty line.
+    /// 9th character. A line break at fault is at the end of its line, one column after the
+    /// last character: line 1 of `{"a": tr` has 8 characters, so its line break is at
+    /// column 9. At the end of the text the column is that of the last character, or 1 on an
+    /// empty last line.
     #[test]
     fn syntax_error_columns_count_characters_from_1() {
         for (text, place) in [
             ("{\"å\": 1 x}", (1, 9)),
             ("{\n\"ÅÄÖ\": 1,\n\"ö\" x}", (3, 5)),
+            // A line break inside a string, such as one pasted into a name.
+            ("{\"a\": \"x\ny\"}", (1, 9)),
+            ("{\"å\": \"x\ny\"}", (1, 9)),
+            // A line break where a literal goes on: `tr` is not `true`.
+            ("{\"a\": tr\nue}", (1, 9)),
+            ("{\"abc\": 1,\n\"d\": tru\n}", (2, 9)),
+            // The line break at fault is the last character of the text.
+            ("{\"a\": tr\n", (1, 9)),
             ("{", (1, 1)),
             ("{\n", (2, 1)),
+            ("{\n\n", (3, 1)),
             ("{\n  ", (2, 2)),
             ("", (1, 1)),
         ] {
