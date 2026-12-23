@@ -609,6 +609,58 @@ impl Write for FailingSink {
     }
 }
 
+/// A destination that takes `limit` bytes, then fails twice, with the errors "failure 1" and
+/// "failure 2", and from then on takes every byte again, as a disk on which someone frees
+/// space. A writer that goes on after its first error writes bytes after the gap, or ends with
+/// a later error than the first.
+#[derive(Clone, Debug)]
+pub struct RecoveringSink {
+    pub buffer: SharedBuffer,
+    pub limit: usize,
+    failures: Arc<Mutex<usize>>,
+}
+
+impl RecoveringSink {
+    pub fn new(limit: usize) -> Self {
+        Self {
+            buffer: SharedBuffer::default(),
+            limit,
+            failures: Arc::default(),
+        }
+    }
+
+    /// The writes that failed so far.
+    pub fn failures(&self) -> usize {
+        *self.failures.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Write for RecoveringSink {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let mut bytes = self.buffer.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let room = self.limit.saturating_sub(bytes.len());
+        if room == 0 {
+            let mut failures = self.failures.lock().unwrap_or_else(PoisonError::into_inner);
+            if *failures < 2 {
+                *failures += 1;
+                return Err(io::Error::new(
+                    io::ErrorKind::StorageFull,
+                    format!("failure {}", *failures),
+                ));
+            }
+            bytes.extend_from_slice(buf);
+            return Ok(buf.len());
+        }
+        let taken = room.min(buf.len());
+        bytes.extend_from_slice(&buf[..taken]);
+        Ok(taken)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 /// A gate that is closed until [`open`](Self::open).
 #[derive(Clone, Debug, Default)]
 pub struct Gate(Arc<(Mutex<bool>, Condvar)>);

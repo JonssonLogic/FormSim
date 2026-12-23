@@ -10,8 +10,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use common::{
-    ELEMENTS, FailingSink, Gate, GateSink, KIND_RESULTS, N_NODES, NIP, SINK_FULL, SharedBuffer,
-    file_bytes, file_with, fresh_path, reference_file, sample, sample_records, write_records,
+    ELEMENTS, FailingSink, Gate, GateSink, KIND_RESULTS, N_NODES, NIP, RecoveringSink, SINK_FULL,
+    SharedBuffer, file_bytes, file_with, fresh_path, reference_file, sample, sample_records,
+    write_records,
 };
 use formsim_results::container::{Array, ArrayData, Record};
 use formsim_results::{
@@ -91,6 +92,45 @@ fn the_first_error_of_the_destination_reaches_the_caller_wherever_it_fails() {
                 "limit {limit}"
             );
         }
+    }
+}
+
+#[test]
+fn the_thread_stops_at_its_first_error_and_writes_nothing_after_it() {
+    let full = reference_file(&sample());
+    let records = common::parse_file(&full);
+    // Inside the header, and at the start, inside the record header and inside the payload of
+    // every record, the END record included.
+    let mut limits = vec![0, 10];
+    for record in &records {
+        limits.extend([record.offset, record.offset + 7, record.offset + 20]);
+    }
+    for limit in limits {
+        let sink = RecoveringSink::new(limit);
+        let mut writer =
+            ResultsWriter::from_writer(sink.clone(), Header::RESULTS, 2).expect("it starts");
+        let errors = write_all_keeping_errors(&mut writer);
+        let error = writer
+            .finish()
+            .expect_err("finish() reports the destination's error");
+        assert_eq!(
+            written_and_kind(&error).2,
+            "failure 1",
+            "limit {limit}: the first error, not a later one"
+        );
+        for earlier in &errors {
+            assert_eq!(written_and_kind(earlier).2, "failure 1", "limit {limit}");
+        }
+        assert_eq!(
+            sink.failures(),
+            1,
+            "limit {limit}: the thread wrote nothing more after its first error"
+        );
+        assert!(
+            sink.buffer.bytes() == full[..limit],
+            "limit {limit}: the destination holds the file's first {limit} bytes and nothing \
+             after them"
+        );
     }
 }
 
