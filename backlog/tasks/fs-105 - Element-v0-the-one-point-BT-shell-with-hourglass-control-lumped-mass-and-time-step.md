@@ -3,11 +3,11 @@ id: FS-105
 title: >-
   Element v0: the one-point BT shell with hourglass control, lumped mass and
   time step
-status: In Progress
+status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:05Z'
-updated_date: '2026-12-23T00:12:01Z'
+updated_date: '2026-12-23T06:21:09Z'
 labels:
   - tier-a
   - lane-element
@@ -116,4 +116,6 @@ Gauss–Legendre points come from Newton's method on the Legendre polynomial (sh
 2026-12-22 · Opus 5.5 (orchestrator) · Paused at the owner's request. The implementer pushed WIP 59dbe27 on task/FS-105-element-v0: the whole element and tests for criteria 1–12 and 14 are written and compile, but no test and no cargo xtask check has run yet. Remaining: run the tests and fix, get cargo xtask check green, criterion 13's test from the verifier's values, the benchmark baseline, the PR. Its choices for the reviewer: StepOutputs::beyond_table() per element (FS-106 criterion 11), ElementError::Degenerate, step panics on mismatched array sizes. The verifier pushed WIP 5054802 on verify/FS-105-element-v0: 124 checks pass; remaining are a check of the exact gradients on the warped midpoint configuration, a read-through, and the PR. Its notes: criterion 3's test must take the reference element as the midpoint configuration (x_n = x, x_(n+1) = x + Δu is off by 2e-5 in the rates); criterion 8's 1e-9 limit on the interior force holds by a factor of only 6.5. Once #17 merges, FdScale::Entry exists for the tangent checks.
 
 2026-12-23 · Opus 5.5 (orchestrator) · New session: the paused agents are gone. Branches freed; a new implementer-a continues on task/FS-105-element-v0 from WIP 59dbe27, and a new verifier on verify/FS-105-element-v0 from WIP 5054802.
+
+2026-12-23 · Opus 5.5 · finished FS-105 from WIP 59dbe27: ran the tests and fixed the 2π test's velocities, made fmt and clippy pass, wrote criterion 13's test from the verifier's #19, put the determinism test on FS-017's `check_thread_counts`, ran a mutation check and added three targeted tests, and measured the benchmark baseline · all 42 formsim-element tests pass, `cargo xtask check` is green, and the baseline is 1.42 ms elastic and 7.47 ms plastic per step of 10 000 elements with NIP 7 · follow-up: FS-106 uses `step`, `time_steps` (at x0), `lumped_mass`, `ElementStates` and `StepOutputs::beyond_table` (one warning per run). Criterion 8's limit on the interior force holds by a factor of only about 6.5 (the verifier's finding), so a different scale s needs a new limit. shell.md could name the degenerate element (no frame) beside the corner Jacobians · open questions: none · `cargo test -p formsim-element`; `cargo bench -p formsim-element --bench step`
 <!-- SECTION:NOTES:END -->
