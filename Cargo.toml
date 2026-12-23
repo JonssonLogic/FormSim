@@ -22,6 +22,8 @@ criterion = { version = "0.8", default-features = false, features = ["cargo_benc
 # Memory-mapped results files (ADR-0003).
 memmap2 = "0.9"
 nalgebra = "0.35"
+# Blocks on wgpu's requests for an adapter and a device in the renderer's offscreen path (FS-109).
+pollster = "1"
 rayon = "1.12"
 regex = "1.13"
 serde = "1"
@@ -35,6 +37,10 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 toml = "1.2"
 tracing = "0.1"
+# The renderer's GPU API (ADR-0003). The major version is eframe's: the app hands eframe's
+# device to the renderer, so both must use the same wgpu. eframe 0.38 uses wgpu 30, although
+# wgpu 31 is out; move both together (FS-109).
+wgpu = "30"
 
 [workspace.lints.rust]
 missing_docs = "warn"
