@@ -10,7 +10,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use formsim_core::testing::SplitMix64;
 use formsim_results::{
@@ -23,13 +23,18 @@ use formsim_results::{
 
 /// This test process's temporary folder for results files. Every process has its own, so that
 /// test runs side by side in one worktree do not remove each other's files; what earlier runs
-/// left behind is removed once it is a day old.
+/// left behind is removed once it is a day old. The folder's name holds the process ID and the
+/// time of the first call, in ns: Windows reuses process IDs soon, and a new process must not
+/// take the folder of an old one, which another run may be removing.
 pub fn temp_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("formsim-results");
         remove_old_entries(&root);
-        let dir = root.join(format!("process-{}", process::id()));
+        let start = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |time| time.as_nanos());
+        let dir = root.join(format!("process-{}-{start}", process::id()));
         fs::create_dir_all(&dir).expect("the temporary folder can be created");
         dir
     })

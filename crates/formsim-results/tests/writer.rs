@@ -51,24 +51,40 @@ fn written_and_kind(error: &ResultsError) -> (u64, io::ErrorKind, String) {
 
 #[test]
 fn a_write_error_gives_the_advice_that_fits_its_cause() {
-    // The cause, words of the advice that fits it, and words of advice that does not.
-    let cases = [
-        (io::ErrorKind::StorageFull, "free space", "may write"),
-        (io::ErrorKind::QuotaExceeded, "free space", "may write"),
-        (io::ErrorKind::PermissionDenied, "may write", "free space"),
-        (io::ErrorKind::ReadOnlyFilesystem, "read-only", "free space"),
-        (io::ErrorKind::NetworkDown, "still connected", "free space"),
-        (io::ErrorKind::NotFound, "still connected", "free space"),
-        (io::ErrorKind::Other, "network drive", "free space"),
+    // Words that only one advice has, one for each advice: no space, a file too large for the
+    // file system, no right to write, a lost connection, and the general advice.
+    let advice = [
+        "free space",
+        "FAT32",
+        "may write",
+        "still connected",
+        "that holds the file",
     ];
-    for (kind, fits, does_not_fit) in cases {
+    // The cause, and the words of the advice that fits it.
+    let cases = [
+        (io::ErrorKind::StorageFull, "free space"),
+        (io::ErrorKind::QuotaExceeded, "free space"),
+        (io::ErrorKind::FileTooLarge, "FAT32"),
+        (io::ErrorKind::PermissionDenied, "may write"),
+        (io::ErrorKind::ReadOnlyFilesystem, "may write"),
+        (io::ErrorKind::NetworkDown, "still connected"),
+        (io::ErrorKind::NotFound, "still connected"),
+        (io::ErrorKind::Other, "that holds the file"),
+    ];
+    for (kind, fits) in cases {
         let sink = FailingSink::with_kind(0, kind);
         let writer = ResultsWriter::from_writer(sink, Header::RESULTS, 1).expect("it starts");
         let error = writer.finish().expect_err("the header cannot be written");
         assert_eq!(written_and_kind(&error).1, kind);
         let message = error.to_string();
-        assert!(message.contains(fits), "{kind:?}: {message}");
-        assert!(!message.contains(does_not_fit), "{kind:?}: {message}");
+        // The message holds the advice that fits, and no other.
+        for words in advice {
+            assert_eq!(
+                message.contains(words),
+                words == fits,
+                "{kind:?}, {words:?}: {message}"
+            );
+        }
         // A destination of from_writer() has no path: the message says "the file".
         assert!(
             message.starts_with("writing the file failed after 0 bytes"),
