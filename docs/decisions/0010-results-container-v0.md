@@ -1,6 +1,6 @@
 # ADR-0010: Results container v0
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-22
 - Needs owner: yes (contract)
 - Tasks: FS-102
@@ -171,4 +171,6 @@ Points the owner may want to decide differently:
 
 ## Approval
 
-Waiting for the owner: the container and the results content are contracts.
+Accepted by the owner on 2026-12-23, in FS-102's pull request (#18), after its third review:
+the container, the results content, the sync after the END record with `ResultsError::Sync`,
+and the four points of the Decision, as written.
