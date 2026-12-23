@@ -14,8 +14,13 @@ publish = false
 
 [workspace.dependencies]
 # Versions are kept here, and crates refer to them with `workspace = true`.
+# Views of file bytes as f32 and f64 arrays (ADR-0003); `min_const_generics` makes every
+# [T; N] of Pod values Pod, so a reader can view [f32; 3] rows of any width.
+bytemuck = { version = "1.25", features = ["min_const_generics"] }
 # Benchmarks (ADR-0003). Without the default features, which add plotting and rayon.
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+# Memory-mapped results files (ADR-0003).
+memmap2 = "0.9"
 nalgebra = "0.35"
 rayon = "1.12"
 regex = "1.13"
@@ -29,6 +34,7 @@ serde_renamed = { package = "serde", version = "1" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 toml = "1.2"
+tracing = "0.1"
 
 [workspace.lints.rust]
 missing_docs = "warn"
