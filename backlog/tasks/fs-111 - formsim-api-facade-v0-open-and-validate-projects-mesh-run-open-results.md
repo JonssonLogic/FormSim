@@ -4,7 +4,7 @@ title: 'formsim-api facade v0: open and validate projects, mesh, run, open resul
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:17Z'
-updated_date: '2026-12-23T07:11:51Z'
+updated_date: '2026-12-23T07:16:00Z'
 labels:
   - tier-a
   - lane-api
@@ -92,4 +92,6 @@ From FS-107's scaffold (#12): GeomError names edges and vertices by VertexId, nu
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-101 (#16, merged as bc4b0ed; ADR-0009 accepted): (1) validate before saving: to_json writes a non-finite number as null, which reading rejects. (2) Map formsim-model's LengthUnit to formsim-geom's. (3) A test that every valid project builds its hardening table. (4) A warning when the density looks like kg/m³ (ρ > 1e-6 t/mm³) needs a warning channel in the diagnostics. (5) Decide whether an absolute STL path or one with a backslash is an error. (6) Show the end of the last motion as the rule, with the time it gives now. (7) Map ProblemKind, ReadError, Expected and Choice to message IDs; none is #[non_exhaustive], so a new variant stops the match from compiling.
 
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-102 (#18, merged as ad9c8d4; ADR-0010 accepted): (1) Map every ResultsError variant to a message ID: Write and Map carry an optional path, Sync a path (the file was written to its END record but may not have reached the disk). (2) The content errors of Results::open(path) (NotFormSim, Incomplete, UnsupportedVersion, WrongContent) name no file: add the path to the message. (3) Call finish() at the end of a run; a dropped writer leaves a file that reads as Cut. (4) ResultsError and FileEnd are #[non_exhaustive], as CoreError, GeomError and MaterialError are, while formsim-model's ProblemKind, ReadError, Expected and Choice are not (ADR-0009). Decide the four error enums together before mapping them, for example with a code() per crate whose match is exhaustive; a public-API question for the owner.
+
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-105 (#20, merged as 6b70d15; reference values #19, 2b68d15): validate the density, t0 and Δt that reach the element (formsim-model's validate already checks ρ > 0 and t0 > 0), and report an element whose Δte at x0 is not finite and positive.
 <!-- SECTION:NOTES:END -->
