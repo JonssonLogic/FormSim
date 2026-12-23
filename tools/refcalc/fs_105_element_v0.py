@@ -47,7 +47,8 @@ Sections and the acceptance criteria they serve:
  4. AC #4: Cayley rotations in exact arithmetic (checked against their defining relation),
     the strain increments to 50 digits and in f64; the full turn in 1000 steps; the error of
     rates taken at x_{n+1}, against 1 - cos Δθ; and a 1000-step f64 run of the prestressed
-    element (plausibility).
+    element (plausibility) with shell.md's velocities W x_{n+1/2}/Δt, and for comparison with
+    the position differences (x_{n+1} − x_n)/Δt. Each run prints the velocities it prescribes.
  5. AC #5 and #6: the hourglass equilibrium and the two power identities in exact arithmetic.
  6. AC #7: Gauss-Legendre points and weights for NIP 3 to 9 by Newton's method to 50 digits,
     against shell.md's table, numpy and the exactness of the rule; then Newton in f64.
@@ -840,8 +841,10 @@ def section_cayley():
         worst_f = maxabs(rf.dm + rf.kd + [rf.g31, rf.g23])
         check(worst_f <= mpf("1e-14"), "AC #4: Cayley rotation, strain increments within 1e-14 in f64")
         theta = 2 * mp.atan(mp.sqrt(M(dot(w, w))) / 2)
-        print(f"  w = {fracs(w)} (rotation by {num(theta, 12)} rad), translation (0.5, -0.2, 0.1): strain increments")
-        print(f"    and hourglass rates {float(worst):.1e} (50 digits); in f64, strain increments <= {float(worst_f):.1e} (AC: 1e-14)")
+        print(f"  w = {fracs(w)}, a rotation by {num(theta, 12)} rad: x_(n+1) = R x_n + (0.5, -0.2, 0.1),")
+        print("    v = (x_(n+1) - x_n)/dt and omega = w/dt; strain increments and hourglass rates"
+              f" {float(worst):.1e} (50 digits);")
+        print(f"    in f64, strain increments <= {float(worst_f):.1e} (AC: 1e-14)")
 
     dth = 2 * mp.pi / 1000
     c = 2 * mp.tan(dth / 2)  # |w| for which one Cayley step turns by 2π/1000
@@ -859,39 +862,64 @@ def section_cayley():
     rot = cayley([0, 0, c])
     xm0 = [[M(q) for q in p] for p in x]
     xn1 = [matvec(rot, p) for p in xm0]
-    v = [sub(xn1[i], xm0[i]) for i in range(4)]
+    v = [sub(xn1[i], xm0[i]) for i in range(4)]  # v = (x_{n+1} − x_n)/Δt
+    # (I − W/2) R = I + W/2 gives (R − I) x_n = W (x_n + x_{n+1})/2: these are shell.md's velocities
+    # W x_{n+1/2}/Δt of #which-configuration
+    d_vel = max(abs(c1 - c2) for i in range(4)
+                for c1, c2 in zip(v[i], matvec(skew([0, 0, c]), [(xm0[i][k] + xn1[i][k]) / 2 for k in range(3)])))
+    check(d_vel <= AGREE, "the Cayley step: x_(n+1) - x_n = W x_(n+1/2)")
     r_end = rates(geometry(xn1, MP), v, [[0, 0, c]] * 4)
     err = 1 - mp.cos(dth)  # the symmetric part of W (I + Rᵀ)/2 in the plane: tan(θ/2) sin θ = 1 − cos θ
     check(max(abs(r_end.dm[0] - err), abs(r_end.dm[1] - err), abs(r_end.dm[2])) <= AGREE,
           "rates at x_{n+1}: the strain error per step is 1 - cos(dtheta) in both normal components")
-    print(f"  Rates taken at x_(n+1) instead, about the normal: D^m dt = ({num(r_end.dm[0], 12)}, {num(r_end.dm[1], 12)}, "
-          f"{float(r_end.dm[2]):.0e}) per step,")
-    print(f"    = 1 - cos(dtheta) = {num(err, 12)}; dtheta^2/2 = {num(dth ** 2 / 2, 12)} (AC #4: about 2e-5)")
+    print("  Rates taken at x_(n+1) instead, for one step of 2 pi/1000 about the normal, x_(n+1) = R x_n and")
+    print(f"    v = (x_(n+1) - x_n)/dt, which equals W x_(n+1/2)/dt for the Cayley R (within {float(d_vel):.0e}):")
+    print(f"    D^m dt = ({num(r_end.dm[0], 12)}, {num(r_end.dm[1], 12)}, {float(r_end.dm[2]):.0e}) per step"
+          f" = 1 - cos(dtheta) = {num(err, 12)};")
+    print(f"    dtheta^2/2 = {num(dth ** 2 / 2, 12)} (AC #4: about 2e-5)")
 
-    # Plausibility: the prestressed element through the full turn in f64, elastic, NIP 5
-    xf = [[float(Fraction(q)) for q in p] for p in REF_NODES]
-    x0 = [p[:] for p in xf]
+    # Plausibility: the prestressed element through the full turn in f64, elastic, NIP 5, with the
+    # velocities of shell.md#which-configuration, vI = W xI,n+1/2 / Δt and ωI = w/Δt; then, for
+    # comparison, with vI = (xI,n+1 − xI,n)/Δt, which carry the rounding of the f64 product R x_n
+    # into the rates at every step
     wf = [to_f64(q) for q in wfull]
     rf = cayley(wf)
     wsk = skew(wf)
     mat = material(F64, E_REF, NU_REF)
     prm = params(F64, R_REF, R_REF, R_REF)
     rl = rule(5, F64)
-    st = make_state(F64, 1, rl[0], SC_SIG, SC_S31, SC_S23, (0, 0, 0, 0, 0))
-    st0 = st
-    for _ in range(1000):
-        xn1 = [matvec(rf, p) for p in xf]
-        xm = [[(xf[i][k] + xn1[i][k]) / 2 for k in range(3)] for i in range(4)]
-        v = [matvec(wsk, p) for p in xm]  # vI = W xI,n+1/2 / Δt
-        out = element_step(F64, xf, xn1, v, [wf] * 4, 1.0, st, mat, prm, to_f64(RHO), rl)
-        st, xf = out.state, xn1
-    drift_s = max(nrel(st.sig[k], st0.sig[k]) for k in range(5))
-    drift_t = max(rel(st.t, st0.t), rel(st.s31, st0.s31), rel(st.s23, st0.s23))
-    back = max(abs(xf[i][k] - x0[i][k]) for i in range(4) for k in range(3))
+
+    def full_turn(midpoint_velocities):
+        xf = [[float(Fraction(q)) for q in p] for p in REF_NODES]
+        x0 = [p[:] for p in xf]
+        st = st0 = make_state(F64, 1, rl[0], SC_SIG, SC_S31, SC_S23, (0, 0, 0, 0, 0))
+        for _ in range(1000):
+            xn1 = [matvec(rf, p) for p in xf]  # x_{n+1} = R x_n in f64
+            xm = [[(xf[i][k] + xn1[i][k]) / 2 for k in range(3)] for i in range(4)]
+            if midpoint_velocities:
+                v = [matvec(wsk, p) for p in xm]  # vI = W xI,n+1/2 / Δt (shell.md#which-configuration)
+            else:
+                v = [sub(xn1[i], xf[i]) for i in range(4)]  # vI = (xI,n+1 − xI,n)/Δt
+            out = element_step(F64, xf, xn1, v, [wf] * 4, 1.0, st, mat, prm, to_f64(RHO), rl)
+            st, xf = out.state, xn1
+        drift_s = max(nrel(st.sig[k], st0.sig[k]) for k in range(5))
+        drift_t = max(rel(st.t, st0.t), rel(st.s31, st0.s31), rel(st.s23, st0.s23))
+        back = max(abs(xf[i][k] - x0[i][k]) for i in range(4) for k in range(3))
+        return drift_s, drift_t, maxabs(st.q), back
+
+    drift_s, drift_t, q_max, back = full_turn(True)
     check(drift_s <= mpf("1e-9") and drift_t <= mpf("1e-9"), "AC #4: 1000-step turn keeps stresses and thickness within 1e-9 (f64)")
+    alt_s, alt_t, alt_q, _ = full_turn(False)
+    check(alt_s > 10 * drift_s and alt_t > 10 * drift_t,
+          "AC #4: position differences as velocities drift more than 10 times as much as W x_(n+1/2)")
     print("  Plausibility, f64: the reference element prestressed with section 11's stresses, NIP 5, through the")
-    print(f"    full turn about (1, 2, 3)/sqrt(14): stresses drift {float(drift_s):.1e} normwise, t, sigma31, sigma23")
-    print(f"    {float(drift_t):.1e}, |Q| <= {float(maxabs(st.q)):.1e}, and the nodes return within {back:.1e} mm (AC: 1e-9)")
+    print("    full turn about (1, 2, 3)/sqrt(14) with x_(n+1) = R x_n, v_I = W x_I,n+1/2 / dt and omega_I = w/dt")
+    print(f"    (shell.md, Which configuration): stresses drift {float(drift_s):.1e} normwise, t, sigma31, sigma23")
+    print(f"    {float(drift_t):.1e}, |Q| <= {float(q_max):.1e}, and the nodes return within {back:.1e} mm (AC: 1e-9).")
+    print("    With v_I = (x_I,n+1 - x_I,n)/dt instead, which carry the rounding of the f64 product R x_n into the")
+    print(f"    rates at every step, the stresses drift {float(alt_s):.1e}, t, sigma31, sigma23 {float(alt_t):.1e}"
+          f" and |Q| <= {float(alt_q):.1e},")
+    print("    more than 10 times as much")
 
 
 # ---------------------------------------------------------------- 5. identities
