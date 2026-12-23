@@ -5,12 +5,11 @@ status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:07:49Z'
-updated_date: '2026-12-23T06:58:32Z'
+updated_date: '2026-12-23T07:02:49Z'
 labels:
   - tier-a
   - lane-results
   - contract
-  - needs-owner
 milestone: m-1
 dependencies:
   - FS-005
@@ -137,4 +136,6 @@ The M1 forming content, defined in `docs/formats/results.md` (explicit.md#output
 2026-12-23 · Opus 5.5 (orchestrator) · New session: the paused agents are gone. Branch freed; a new implementer-a continues on task/FS-102-results-container with round 1's fix round.
 
 2026-12-23 · Opus 5.5 (orchestrator) · Round 1's fix round (dcad7af..05c5522) and round 2's (4657a44..60c04b0, with ResultsError::Sync) are pushed; 57 tests, CI green. Round 2 approved 05c5522 and round 3 approved 60c04b0, with one Should fix (the doc of Open at container.rs:463), which the implementer fixes. Waiting for the owner's approval of ADR-0010 before the merge.
+
+2026-12-23 · Opus 5.5 (orchestrator) · The owner approved ADR-0010 as written: the container format, the sync after END with ResultsError::Sync, and the four points (END only from finish(); a record that breaks the content rules ends the readable part; f64 times; a damaged length that reaches past the end reads as cut). Next: the implementer's doc fix of Open, the orchestrator sets ADR-0010 Accepted on the branch, a scoped re-review, then the merge.
 <!-- SECTION:NOTES:END -->
