@@ -8,5 +8,11 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+formsim-core = { path = "../formsim-core" }
+formsim-geom = { path = "../formsim-geom" }
+rayon.workspace = true
+thiserror.workspace = true
+
 [lints]
 workspace = true
