@@ -256,5 +256,8 @@ fn corner_jacobians_and_degenerate_elements() {
     not_finite[2].x = f64::NAN;
     assert!(Geometry::new(&not_finite).is_none(), "a NaN coordinate");
     not_finite[2].x = f64::INFINITY;
-    assert!(Geometry::new(&not_finite).is_none(), "an infinite coordinate");
+    assert!(
+        Geometry::new(&not_finite).is_none(),
+        "an infinite coordinate"
+    );
 }

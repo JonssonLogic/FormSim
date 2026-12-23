@@ -155,7 +155,13 @@ fn bending_patch_test() {
         let p = params(nip);
         let (states, _, x_next, elements) = one_step(
             |x| Vec3::new(0.0, 0.0, c * (x.x * x.x + x.x * x.y + x.y * x.y) / 2.0),
-            |x| Vec3::new(c * (x.x + 2.0 * x.y) / 2.0, -c * (2.0 * x.x + x.y) / 2.0, 0.0),
+            |x| {
+                Vec3::new(
+                    c * (x.x + 2.0 * x.y) / 2.0,
+                    -c * (2.0 * x.x + x.y) / 2.0,
+                    0.0,
+                )
+            },
             nip,
         );
         for (e, element) in elements.iter().enumerate() {

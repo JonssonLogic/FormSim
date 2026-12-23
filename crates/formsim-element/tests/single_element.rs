@@ -5,7 +5,7 @@ mod common;
 
 use common::{
     E, NU, OneStep, assert_abs, assert_rel, assert_stress_rel, bh250_material, cayley,
-    elastic_material, params, reference_nodes, rodrigues, stress_state, table_rule,
+    elastic_material, params, reference_nodes, rodrigues, skew, stress_state, table_rule,
 };
 use formsim_core::math::{Mat3, Strain2, Vec3};
 use formsim_element::{ElementStates, resultants};
@@ -73,6 +73,13 @@ fn one_rigid_rotation_leaves_a_stress_free_element_stress_free() {
 /// hourglass resultants and thickness within 1e-9 relative, and its forces at x_{n+1} turn
 /// with it. Evaluated at x_{n+1}, the rates would stretch it by about Δθ²/2 = 2e-5 per step;
 /// evaluated at the midpoint, the forces would lag by half a step's rotation.
+///
+/// The velocities are those of shell.md's rigid-rotation test ("Which configuration"),
+/// vI = (W xI,n+1/2 + (I − W/2) d)/Δt with x_{n+1} = R x_n + d: rigid about the midpoint
+/// configuration to the rounding. Velocities taken as (x_{n+1} − x_n)/Δt would carry the
+/// rounding of R instead, whose departure from orthogonality, about 2e-16 per step, compounds
+/// into a stretch of about 4e-14 over the 1000 steps: a real strain, which moves σ23 by about
+/// 1e-9 of its 5 MPa.
 #[test]
 fn prestressed_element_rotated_through_two_pi_keeps_its_state() {
     let material = elastic_material(E, NU);
@@ -109,11 +116,17 @@ fn prestressed_element_rotated_through_two_pi_keeps_its_state() {
     let w = Vec3::new(0.3, -0.2, 0.5).normalize() * (2.0 * (angle / 2.0).tan());
     let r = cayley(w);
     let d = Vec3::new(0.01, -0.02, 0.005);
+    // x_{n+1} − x_n = W x_{n+1/2} + (I − W/2) d for the Cayley R.
+    let w_skew = skew(w);
+    let translation = d - w_skew * d * 0.5;
     let mut x = x0;
     let mut turned = Mat3::identity();
     for n in 0..steps {
         let x_next = x.map(|xi| r * xi + d);
-        let v: [Vec3; 4] = std::array::from_fn(|i| (x_next[i] - x[i]) / dt);
+        let v: [Vec3; 4] = std::array::from_fn(|i| {
+            let mid = (x[i] + x_next[i]) * 0.5;
+            (w_skew * mid + translation) / dt
+        });
         let outputs = OneStep {
             x_n: x,
             x_next,
@@ -144,7 +157,12 @@ fn prestressed_element_rotated_through_two_pi_keeps_its_state() {
     );
 
     for (k, (point, start)) in states.points().iter().zip(initial.points()).enumerate() {
-        assert_stress_rel(&point.stress, &start.stress, 1e-9, &format!("σ at point {k}"));
+        assert_stress_rel(
+            &point.stress,
+            &start.stress,
+            1e-9,
+            &format!("σ at point {k}"),
+        );
         assert_eq!(point.eps_p, 0.0, "no plastic strain");
     }
     for (a, b) in states.transverse_shear()[0]
@@ -183,10 +201,25 @@ fn bending_moment_has_shell_md_sign_and_integration() {
         let m11 = -E * t * t * t * kappa / (12.0 * (1.0 - NU * NU));
         let what = format!("NIP {nip}");
         assert_rel(r.moment.s11, m11, 1e-12, &format!("{what}: m̂11"));
-        assert_rel(r.moment.s22, NU * m11, 1e-12, &format!("{what}: m̂22 = ν m̂11"));
-        assert_abs(r.moment.s12, 0.0, 1e-12 * m11.abs(), &format!("{what}: m̂12"));
+        assert_rel(
+            r.moment.s22,
+            NU * m11,
+            1e-12,
+            &format!("{what}: m̂22 = ν m̂11"),
+        );
+        assert_abs(
+            r.moment.s12,
+            0.0,
+            1e-12 * m11.abs(),
+            &format!("{what}: m̂12"),
+        );
         for f in [r.membrane.s11, r.membrane.s22, r.membrane.s12] {
-            assert_abs(f, 0.0, 1e-12 * m11.abs(), &format!("{what}: f̂ of pure bending"));
+            assert_abs(
+                f,
+                0.0,
+                1e-12 * m11.abs(),
+                &format!("{what}: f̂ of pure bending"),
+            );
         }
         // The top surface (ζ > 0) is stretched by a positive κ11.
         let top = states.points()[nip - 1].stress.s11;
@@ -255,16 +288,37 @@ fn single_element_matches_the_material_point() {
 
             // Node 2 (index 1) at (1, −1): f̂x = (a/2) f̂11 and m̂y = −(a/2) m̂11, with the
             // resultants of tn+1 (shell.md, "Nodal forces").
-            let f11: f64 = (0..nip).map(|k| w[k] * reference[k].stress.s11).sum::<f64>() * t / 2.0;
-            let m11: f64 =
-                -(0..nip).map(|k| w[k] * zeta[k] * reference[k].stress.s11).sum::<f64>() * t * t
-                    / 4.0;
+            let f11: f64 = (0..nip)
+                .map(|k| w[k] * reference[k].stress.s11)
+                .sum::<f64>()
+                * t
+                / 2.0;
+            let m11: f64 = -(0..nip)
+                .map(|k| w[k] * zeta[k] * reference[k].stress.s11)
+                .sum::<f64>()
+                * t
+                * t
+                / 4.0;
             let slot = outputs.forces()[1];
-            assert_rel(slot[0], a / 2.0 * f11, 1e-12, &format!("{what}: fx at node 2"));
-            assert_rel(slot[4], -a / 2.0 * m11, 1e-12, &format!("{what}: my at node 2"));
+            assert_rel(
+                slot[0],
+                a / 2.0 * f11,
+                1e-12,
+                &format!("{what}: fx at node 2"),
+            );
+            assert_rel(
+                slot[4],
+                -a / 2.0 * m11,
+                1e-12,
+                &format!("{what}: my at node 2"),
+            );
         }
         let outer = &reference[nip - 1];
-        assert!(outer.eps_p > 0.05, "NIP {nip}: the top yields ({})", outer.eps_p);
+        assert!(
+            outer.eps_p > 0.05,
+            "NIP {nip}: the top yields ({})",
+            outer.eps_p
+        );
         assert!(t < 0.98 * t0, "NIP {nip}: the sheet thins ({t})");
     }
 }

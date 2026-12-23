@@ -39,7 +39,13 @@ fn bits(states: &ElementStates, outputs: &[StepOutputs]) -> Vec<u64> {
         let s = point.stress;
         all.extend([s.s11, s.s22, s.s12, point.eps_p].map(f64::to_bits));
     }
-    all.extend(states.transverse_shear().iter().flatten().map(|x| x.to_bits()));
+    all.extend(
+        states
+            .transverse_shear()
+            .iter()
+            .flatten()
+            .map(|x| x.to_bits()),
+    );
     all.extend(states.hourglass().iter().flatten().map(|x| x.to_bits()));
     for o in outputs {
         all.extend(o.forces().iter().flatten().map(|x| x.to_bits()));

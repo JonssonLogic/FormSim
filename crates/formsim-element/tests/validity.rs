@@ -124,7 +124,11 @@ fn invalid_elements_fail_and_the_lowest_is_reported() {
                 corner,
                 jacobian,
             }) => {
-                assert_eq!(element, ElemId(29), "{threads} threads: the inverted element");
+                assert_eq!(
+                    element,
+                    ElemId(29),
+                    "{threads} threads: the inverted element"
+                );
                 assert_eq!(corner, 0, "{threads} threads: node 1's corner");
                 assert_rel(jacobian, -1.0, 1e-12, "J1 of the inverted element");
             }

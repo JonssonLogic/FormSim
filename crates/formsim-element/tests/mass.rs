@@ -48,7 +48,12 @@ fn lumped_mass_gives_each_node_a_quarter() {
     assert_eq!((mass.len(), inertia.len()), (4, 4));
     for i in 0..4 {
         assert_rel(mass[i], MASS / 4.0, 1e-12, &format!("mass of node {i}"));
-        assert_rel(inertia[i], INERTIA / 4.0, 1e-12, &format!("inertia of node {i}"));
+        assert_rel(
+            inertia[i],
+            INERTIA / 4.0,
+            1e-12,
+            &format!("inertia of node {i}"),
+        );
     }
 
     // Two unit squares side by side, t0 = 0.5: A0/8 = 0.125 > t0²/12, and nodes 1 and 4
@@ -67,8 +72,18 @@ fn lumped_mass_gives_each_node_a_quarter() {
     let me = RHO * 0.5 * 1.0;
     let ie = 0.125 * me;
     for (n, count) in [1.0, 2.0, 1.0, 1.0, 2.0, 1.0, 0.0].into_iter().enumerate() {
-        assert_rel(mass[n], count * me / 4.0, 1e-15, &format!("mass of node {n}"));
-        assert_rel(inertia[n], count * ie / 4.0, 1e-15, &format!("inertia of node {n}"));
+        assert_rel(
+            mass[n],
+            count * me / 4.0,
+            1e-15,
+            &format!("mass of node {n}"),
+        );
+        assert_rel(
+            inertia[n],
+            count * ie / 4.0,
+            1e-15,
+            &format!("inertia of node {n}"),
+        );
     }
 }
 

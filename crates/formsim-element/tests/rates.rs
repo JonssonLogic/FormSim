@@ -122,7 +122,10 @@ fn cayley_rotations_at_the_midpoint_have_no_strain_increments() {
         let wrong = strain_rates(&end, &v_end, &omega_end);
         if w.norm() > 0.1 {
             let stretch = (wrong.membrane.e11 * dt).abs() + (wrong.membrane.e22 * dt).abs();
-            assert!(stretch > 1e-3, "{what}: x_{{n+1}} gives the stretch {stretch:e}");
+            assert!(
+                stretch > 1e-3,
+                "{what}: x_{{n+1}} gives the stretch {stretch:e}"
+            );
         }
     }
 }
@@ -159,6 +162,16 @@ fn velocity_strains_have_shell_md_signs() {
     // Transverse shear: v̂z = 0.6 x − 0.9 y and a uniform θ = (0.05, −0.02, 0).
     let v = x.map(|p| Vec3::new(0.0, 0.0, 0.6 * p.x - 0.9 * p.y));
     let r = strain_rates(&g, &v, &[Vec3::new(0.05, -0.02, 0.0); 4]);
-    assert_abs(r.transverse_shear[0], -0.9 - 0.05, 1e-15, "γ̇23 = B2 v̂z − mean θ̂x");
-    assert_abs(r.transverse_shear[1], 0.6 - 0.02, 1e-15, "γ̇31 = B1 v̂z + mean θ̂y");
+    assert_abs(
+        r.transverse_shear[0],
+        -0.9 - 0.05,
+        1e-15,
+        "γ̇23 = B2 v̂z − mean θ̂x",
+    );
+    assert_abs(
+        r.transverse_shear[1],
+        0.6 - 0.02,
+        1e-15,
+        "γ̇31 = B1 v̂z + mean θ̂y",
+    );
 }

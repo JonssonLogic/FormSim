@@ -13,9 +13,7 @@ use formsim_core::id::NodeId;
 use formsim_core::math::{Mat3, Stress2, Vec3};
 use formsim_material::{Elastic, Hardening, HardeningTable, PointState, VonMises};
 
-use formsim_element::{
-    ElementError, ElementStates, Kinematics, ShellParams, StepOutputs, step,
-};
+use formsim_element::{ElementError, ElementStates, Kinematics, ShellParams, StepOutputs, step};
 
 /// E of the course steel and of shell.md's reference values, in MPa.
 pub const E: f64 = 207_000.0;

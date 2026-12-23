@@ -76,7 +76,12 @@ fn hourglass_forces_are_in_equilibrium_and_conjugate_to_the_rates() {
             let omega = random_vectors(&mut rng);
             let q_dot = hourglass_rates(&g, &v, &omega);
             let expected: f64 = q.iter().zip(&q_dot).map(|(a, b)| a * b).sum();
-            assert_rel(power(&f, &v, &omega), expected, 1e-12, "hourglass power = Q · q̇");
+            assert_rel(
+                power(&f, &v, &omega),
+                expected,
+                1e-12,
+                "hourglass power = Q · q̇",
+            );
         }
     }
 }
@@ -93,8 +98,18 @@ fn hourglass_forces_follow_their_definitions() {
         assert_abs(f[i][0], tau[i] * q[0], 1e-15, "f̂x = τ Qᴹx");
         assert_abs(f[i][1], tau[i] * q[1], 1e-15, "f̂y = τ Qᴹy");
         assert_abs(f[i][2], tau[i] * q[4], 1e-15, "f̂z = τ Qᵂ");
-        assert_abs(f[i][3], tau[i] * q[2] + zw * q[1], 1e-15, "m̂x = τ Qᴮx + zw Qᴹy");
-        assert_abs(f[i][4], tau[i] * q[3] - zw * q[0], 1e-15, "m̂y = τ Qᴮy − zw Qᴹx");
+        assert_abs(
+            f[i][3],
+            tau[i] * q[2] + zw * q[1],
+            1e-15,
+            "m̂x = τ Qᴮx + zw Qᴹy",
+        );
+        assert_abs(
+            f[i][4],
+            tau[i] * q[3] - zw * q[0],
+            1e-15,
+            "m̂y = τ Qᴮy − zw Qᴹx",
+        );
         assert_eq!(f[i][5], 0.0, "no drilling moment");
     }
 }
@@ -177,9 +192,24 @@ fn resultants_integrate_through_the_thickness() {
         assert_rel(r.membrane.s11, t * a.s11, 1e-14, &format!("{what}: f̂11"));
         assert_rel(r.membrane.s22, t * a.s22, 1e-14, &format!("{what}: f̂22"));
         assert_rel(r.membrane.s12, t * a.s12, 1e-14, &format!("{what}: f̂12"));
-        assert_rel(r.moment.s11, -t * t * b.s11 / 6.0, 1e-14, &format!("{what}: m̂11"));
-        assert_rel(r.moment.s22, -t * t * b.s22 / 6.0, 1e-14, &format!("{what}: m̂22"));
-        assert_rel(r.moment.s12, -t * t * b.s12 / 6.0, 1e-14, &format!("{what}: m̂12"));
+        assert_rel(
+            r.moment.s11,
+            -t * t * b.s11 / 6.0,
+            1e-14,
+            &format!("{what}: m̂11"),
+        );
+        assert_rel(
+            r.moment.s22,
+            -t * t * b.s22 / 6.0,
+            1e-14,
+            &format!("{what}: m̂22"),
+        );
+        assert_rel(
+            r.moment.s12,
+            -t * t * b.s12 / 6.0,
+            1e-14,
+            &format!("{what}: m̂12"),
+        );
         assert_rel(r.shear[0], t * 7.0, 1e-15, &format!("{what}: f̂23 = t σ23"));
         assert_rel(r.shear[1], t * -3.0, 1e-15, &format!("{what}: f̂31 = t σ31"));
     }

@@ -8,9 +8,9 @@ use rayon::prelude::*;
 
 use crate::state::StateParts;
 use crate::{
-    ElementError, ElementStates, Geometry, HourglassConstants, MAX_NIP, NodalForces,
-    ShellParams, characteristic_length, hourglass_forces, hourglass_rates, internal_forces,
-    resultants, strain_rates, wave_speed,
+    ElementError, ElementStates, Geometry, HourglassConstants, MAX_NIP, NodalForces, ShellParams,
+    characteristic_length, hourglass_forces, hourglass_rates, internal_forces, resultants,
+    strain_rates, wave_speed,
 };
 
 /// The nodal kinematics of one step n → n+1 of the time loop (explicit.md, "Central
@@ -157,8 +157,18 @@ pub fn step(
     }
     check_nodes(elements, n_nodes);
     let n = elements.len();
-    assert_eq!(states.len(), n, "step: states for {} elements", states.len());
-    assert_eq!(outputs.len(), n, "step: outputs for {} elements", outputs.len());
+    assert_eq!(
+        states.len(),
+        n,
+        "step: states for {} elements",
+        states.len()
+    );
+    assert_eq!(
+        outputs.len(),
+        n,
+        "step: outputs for {} elements",
+        outputs.len()
+    );
     assert_eq!(
         states.nip(),
         params.nip(),
@@ -328,8 +338,8 @@ fn element_step(
         .corner_jacobians()
         .into_iter()
         .enumerate()
-        // NaN fails `>`, so a corner Jacobian that is not finite fails too.
-        .find(|&(_, jacobian)| !(jacobian > 0.0))
+        // A NaN or an infinite corner Jacobian fails too.
+        .find(|&(_, jacobian)| jacobian <= 0.0 || !jacobian.is_finite())
     {
         return Err(Failure::InvalidCorner { corner, jacobian });
     }
@@ -351,11 +361,7 @@ fn element_step(
     let mut d_eps33 = 0.0;
     let mut beyond_table = false;
     let half_t = 0.5 * t_n;
-    let layers = state
-        .points
-        .iter()
-        .zip(rule.points())
-        .zip(rule.weights());
+    let layers = state.points.iter().zip(rule.points()).zip(rule.weights());
     for (k, ((point, &zeta), &weight)) in layers.enumerate() {
         let z = zeta * half_t;
         let d_eps = Strain2 {
