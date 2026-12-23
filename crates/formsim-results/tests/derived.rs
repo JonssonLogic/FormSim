@@ -219,3 +219,90 @@ fn the_derived_variables_take_the_readers_views_as_they_are() {
     nodal_mean(mesh.elements, &areas, &thinned, &mut at_nodes);
     assert_eq!(at_nodes, [thinned[0]; 4]);
 }
+
+#[test]
+fn each_state_brings_the_mesh_of_its_epoch() {
+    // Epoch 0: one 3 × 2 mm element, 2.5 mm thick. Epoch 1, after a refinement: two elements
+    // of 1.5 × 2 mm, 2 mm thick, thinned to 1.5 and 1.75 mm.
+    //
+    //   3 --- 4 --- 5
+    //   |  0  |  1  |
+    //   0 --- 1 --- 2
+    let coarse = vec![
+        [0.0, 0.0, 0.0],
+        [3.0, 0.0, 0.0],
+        [3.0, 2.0, 0.0],
+        [0.0, 2.0, 0.0],
+    ];
+    let fine = vec![
+        [0.0, 0.0, 0.0],
+        [1.5, 0.0, 0.0],
+        [3.0, 0.0, 0.0],
+        [0.0, 2.0, 0.0],
+        [1.5, 2.0, 0.0],
+        [3.0, 2.0, 0.0],
+    ];
+    let state = |nodes: &Vec<[f32; 3]>, thickness: Vec<f32>| StateRecord {
+        time: 0.0,
+        nodes: nodes.clone(),
+        stress: vec![[0.0; 3]; thickness.len()],
+        plastic_strain: vec![0.0; thickness.len()],
+        transverse_shear: vec![[0.0; 2]; thickness.len()],
+        thickness,
+        tool_positions: Vec::new(),
+    };
+    let buffer = SharedBuffer::default();
+    let mut writer =
+        ResultsWriter::from_writer(buffer.clone(), Header::RESULTS, 4).expect("it starts");
+    writer
+        .write_operation(OperationRecord {
+            kind: OperationKind::FORMING,
+            tools: Vec::new(),
+        })
+        .expect("operation");
+    writer
+        .write_mesh(MeshRecord {
+            integration_points: 1,
+            nodes: coarse.clone(),
+            elements: vec![[0, 1, 2, 3]],
+            initial_thickness: vec![2.5],
+        })
+        .expect("epoch 0");
+    writer
+        .write_state(state(&coarse, vec![2.25]))
+        .expect("state 0");
+    writer
+        .write_mesh(MeshRecord {
+            integration_points: 1,
+            nodes: fine.clone(),
+            elements: vec![[0, 1, 4, 3], [1, 2, 5, 4]],
+            initial_thickness: vec![2.0, 2.0],
+        })
+        .expect("epoch 1");
+    writer
+        .write_state(state(&fine, vec![1.5, 1.75]))
+        .expect("state 1");
+    writer.finish().expect("the writer finishes");
+    let results = Results::open(&file_with("two-epochs.fsres", &buffer.bytes())).expect("it opens");
+
+    let first = results.state(0).expect("state 0");
+    let second = results.state(1).expect("state 1");
+    assert_eq!((first.mesh.index, second.mesh.index), (0, 1));
+    assert_eq!(
+        results.mesh().expect("the first mesh").initial_thickness,
+        [2.5],
+        "Results::mesh() is epoch 0's, which does not fit state 1"
+    );
+    // State 1's own mesh fits it: (2 − 1.5)/2 and (2 − 1.75)/2; areas 3; the shared nodes 1
+    // and 4 get (3 · 0.25 + 3 · 0.125)/6 = 0.1875.
+    let mesh = second.mesh;
+    let mut thinned = [f32::NAN; 2];
+    thinning(mesh.initial_thickness, second.thickness, &mut thinned);
+    assert_eq!(thinned, [0.25, 0.125]);
+    let mut areas = [f32::NAN; 2];
+    element_areas(second.nodes, mesh.elements, &mut areas);
+    assert_eq!(areas, [3.0, 3.0]);
+    let mut at_nodes = [f32::NAN; 6];
+    nodal_mean(mesh.elements, &areas, &thinned, &mut at_nodes);
+    assert_eq!(at_nodes, [0.25, 0.1875, 0.125, 0.25, 0.1875, 0.125]);
+}

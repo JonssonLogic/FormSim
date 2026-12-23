@@ -40,7 +40,7 @@ fn a_mesh_5_states_and_100_history_rows_read_back_bit_for_bit_as_slices_of_the_m
     assert_eq!(results.n_states(), 5);
     for (k, expected) in sample.states.iter().enumerate() {
         let state = results.state(k).expect("every state written reads back");
-        assert_eq!(state.epoch, 0);
+        assert_eq!(state.mesh.index, 0);
         assert_state(&state, expected, map, &format!("state {k}"));
     }
 

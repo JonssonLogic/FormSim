@@ -4,8 +4,10 @@
 //!
 //! The functions take the slices that [`Results`](crate::Results) views in its memory map, so
 //! nothing is copied on the way in. They compute in f64 and store f32, as the results are
-//! stored (ADR-0005). Each panics if its slices do not fit together; slices from one state and
-//! its mesh always fit.
+//! stored (ADR-0005). Each panics if its slices do not fit together. A state and its own mesh,
+//! [`StateView::mesh`](crate::StateView::mesh), always fit: in a file of several mesh epochs,
+//! [`Results::mesh`](crate::Results::mesh) is the first epoch's mesh, which fits only the
+//! states of that epoch.
 
 /// The thinning (t0 − t)/t0 of each element: positive where the sheet got thinner, negative
 /// where it got thicker (ADR-0005).

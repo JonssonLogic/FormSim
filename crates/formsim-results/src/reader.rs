@@ -78,14 +78,16 @@ pub struct MeshView<'a> {
 
 /// A state: the blank and the tools at one time, on the mesh of its epoch.
 ///
-/// Integration-point arrays are element-major: point k of element e is entry e·NIP + k, from
-/// the bottom (ζ = −1) to the top (ζ = +1) of the shell.
+/// Integration-point arrays are element-major: point k of element e is entry e·NIP + k, and
+/// the points of an element are in ascending ζ, the thickness coordinate that is −1 at the
+/// bottom of the shell and +1 at its top.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct StateView<'a> {
-    /// The index of the mesh epoch that the state belongs to; [`Results::epoch`] gives its
-    /// mesh and operation.
-    pub epoch: usize,
+    /// The mesh of the state's epoch, with its operation: the mesh that the state's arrays
+    /// fit, and the one to pass to the [`derived`](crate::derived) functions with them.
+    /// `mesh.index` is the epoch.
+    pub mesh: MeshView<'a>,
     /// The time, in s.
     pub time: f64,
     /// The nodes' coordinates, in mm, one per node of the mesh.
@@ -205,7 +207,7 @@ impl Results {
         let entry = self.index.states.get(index)?;
         let record = self.container.record(entry.record)?;
         Some(StateView {
-            epoch: entry.epoch,
+            mesh: self.epoch(entry.epoch)?,
             time: *record.array::<f64>(0)?.first()?,
             nodes: record.items(1)?,
             thickness: record.array(2)?,
@@ -217,7 +219,8 @@ impl Results {
     }
 
     /// The mesh of the first epoch, with its operation's tools; None if the file has no mesh
-    /// (a run that stopped before it wrote one).
+    /// (a run that stopped before it wrote one). It fits the states of the first epoch only:
+    /// in a file of several epochs, a state's own mesh is [`StateView::mesh`].
     pub fn mesh(&self) -> Option<MeshView<'_>> {
         self.epoch(0)
     }

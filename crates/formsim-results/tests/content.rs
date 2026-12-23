@@ -156,7 +156,12 @@ fn the_m1_forming_content_reads_back_field_by_field() {
     // The state, field by field.
     assert_eq!(results.n_states(), 1);
     let view = results.state(0).expect("the state");
-    assert_eq!(view.epoch, 0);
+    assert_eq!(view.mesh.index, 0);
+    assert_eq!(
+        view.mesh.nodes,
+        mesh.nodes.as_slice(),
+        "the state's own mesh"
+    );
     assert_eq!(view.time, 0.0125);
     assert_eq!(view.nodes, state.nodes.as_slice());
     assert_eq!(view.thickness, state.thickness.as_slice());
@@ -259,7 +264,7 @@ fn several_operations_and_mesh_epochs_keep_their_states_and_rows_apart() {
     assert_eq!(results.n_epochs(), 3);
     assert_eq!(results.n_states(), 4);
     let epochs: Vec<usize> = (0..4)
-        .map(|k| results.state(k).expect("state").epoch)
+        .map(|k| results.state(k).expect("state").mesh.index)
         .collect();
     assert_eq!(epochs, [0, 1, 1, 2]);
     let times: Vec<f64> = (0..4)
