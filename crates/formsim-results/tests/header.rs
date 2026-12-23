@@ -1,5 +1,6 @@
 //! Files that are not FormSim results (AC #4): a wrong magic string, an unknown format
-//! version, another content kind, and files too short to tell.
+//! version, another content kind, files too short to tell, and files that cannot be opened or
+//! mapped.
 
 mod common;
 
@@ -165,6 +166,26 @@ fn a_file_that_cannot_be_mapped_gives_a_map_error_by_path_and_by_handle() {
     assert_eq!(named, Some(&folder), "{error:?}");
     let message = error.to_string();
     assert!(message.contains("a-folder.fsres"), "{message}");
+    assert!(message.contains("not a folder"), "{message}");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_device_opens_but_cannot_be_mapped_and_the_map_error_names_it() {
+    // On Windows, the device NUL opens like a file, but cannot be mapped ("Incorrect
+    // function."). A folder does not open there, so this is the case that reaches the map by
+    // path on Windows.
+    let nul = std::path::Path::new("NUL");
+    let error = Results::open(nul).expect_err("NUL cannot be mapped");
+    assert!(
+        matches!(&error, ResultsError::Map { path: Some(path), .. } if path == nul),
+        "{error:?}"
+    );
+    let message = error.to_string();
+    assert!(
+        message.starts_with("cannot map NUL into memory: "),
+        "{message}"
+    );
     assert!(message.contains("not a folder"), "{message}");
 }
 
