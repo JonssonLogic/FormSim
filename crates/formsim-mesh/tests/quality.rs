@@ -3,10 +3,10 @@
 
 mod common;
 
-use common::{assert_rel, separate_elements};
+use common::{assert_abs, assert_rel, separate_elements};
 use formsim_core::id::ElemId;
 use formsim_core::math::Vec3;
-use formsim_mesh::{QuadMesh, quality};
+use formsim_mesh::{Extremes, QuadMesh, QualityReport, quality};
 
 /// The unit square at x = dx, counterclockwise about +Z.
 fn square(dx: f64) -> [[f64; 3]; 4] {
@@ -18,10 +18,39 @@ fn square(dx: f64) -> [[f64; 3]; 4] {
     ]
 }
 
+/// Corner 3 at (7, 0.5) is reflex: J3 = −1, the others 4, 1 and 2.
+const NON_CONVEX: [[f64; 3]; 4] = [
+    [6.0, 0.0, 0.0],
+    [8.0, 0.0, 0.0],
+    [7.0, 0.5, 0.0],
+    [6.0, 2.0, 0.0],
+];
+
+/// Angles 90°, 107.1°, 60.8° and 102.1°; Jacobians 1, 1.3, 1.7 and 1.4; edges 1, √1.85,
+/// √2.05 and 1.
+const DISTORTED: [[f64; 3]; 4] = [
+    [2.0, 0.0, 0.0],
+    [3.0, 0.0, 0.0],
+    [3.4, 1.3, 0.0],
+    [2.0, 1.0, 0.0],
+];
+
+/// The element `corners` renumbered to start at its corner k + 1.
+fn renumbered(corners: [[f64; 3]; 4], k: usize) -> [[f64; 3]; 4] {
+    std::array::from_fn(|i| corners[(i + k) % 4])
+}
+
+/// The report of one element alone, with h = 0.8.
+fn report_of(corners: [[f64; 3]; 4]) -> QualityReport {
+    quality(&separate_elements(&[corners]), Vec3::z(), 0.8).expect("a mesh with elements")
+}
+
 /// Criterion 8: a clockwise element (every corner Jacobian negative), a non-convex element
 /// (one reflex corner, though its area is positive), an element with a corner Jacobian of
 /// exactly 0 (three corners on a line) and an element with a NaN coordinate (NaN Jacobians)
-/// are invalid; the square is not.
+/// are invalid; the square is not. Alone, they have the Jacobian ratios min JI / max |JI| of
+/// 1, −1, −1/4, 0 and NaN. The clockwise element's corner angles are 90°: the angles are
+/// unsigned.
 #[test]
 #[ignore = "FS-103"]
 fn clockwise_non_convex_flat_and_nan_corners_are_invalid() {
@@ -31,14 +60,7 @@ fn clockwise_non_convex_flat_and_nan_corners_are_invalid() {
         [4.0, 1.0, 0.0],
         [4.0, 0.0, 0.0],
     ];
-    // Corner 3 at (7, 0.5) is reflex: J3 = −1, the others 4, 1 and 2.
-    let non_convex = [
-        [6.0, 0.0, 0.0],
-        [8.0, 0.0, 0.0],
-        [7.0, 0.5, 0.0],
-        [6.0, 2.0, 0.0],
-    ];
-    // Corners 1, 2 and 3 on the x axis: J2 = 0 exactly.
+    // Corners 1, 2 and 3 on the x axis: J2 = 0 exactly; J1, J3 and J4 are 1, 1 and 2.
     let flat = [
         [10.0, 0.0, 0.0],
         [11.0, 0.0, 0.0],
@@ -52,20 +74,79 @@ fn clockwise_non_convex_flat_and_nan_corners_are_invalid() {
         [15.0, f64::NAN, 0.0],
         [14.0, 1.0, 0.0],
     ];
-    let mesh = separate_elements(&[square(0.0), clockwise, non_convex, flat, nan]);
+    let elements = [square(0.0), clockwise, NON_CONVEX, flat, nan];
+    let mesh = separate_elements(&elements);
     let report = quality(&mesh, Vec3::z(), 1.0).expect("a mesh with elements");
     assert_eq!(report.invalid_elements, 4);
-    for (element, corners) in [square(0.0), clockwise, non_convex, flat, nan]
-        .into_iter()
-        .enumerate()
-    {
-        let one = separate_elements(&[corners]);
-        let report = quality(&one, Vec3::z(), 1.0).expect("a mesh with elements");
+    let ratios = [1.0, -1.0, -0.25, 0.0, f64::NAN];
+    for (element, (corners, ratio)) in elements.into_iter().zip(ratios).enumerate() {
+        let report = report_of(corners);
         assert_eq!(
             report.invalid_elements,
             usize::from(element != 0),
             "element {element} alone"
         );
+        let what = format!("the Jacobian ratio of element {element} alone");
+        if ratio.is_nan() {
+            assert!(report.jacobian_ratio.min.is_nan(), "{what}: {report:?}");
+        } else {
+            assert_abs(report.jacobian_ratio.min, ratio, 1e-12, &what);
+        }
+    }
+    let angles = report_of(clockwise).corner_angle_deg;
+    assert_abs(
+        angles.min,
+        90.0,
+        1e-12,
+        "the clockwise element's smallest angle",
+    );
+    assert_abs(
+        angles.max,
+        90.0,
+        1e-12,
+        "the clockwise element's largest angle",
+    );
+}
+
+/// Criterion 8: every corner counts. Renumbered to start at each of its four corners, the
+/// non-convex element has its reflex corner at corners 3, 2, 1 and 4 in turn, and each time
+/// it is invalid, with the Jacobian ratio −1/4. The distorted element's metrics do not depend
+/// on the corner it starts at; at k = 3 its smallest angle is at corner 4.
+#[test]
+#[ignore = "FS-103"]
+fn every_corner_counts() {
+    for k in 0..4 {
+        let report = report_of(renumbered(NON_CONVEX, k));
+        assert_eq!(report.invalid_elements, 1, "starting at corner {}", k + 1);
+        assert_abs(
+            report.jacobian_ratio.min,
+            -0.25,
+            1e-12,
+            &format!("the Jacobian ratio starting at corner {}", k + 1),
+        );
+    }
+    let first = report_of(DISTORTED);
+    let metrics = |report: &QualityReport| -> [Extremes; 5] {
+        [
+            report.corner_angle_deg,
+            report.jacobian_ratio,
+            report.aspect_ratio,
+            report.size_ratio,
+            report.warpage_deg,
+        ]
+    };
+    for k in 1..4 {
+        let report = report_of(renumbered(DISTORTED, k));
+        for (metric, (got, want)) in metrics(&report)
+            .into_iter()
+            .zip(metrics(&first))
+            .enumerate()
+        {
+            let what = format!("metric {metric} starting at corner {}", k + 1);
+            assert_abs(got.min, want.min, 1e-12 * want.min.abs().max(1.0), &what);
+            assert_abs(got.max, want.max, 1e-12 * want.max.abs().max(1.0), &what);
+        }
+        assert_eq!(report.invalid_elements, 0);
     }
 }
 
@@ -77,6 +158,7 @@ fn the_jacobians_are_taken_about_the_normal() {
     let mesh = separate_elements(&[square(0.0)]);
     let report = quality(&mesh, -Vec3::z(), 1.0).expect("a mesh with elements");
     assert_eq!(report.invalid_elements, 1);
+    assert_abs(report.jacobian_ratio.min, -1.0, 1e-12, "about −Z");
 }
 
 /// Criterion 8: the warpage is the larger angle of the two triangle pairs. Lifting corner 3 by
@@ -121,6 +203,24 @@ fn the_warpage_is_the_larger_angle_of_the_two_triangle_pairs() {
     assert_eq!(report.warpage_deg.max_element, ElemId::new(0));
 }
 
+/// The warpage keeps its digits when it is small: the unit square with corner 3 lifted by
+/// δ = 1e-9 has the warpage atan(δ√(2 + δ²)) = 8.102846845413957e-8°. There the cosine of the
+/// angle between the normals rounds to 1, so `acos` gives 0.
+#[test]
+#[ignore = "FS-103"]
+fn a_small_warpage_keeps_its_digits() {
+    let delta = 1e-9;
+    let lifted = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [1.0, 1.0, delta],
+        [0.0, 1.0, 0.0],
+    ];
+    let report = quality(&separate_elements(&[lifted]), Vec3::z(), 1.0).expect("an element");
+    let expected = (delta * (2.0 + delta * delta).sqrt()).atan().to_degrees();
+    assert_rel(report.warpage_deg.max, expected, 1e-9, "the small warpage");
+}
+
 /// The metrics of one planar element, computed here with mesh.md's definitions and `acos`:
 /// (min angle, max angle, Jacobian ratio, aspect ratio, mean edge length).
 fn reference_metrics(corners: [[f64; 3]; 4]) -> (f64, f64, f64, f64, f64) {
@@ -137,12 +237,13 @@ fn reference_metrics(corners: [[f64; 3]; 4]) -> (f64, f64, f64, f64, f64) {
         jacobians.push(a.cross(&b).z);
     }
     let lengths: Vec<f64> = e.iter().map(|v| v.norm()).collect();
+    let magnitudes: Vec<f64> = jacobians.iter().map(|j| j.abs()).collect();
     let max = |v: &[f64]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let min = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
     (
         min(&angles),
         max(&angles),
-        min(&jacobians) / max(&jacobians),
+        min(&jacobians) / max(&magnitudes),
         max(&lengths) / min(&lengths),
         lengths.iter().sum::<f64>() / 4.0,
     )
@@ -155,19 +256,11 @@ fn reference_metrics(corners: [[f64; 3]; 4]) -> (f64, f64, f64, f64, f64) {
 #[test]
 #[ignore = "FS-103"]
 fn a_distorted_element_is_reported_where_it_is() {
-    // Angles 90°, 107.1°, 60.8° and 102.1°; Jacobians 1, 1.3, 1.7 and 1.4; edges 1, √1.85,
-    // √2.05 and 1.
-    let distorted = [
-        [2.0, 0.0, 0.0],
-        [3.0, 0.0, 0.0],
-        [3.4, 1.3, 0.0],
-        [2.0, 1.0, 0.0],
-    ];
     let h = 0.8;
-    let mesh = separate_elements(&[square(0.0), distorted, square(4.0)]);
+    let mesh = separate_elements(&[square(0.0), DISTORTED, square(4.0)]);
     let report = quality(&mesh, Vec3::z(), h).expect("a mesh with elements");
     let (min_angle, max_angle, jacobian_ratio, aspect_ratio, mean_edge) =
-        reference_metrics(distorted);
+        reference_metrics(DISTORTED);
 
     let angle = report.corner_angle_deg;
     assert_rel(angle.min, min_angle, 1e-12, "min angle");
@@ -222,6 +315,76 @@ fn a_small_corner_angle_keeps_its_digits() {
         "the large angle",
     );
     assert_eq!(report.invalid_elements, 0, "the parallelogram is valid");
+}
+
+/// A NaN is the worst value of a metric: it replaces a minimum or a maximum that is not NaN
+/// and is never replaced, so both extremes name the lowest element with a NaN.
+///
+/// - An element collapsed onto a line, (2, 0) to (5, 0), has no NaN coordinate, but its
+///   Jacobian ratio is 0/0. Its angles are 0° and 180°.
+/// - An element with a NaN coordinate has NaN in every metric, and a second such element
+///   after it does not take its place.
+#[test]
+#[ignore = "FS-103"]
+fn a_nan_metric_is_the_worst_value() {
+    let collapsed = [
+        [2.0, 0.0, 0.0],
+        [3.0, 0.0, 0.0],
+        [4.0, 0.0, 0.0],
+        [5.0, 0.0, 0.0],
+    ];
+    let mesh = separate_elements(&[square(0.0), collapsed, square(6.0)]);
+    let report = quality(&mesh, Vec3::z(), 1.0).expect("a mesh with elements");
+    let ratio = report.jacobian_ratio;
+    assert!(
+        ratio.min.is_nan() && ratio.max.is_nan(),
+        "the collapsed element's 0/0: {ratio:?}"
+    );
+    assert_eq!(ratio.min_element, ElemId::new(1));
+    assert_eq!(ratio.max_element, ElemId::new(1));
+    let angle = report.corner_angle_deg;
+    assert_abs(
+        angle.min,
+        0.0,
+        1e-12,
+        "the collapsed element's smallest angle",
+    );
+    assert_abs(
+        angle.max,
+        180.0,
+        1e-12,
+        "the collapsed element's largest angle",
+    );
+    assert_eq!(angle.min_element, ElemId::new(1));
+    assert_eq!(angle.max_element, ElemId::new(1));
+    assert_eq!(report.invalid_elements, 1);
+
+    let nan_at = |dx: f64| {
+        [
+            [dx, 0.0, 0.0],
+            [dx + 1.0, 0.0, 0.0],
+            [dx + 1.0, f64::NAN, 0.0],
+            [dx, 1.0, 0.0],
+        ]
+    };
+    let mesh = separate_elements(&[square(0.0), nan_at(2.0), square(4.0), nan_at(6.0)]);
+    let report = quality(&mesh, Vec3::z(), 1.0).expect("a mesh with elements");
+    let metrics = [
+        ("corner angle", report.corner_angle_deg),
+        ("Jacobian ratio", report.jacobian_ratio),
+        ("aspect ratio", report.aspect_ratio),
+        ("size ratio", report.size_ratio),
+        ("warpage", report.warpage_deg),
+    ];
+    for (name, extremes) in metrics {
+        assert!(
+            extremes.min.is_nan() && extremes.max.is_nan(),
+            "{name}: {extremes:?}"
+        );
+        assert_eq!(extremes.min_element, ElemId::new(1), "{name}");
+        assert_eq!(extremes.max_element, ElemId::new(1), "{name}");
+    }
+    assert_eq!(report.invalid_elements, 2);
 }
 
 /// Criterion 10: a mesh without elements has no quality report.

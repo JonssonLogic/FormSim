@@ -35,13 +35,13 @@ pub fn assert_bits(actual: f64, expected: f64, what: &str) {
     );
 }
 
-/// The node IDs 0..n.
+/// The node ID `id`.
 pub fn node(id: usize) -> NodeId {
     NodeId::new(u32::try_from(id).expect("a test node ID fits in u32"))
 }
 
-/// A mesh built by hand: each element's four corners in the plane, given as its own four
-/// nodes, so that moving one corner changes one element only.
+/// A mesh built by hand: each element's four corners, given as its own four nodes, so that
+/// moving one corner changes one element only.
 pub fn separate_elements(corners: &[[[f64; 3]; 4]]) -> QuadMesh {
     let mut nodes = Vec::new();
     let mut elements = Vec::new();
@@ -90,7 +90,7 @@ pub fn corner_jacobians(mesh: &QuadMesh, element: usize, normal: Vec3) -> [f64; 
 }
 
 /// The area of a planar mesh in the plane z = const: the sum over the elements, in ID order,
-/// of half the cross product of the diagonals, (x3 − x1) × (x4 − x2) / 2.
+/// of half the z component of the diagonals' cross product, ((x3 − x1) × (x4 − x2))z / 2.
 pub fn planar_area(mesh: &QuadMesh) -> f64 {
     mesh.elements
         .iter()

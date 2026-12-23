@@ -1,5 +1,7 @@
 //! The errors of `formsim-mesh`.
 
+use std::fmt;
+
 /// Why a blank cannot be meshed. Each message names the cause and the fix.
 ///
 /// Not `#[non_exhaustive]` (the owner's decision of 2026-12-23): the facade's match over the
@@ -9,13 +11,12 @@
 pub enum MeshError {
     /// A size that is zero, negative or not finite.
     #[error(
-        "the {name} is {value} mm, but it must be a finite number greater than 0; correct the \
-         {name}"
+        "the {size} is {value} mm, but it must be a finite number greater than 0; correct the \
+         {size}"
     )]
     InvalidSize {
-        /// Which size: `"width"`, `"height"`, `"radius"` or `"element size"` (the target
-        /// size h).
-        name: &'static str,
+        /// Which size.
+        size: Size,
         /// The size as given, in mm.
         value: f64,
     },
@@ -32,6 +33,32 @@ pub enum MeshError {
     },
 }
 
+/// The size that [`MeshError::InvalidSize`] names. An enum, not a string, so that the
+/// facade's mapping to message IDs does not depend on spelling (FS-111).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Size {
+    /// The rectangle's width W.
+    Width,
+    /// The rectangle's height H.
+    Height,
+    /// The circle's radius R.
+    Radius,
+    /// The target element size h.
+    ElementSize,
+}
+
+impl fmt::Display for Size {
+    /// The size's name in a message: "width", "height", "radius" or "element size".
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Size::Width => "width",
+            Size::Height => "height",
+            Size::Radius => "radius",
+            Size::ElementSize => "element size",
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -39,7 +66,7 @@ mod tests {
     #[test]
     fn invalid_size_names_the_size_its_value_and_the_fix() {
         let error = MeshError::InvalidSize {
-            name: "element size",
+            size: Size::ElementSize,
             value: -2.5,
         };
         assert_eq!(
@@ -48,7 +75,7 @@ mod tests {
              correct the element size"
         );
         let nan = MeshError::InvalidSize {
-            name: "radius",
+            size: Size::Radius,
             value: f64::NAN,
         };
         assert_eq!(
@@ -56,6 +83,13 @@ mod tests {
             "the radius is NaN mm, but it must be a finite number greater than 0; correct the \
              radius"
         );
+    }
+
+    #[test]
+    fn sizes_have_their_names() {
+        let names = [Size::Width, Size::Height, Size::Radius, Size::ElementSize]
+            .map(|size| size.to_string());
+        assert_eq!(names, ["width", "height", "radius", "element size"]);
     }
 
     #[test]

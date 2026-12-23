@@ -17,6 +17,6 @@ mod error;
 mod quality;
 mod structured;
 
-pub use error::MeshError;
+pub use error::{MeshError, Size};
 pub use quality::{Extremes, QualityReport, quality};
 pub use structured::{Circle, QuadMesh, Rectangle};

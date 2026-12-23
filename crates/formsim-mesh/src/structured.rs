@@ -5,6 +5,8 @@ use formsim_core::id::NodeId;
 use formsim_core::math::{Vec2, Vec3};
 
 use crate::MeshError;
+#[cfg(doc)]
+use crate::Size;
 
 /// An all-quad mesh.
 #[derive(Clone, Debug, PartialEq)]
@@ -53,8 +55,9 @@ impl Rectangle {
     ///
     /// In this order:
     ///
-    /// 1. [`MeshError::InvalidSize`] for the first of the width (`"width"`), the height
-    ///    (`"height"`) and h (`"element size"`) that is zero, negative or not finite.
+    /// 1. [`MeshError::InvalidSize`] for the first of the width ([`Size::Width`]), the height
+    ///    ([`Size::Height`]) and h ([`Size::ElementSize`]) that is zero, negative or not
+    ///    finite.
     /// 2. [`MeshError::TooManyNodes`] when the node count (nx + 1)(ny + 1) exceeds 2³², the
     ///    number of u32 IDs. The count is computed in f64, from nx and ny as f64, before they
     ///    are converted to `usize`, so that it cannot overflow; W/h may itself be infinite.
@@ -111,11 +114,12 @@ impl Circle {
     ///
     /// In this order:
     ///
-    /// 1. [`MeshError::InvalidSize`] for the first of the radius (`"radius"`) and h
-    ///    (`"element size"`) that is zero, negative or not finite.
+    /// 1. [`MeshError::InvalidSize`] for the first of the radius ([`Size::Radius`]) and h
+    ///    ([`Size::ElementSize`]) that is zero, negative or not finite.
     /// 2. [`MeshError::TooManyNodes`] when the node count (N + 1)² + 4NM exceeds 2³², the
     ///    number of u32 IDs. The count is computed in f64, from N and M as f64, before they
-    ///    are converted to `usize`, so that it cannot overflow.
+    ///    are converted to `usize`, so that it cannot overflow; (2s + πR/2)/(2h) and
+    ///    (R − s)/h may themselves be infinite.
     pub fn divisions(&self, h: f64) -> Result<(usize, usize), MeshError> {
         todo!("FS-103: mesh.md, Circle: (N, M) at h = {h}, with the checks above")
     }

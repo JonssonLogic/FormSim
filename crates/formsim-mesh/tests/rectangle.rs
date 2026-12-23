@@ -3,10 +3,10 @@
 
 mod common;
 
-use common::{assert_bits, assert_rel, node};
+use common::{assert_abs, assert_bits, assert_rel, node};
 use formsim_core::id::ElemId;
 use formsim_core::math::{Vec2, Vec3};
-use formsim_mesh::{MeshError, Rectangle, quality};
+use formsim_mesh::{MeshError, Rectangle, Size, quality};
 
 fn rectangle(x0: f64, y0: f64, width: f64, height: f64) -> Rectangle {
     Rectangle {
@@ -70,8 +70,12 @@ fn nodes_and_elements_follow_the_numbering_bit_for_bit() {
     }
 }
 
-/// Criterion 2: the last node lies exactly at x0 + W. W 0.3 with h 0.1 gives nx = 3, where
-/// adding 0.1 three times gives 0.30000000000000004 (mesh.md, "Conventions").
+/// Criterion 2: the last node lies exactly at x0 + W (mesh.md, "Conventions").
+///
+/// - W 0.3 with h 0.1 gives nx = 3, the criterion's case: there adding h three times gives
+///   0.30000000000000004.
+/// - W 0.9 with h 0.3 gives nx = 3: there adding W/nx three times, or 3·(W/nx), gives
+///   0.8999999999999999.
 #[test]
 #[ignore = "FS-103"]
 fn the_last_node_lies_exactly_at_x0_plus_w() {
@@ -79,23 +83,32 @@ fn the_last_node_lies_exactly_at_x0_plus_w() {
     assert_ne!(
         (tenth + tenth + tenth).to_bits(),
         0.3_f64.to_bits(),
-        "the premise: the sum misses 0.3"
+        "the premise: adding h misses 0.3"
     );
-    let shape = rectangle(0.0, 0.0, 0.3, 0.1);
-    assert_eq!(
-        shape.divisions(0.1),
-        Ok((3, 1)),
-        "0.3/0.1 = 2.9999999999999996"
+    let step = 0.9_f64 / 3.0;
+    assert_ne!(
+        (step + step + step).to_bits(),
+        0.9_f64.to_bits(),
+        "the premise: adding W/nx misses 0.9"
     );
-    let mesh = shape.mesh(0.0, 0.1).expect("a valid rectangle");
-    for id in [3, 7] {
-        assert_bits(mesh.nodes[id].x, 0.3, &format!("node {id}"));
+    for (width, h) in [(0.3, 0.1), (0.9, 0.3)] {
+        let shape = rectangle(0.0, 0.0, width, h);
+        assert_eq!(shape.divisions(h), Ok((3, 1)), "W {width}, h {h}");
+        let mesh = shape.mesh(0.0, h).expect("a valid rectangle");
+        for id in [3, 7] {
+            assert_bits(
+                mesh.nodes[id].x,
+                width,
+                &format!("W {width}, h {h}: node {id}"),
+            );
+        }
     }
 }
 
-/// Criterion 7: every element of a rectangle has angles of 90°, Jacobian ratio 1 and the
-/// aspect ratio max(W/nx, H/ny)/min(W/nx, H/ny) (mesh.md, "Reference values"); its size
-/// ratio is the mean of the two sides over h, its warpage 0, and no element is invalid.
+/// Criterion 7: every element of a rectangle has angles of 90° and Jacobian ratio 1 within
+/// 1e-12, and the aspect ratio max(W/nx, H/ny)/min(W/nx, H/ny) within 1e-12 relative
+/// (mesh.md, "Reference values"); its size ratio is the mean of the two sides over h, its
+/// warpage 0, and no element is invalid.
 #[test]
 #[ignore = "FS-103"]
 fn quality_of_a_rectangle() {
@@ -111,6 +124,11 @@ fn quality_of_a_rectangle() {
         for (metric, extremes, expected) in [
             ("corner angle", report.corner_angle_deg, 90.0),
             ("Jacobian ratio", report.jacobian_ratio, 1.0),
+        ] {
+            assert_abs(extremes.min, expected, 1e-12, &what(metric));
+            assert_abs(extremes.max, expected, 1e-12, &what(metric));
+        }
+        for (metric, extremes, expected) in [
             ("aspect ratio", report.aspect_ratio, a.max(b) / a.min(b)),
             ("size ratio", report.size_ratio, (a + b) / 2.0 / h),
         ] {
@@ -174,53 +192,61 @@ fn boundary_nodes_are_the_perimeter_ascending() {
 #[test]
 #[ignore = "FS-103"]
 fn invalid_sizes_are_named() {
-    let check = |result: Result<(usize, usize), MeshError>, name: &str, value: f64| match result {
+    let check = |result: Result<(usize, usize), MeshError>, size: Size, value: f64| match result {
         Err(MeshError::InvalidSize {
-            name: found,
+            size: found,
             value: found_value,
         }) => {
-            assert_eq!(found, name, "the size named");
+            assert_eq!(found, size, "the size named");
             assert_eq!(
                 found_value.to_bits(),
                 value.to_bits(),
-                "{name}: the value given"
+                "{size}: the value given"
             );
         }
-        other => panic!("{name} = {value}: expected InvalidSize, got {other:?}"),
+        other => panic!("{size} = {value}: expected InvalidSize, got {other:?}"),
     };
     for bad in [0.0, -0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        check(rectangle(0.0, 0.0, bad, 1.0).divisions(1.0), "width", bad);
-        check(rectangle(0.0, 0.0, 1.0, bad).divisions(1.0), "height", bad);
+        check(
+            rectangle(0.0, 0.0, bad, 1.0).divisions(1.0),
+            Size::Width,
+            bad,
+        );
+        check(
+            rectangle(0.0, 0.0, 1.0, bad).divisions(1.0),
+            Size::Height,
+            bad,
+        );
         check(
             rectangle(0.0, 0.0, 1.0, 1.0).divisions(bad),
-            "element size",
+            Size::ElementSize,
             bad,
         );
         check(
             rectangle(0.0, 0.0, bad, 1.0).mesh(0.0, 1.0).map(|_| (0, 0)),
-            "width",
+            Size::Width,
             bad,
         );
         check(
             rectangle(0.0, 0.0, 1.0, bad).mesh(0.0, 1.0).map(|_| (0, 0)),
-            "height",
+            Size::Height,
             bad,
         );
         check(
             rectangle(0.0, 0.0, 1.0, 1.0).mesh(0.0, bad).map(|_| (0, 0)),
-            "element size",
+            Size::ElementSize,
             bad,
         );
     }
     // The order: the width before the height before h.
     check(
         rectangle(0.0, 0.0, -1.0, 0.0).divisions(f64::NAN),
-        "width",
+        Size::Width,
         -1.0,
     );
     check(
         rectangle(0.0, 0.0, 1.0, 0.0).divisions(f64::NAN),
-        "height",
+        Size::Height,
         0.0,
     );
 }

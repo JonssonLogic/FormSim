@@ -10,7 +10,7 @@ use common::{
     ring_node_id, ring_node_position, square_node,
 };
 use formsim_core::math::{Vec2, Vec3};
-use formsim_mesh::{Circle, MeshError, quality};
+use formsim_mesh::{Circle, MeshError, Size, quality};
 
 /// The centre of the test circles: off the origin, so that a mesh about the origin fails.
 const CENTRE: [f64; 2] = [3.25, -1.5];
@@ -33,11 +33,17 @@ const CASES: [(f64, f64, usize, usize, usize, usize, f64); 3] = [
 
 /// Criterion 3: the counts of mesh.md's table, exactly. R 50, h 2 and R 25, h 5 are ties,
 /// (R − s)/h = 12.5 and 2.5, which round half away from zero to 13 and 3; rounding half to
-/// even gives 12 and 2.
+/// even gives 12 and 2. In the table, N's quotient (2s + πR/2)/(2h) has a fraction below one
+/// half, so R 10, h 1 is added: 12.854 rounds up to N = 13 (floor gives 12), with M = 5,
+/// 14² + 4·13·5 = 456 nodes and 13² + 260 = 429 elements (computed by the orchestrator and
+/// the reviewer from mesh.md's formulas).
 #[test]
 #[ignore = "FS-103"]
 fn counts_match_the_reference_values() {
-    for (radius, h, n, m, nodes, elements, _) in CASES {
+    let rounding_up = (10.0, 1.0, 13, 5, 456, 429);
+    let table =
+        CASES.map(|(radius, h, n, m, nodes, elements, _)| (radius, h, n, m, nodes, elements));
+    for (radius, h, n, m, nodes, elements) in table.into_iter().chain([rounding_up]) {
         let shape = circle(radius);
         assert_eq!(shape.divisions(h), Ok((n, m)), "R {radius}, h {h}");
         let mesh = shape.mesh(Z0, h).expect("a valid circle");
@@ -273,46 +279,49 @@ fn boundary_nodes_are_the_outer_ring() {
 #[test]
 #[ignore = "FS-103"]
 fn invalid_sizes_are_named() {
-    let check = |result: Result<(usize, usize), MeshError>, name: &str, value: f64| match result {
+    let check = |result: Result<(usize, usize), MeshError>, size: Size, value: f64| match result {
         Err(MeshError::InvalidSize {
-            name: found,
+            size: found,
             value: found_value,
         }) => {
-            assert_eq!(found, name, "the size named");
+            assert_eq!(found, size, "the size named");
             assert_eq!(
                 found_value.to_bits(),
                 value.to_bits(),
-                "{name}: the value given"
+                "{size}: the value given"
             );
         }
-        other => panic!("{name} = {value}: expected InvalidSize, got {other:?}"),
+        other => panic!("{size} = {value}: expected InvalidSize, got {other:?}"),
     };
     for bad in [0.0, -0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-        check(circle(bad).divisions(1.0), "radius", bad);
-        check(circle(1.0).divisions(bad), "element size", bad);
-        check(circle(bad).mesh(Z0, 1.0).map(|_| (0, 0)), "radius", bad);
+        check(circle(bad).divisions(1.0), Size::Radius, bad);
+        check(circle(1.0).divisions(bad), Size::ElementSize, bad);
+        check(circle(bad).mesh(Z0, 1.0).map(|_| (0, 0)), Size::Radius, bad);
         check(
             circle(1.0).mesh(Z0, bad).map(|_| (0, 0)),
-            "element size",
+            Size::ElementSize,
             bad,
         );
     }
-    check(circle(-1.0).divisions(0.0), "radius", -1.0);
+    check(circle(-1.0).divisions(0.0), Size::Radius, -1.0);
 }
 
 /// Criterion 10: R 1 with h 1e-6 gives N = 1285398 and M = 500000, so
 /// (N + 1)² + 4NM = 4223046589201 nodes, more than u32 IDs can number (computed by the
 /// orchestrator from mesh.md's formulas); mesh() refuses them before allocating about 100 TB.
+/// With h 1e-10, N = 12853981634 and M = 5·10⁹ give about 4.2·10²⁰ nodes, more than u64
+/// holds: counted in f64, the count saturates at u64::MAX instead of overflowing.
 #[test]
 #[ignore = "FS-103"]
 fn too_many_nodes_are_refused_before_allocating() {
-    let expected = MeshError::TooManyNodes {
-        nodes: 4_223_046_589_201,
-    };
     let shape = circle(1.0);
-    assert_eq!(shape.divisions(1e-6), Err(expected.clone()));
-    assert_eq!(
-        shape.mesh(Z0, 1e-6).map(|mesh| mesh.nodes.len()),
-        Err(expected)
-    );
+    for (h, nodes) in [(1e-6, 4_223_046_589_201), (1e-10, u64::MAX)] {
+        let expected = MeshError::TooManyNodes { nodes };
+        assert_eq!(shape.divisions(h), Err(expected.clone()), "h {h}");
+        assert_eq!(
+            shape.mesh(Z0, h).map(|mesh| mesh.nodes.len()),
+            Err(expected),
+            "h {h}"
+        );
+    }
 }

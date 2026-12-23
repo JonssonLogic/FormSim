@@ -25,14 +25,15 @@ pub struct Extremes {
 pub struct QualityReport {
     /// The corner angles θI in degrees, over the four corners of every element.
     pub corner_angle_deg: Extremes,
-    /// Each element's Jacobian ratio, min JI / max JI over its corners: 1 for a
-    /// parallelogram.
+    /// Each element's Jacobian ratio, min JI / max |JI| over its corners: 1 for a
+    /// parallelogram, and 0 or less, or NaN, for an invalid element.
     pub jacobian_ratio: Extremes,
     /// Each element's aspect ratio, max |eI| / min |eI| over its edges.
     pub aspect_ratio: Extremes,
     /// Each element's mean edge length divided by the target size h.
     pub size_ratio: Extremes,
-    /// Each element's warpage in degrees: 0 for a planar element.
+    /// Each element's warpage in degrees: 0 for a planar convex element. A planar element
+    /// with a reflex corner gives 180°: one of its triangle pairs folds over.
     pub warpage_deg: Extremes,
     /// The number of invalid elements: those with a corner Jacobian that is not positive.
     pub invalid_elements: usize,
@@ -51,7 +52,9 @@ pub struct QualityReport {
 /// - **Corner Jacobian** JI = (a × b) · `normal`. The element is invalid when any JI is not
 ///   positive (≤ 0, or NaN): a clockwise element has JI < 0 at every corner, a non-convex
 ///   element at its reflex corner.
-/// - **Jacobian ratio** min JI / max JI.
+/// - **Jacobian ratio** min JI / max |JI|. For a valid element, where every JI > 0, this is
+///   min JI / max JI. An invalid element gives 0 or less, or NaN, so it shows in the
+///   extremes: a clockwise element gives −1, not 1.
 /// - **Aspect ratio** max |eI| / min |eI|.
 /// - **Size ratio** (|e1| + |e2| + |e3| + |e4|)/4 divided by `h`.
 /// - **Warpage:** the larger of two angles, in degrees: between the normals of the triangles
@@ -60,9 +63,17 @@ pub struct QualityReport {
 ///   n and m is atan2(|n × m|, n · m). The larger of the two does not depend on which corner
 ///   is numbered first: numbering from x2 swaps the pairs.
 ///
-/// The extremes take the elements in ID order, and the corners of an element in their order.
-/// A value replaces the current minimum only when it is smaller, and the maximum only when it
-/// is larger, so a tie keeps the lowest element ID.
+/// A metric is NaN when one of its inputs is NaN, or when its formula gives NaN, such as the
+/// Jacobian ratio 0/0 of an element collapsed onto a line. The minima and maxima within an
+/// element keep a NaN: `f64::min` and `f64::max`, which skip it, do not do here.
+///
+/// Each metric's minimum and maximum start from its first value. They take the elements in
+/// ID order, and the corners of an element in their order:
+///
+/// - A value replaces the minimum only when it is smaller, and the maximum only when it is
+///   larger, so a tie keeps the lowest element ID.
+/// - A NaN is the worst value: it replaces a minimum or maximum that is not NaN, and nothing
+///   replaces it. So both extremes of a metric with a NaN name the lowest element with one.
 ///
 /// # Panics
 ///
