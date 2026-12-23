@@ -34,7 +34,7 @@ The container:
 1. **A custom container of checksummed records:** a short header, then records, each with a
    checksum, a tag, a length and a payload of aligned arrays. Appending is the natural
    operation; a reader finds the last complete record by walking the lengths and checking the
-   checksums; every array is a slice of the map. Costs: about 2 800 lines of documented Rust
+   checksums; every array is a slice of the map. Costs: about 2 900 lines of documented Rust
    for the container, the M1 content, the writer and the reader, and a format of FormSim's
    own, which other programs can read only through a written specification.
 2. **A zip of `.npy` arrays (NumPy's `.npz`):** NumPy reads it directly. But a zip's
@@ -88,12 +88,19 @@ A custom container (option 1) with CRC-32/ISO-HDLC (checksum option 1). The layo
 - **The END record** (tag 1, no arrays) closes a file. `ResultsWriter::finish()` writes it; a
   writer dropped without `finish()` writes every record it was given but not the END record,
   so a reader can tell a finished run from one that crashed, was killed, failed or still runs.
-- **Reading:** the reader checks each record's length and checksum before it hands out a view,
-  and stops at the first record that is cut short or fails a check, or at the END record. The
-  records before it read as usual; the rest of the file is reported as ignored bytes. The
-  results reader also checks the content rules (the record order and every known array's
-  element type, columns and rows), and a record that breaks them ends the readable part as a
-  damaged record does, because only a faulty writer can produce it.
+  One case reads as cut without a crash: a record whose length field was damaged so that it
+  reaches past the end of the file, because the checksum can be checked only once the length
+  is trusted (point 4 below). FormSim writes nothing after the END record; bytes after it are
+  not read, and are reported as ignored bytes of a closed file.
+- **Reading:** the reader checks each record's length, checksum and array directory, in the
+  order that the format reference gives, before it hands out a view, and stops at the first
+  record that is cut short or fails a check, or after the END record. The records before it
+  read as usual; the rest of the file is reported as ignored bytes. The results reader also
+  checks the content rules (the record order; every known array's element type, columns and
+  rows; NIP of at least 1, node and vertex indices within their meshes, offsets that start at
+  0, never fall and end at their array's rows, and UTF-8 tool names), and a record that breaks
+  them ends the readable part as a damaged record does, because only a faulty writer can
+  produce it.
 - **Writing:** append only. The writer creates a new file (never overwriting one), and its
   thread writes each record with one write and a flush, so a record leaves the process as soon
   as it is written. The queue holds 4 records by default. The thread keeps its first I/O error
@@ -120,7 +127,7 @@ A custom container (option 1) with CRC-32/ISO-HDLC (checksum option 1). The layo
   and a new content kind. A new format version is needed for any change to the header, the
   record framing, the directory, the alignment or the checksum, for a new element type, and
   for any change to the meaning, order, element type or columns of an existing array or to the
-  record order. Every change to the results content is a contract change, compatible or not:
+  content rules. Every change to the results content is a contract change, compatible or not:
   its task carries the `contract` label.
 
 Points the owner may want to decide differently:
@@ -131,15 +138,23 @@ Points the owner may want to decide differently:
 2. **A record that breaks the content rules ends the readable part:** skipping it instead
    would read further, but could show states whose mesh is wrong.
 3. **f64 times** in states and histories, against an all-f32 file.
+4. **A damaged length field that reaches past the end of the file reads as cut, not as
+   damaged:** the checksum covers the length, but it can be checked only once the length is
+   trusted. A second CRC over the 16-byte record header would tell the two apart, but it
+   changes the record framing, which only version 0 can still change without a new format
+   version. This proposal keeps the framing: the records read are the same either way, and
+   only the note differs.
 
 ## Consequences
 
 - FS-106 writes through `ResultsWriter`: an OPERATION with the tools, a MESH, then STATE and
-  HISTORY records. Integration points go from the bottom (ζ = −1) to the top (ζ = +1) of the
-  shell. Its caller (FS-111) calls `finish()`.
+  HISTORY records. Integration points are in ascending ζ (−1 at the bottom of the shell, +1
+  at its top). Its caller (FS-111) calls `finish()`.
 - FS-111 maps each `ResultsError` variant to a message ID.
-- FS-113 reads views without copying, and shows a note that the run did not finish when
-  `Results::end()` is not `FileEnd::Closed`.
+- FS-113 reads views without copying, and computes the derived variables of a state with the
+  state's own mesh, `StateView::mesh`. It shows a note that the run did not finish when
+  `Results::end()` is not `FileEnd::Closed`, and a note that the file was changed after
+  FormSim closed it when the end is `Closed` and `Results::ignored_bytes()` is not 0.
 - FS-244 defines the blank-state records of `.fsstate` (content kind 2, f64 arrays) on the
   same container, through `ResultsWriter::write_record` and `Container`, with tags registered
   in the format reference.

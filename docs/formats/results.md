@@ -116,21 +116,34 @@ finished: the run crashed, was killed or stopped early, or it still runs.
 
 ### Reading the records
 
-A reader reads the records in order from offset 24, and stops at the first of these:
+A reader reads the records in order from offset 24. It checks each record in this order, and
+the first check that fails ends the reading:
 
-- **The END record:** the file is closed. Any bytes after it are ignored (FormSim writes
-  none).
-- **A record cut short:** fewer than 16 bytes remain, or the payload length reaches past the
-  end of the file. The file is cut, as a crash or a run that still writes leaves it.
-- **A damaged record:** the payload length is not a multiple of 8, the checksum does not
-  match, or the directory does not fit the payload (an unknown element type code, 0 columns,
-  an array that ends past the payload, or an L that is not the first multiple of 8 after the
-  last array).
+1. At least 16 bytes remain, for the record header. Otherwise the record is **cut short**.
+2. L is a multiple of 8. Otherwise the record is **damaged**.
+3. The file holds all 16 + L bytes of the record. Otherwise the record is **cut short**.
+4. The checksum matches. Otherwise the record is **damaged**.
+5. The directory fits the payload: its 8 + 16n bytes fit in L, every element type code is in
+   the table above, every array has at least 1 column and ends within the payload, and L is
+   the first multiple of 8 at or after the end of the last array. Otherwise the record is
+   **damaged**.
+6. If the tag is END, the file is **closed**, and the reading ends after this record.
 
-The records before the stop are complete and valid, and the reader uses them; it reports the
-bytes from the stop to the end of the file as ignored. A record is complete only when all its
-bytes are in the file, and the checksum covers every one of them, so a record that the writer
-was still writing reads as cut short or as damaged, never as valid.
+The records before the one at which the reader stopped are complete and valid, and the reader
+uses them; the END record of a closed file is not one of them. The reader reports as ignored
+the bytes from the first byte of the record at which it stopped to the end of the file, or, for
+a closed file, the bytes after the END record.
+
+- **Closed:** the writer finished the file. FormSim writes nothing after the END record, so a
+  closed file with ignored bytes was changed after FormSim closed it.
+- **Cut short:** the file is cut, as a crash or a run that still writes leaves it.
+- **Damaged:** the file is damaged from the record at which the reader stopped.
+
+A record is complete only when all its bytes are in the file, and the checksum covers every one
+of them, so a record that the writer was still writing reads as cut short or as damaged, never
+as valid. The checksum can be checked only once L is trusted, so a record whose L was damaged
+so that it reaches past the end of the file reads as cut short, not as damaged: check 3 comes
+before check 4. The records read are the same either way; only the reported end differs.
 
 A reader skips records whose tag it does not know.
 
@@ -150,9 +163,25 @@ FormSim writes one operation and one epoch per file.
   it.
 
 Records of other tags may appear anywhere, and a results reader skips them. A known record
-whose arrays do not match the tables below (in element type, columns or rows) or that breaks
-the order above ends the readable part of the file, as a damaged record does. A known record
 may have more arrays than the tables list; readers ignore them.
+
+A known record that breaks any of these rules ends the readable part of the file, as a damaged
+record does:
+
+- **Order:** the record order above.
+- **Arrays:** every array that the tables below list is there, with the element type, the
+  columns and the rows of its table.
+- **Values:**
+  - NIP is at least 1;
+  - every node index of an element is less than N;
+  - every vertex index of tool k's triangles is less than tool k's number of vertices;
+  - every offsets array starts at 0, never falls, and ends at the number of rows of the array
+    it indexes;
+  - every tool's name is valid UTF-8.
+
+The reader stops at such a record rather than skip it, because the records after it may depend
+on it: a state after a skipped MESH would be read on the mesh before. FormSim's writer checks
+the same rules before it writes a record, so only a faulty writer makes such a file.
 
 The tables use N for the number of nodes, E for the number of elements and NIP for the number
 of integration points through the thickness, from the current MESH; T for the number of tools
@@ -161,9 +190,11 @@ of the current OPERATION; and R for the number of rows of a HISTORY record.
 ### Units and frames
 
 Units are mm, tonne, s, N and MPa (ADR-0005), so energies are in N·mm (mJ). Coordinates and
-forces are in the global frame; stresses are in the material frame, which in M1 is the element
-frame. Results are f32, stored after the solver's f64 work; times are f64, as the solver keeps
-them, because the time axis of a long run needs resolution finer than a time step.
+forces are in the global frame, except the tools' vertices in OPERATION, which are in each
+tool's own frame: a state's tool positions move them into the global frame. Stresses are in
+the material frame, which in M1 is the element frame. Results are f32, stored after the
+solver's f64 work; times are f64, as the solver keeps them, because the time axis of a long run
+needs resolution finer than a time step.
 
 ### OPERATION (tag 2)
 
@@ -203,9 +234,11 @@ does not know as its code.
 | 5 | transverse shear | f32 | 2 | E | (σ23, σ31) in MPa per element |
 | 6 | tool positions | f32 | 3 | T | Each tool's translation in mm from its own frame into the global frame |
 
-The integration-point arrays are element-major: point k of element e is row e × NIP + k, and
-the points of an element go from the bottom (ζ = −1) to the top (ζ = +1) of the shell
-(`docs/theory/shell.md`, "Through-thickness integration").
+The integration-point arrays are element-major: point k of element e is row e × NIP + k. The
+points of an element are in ascending ζ, the thickness coordinate that is −1 at the bottom of
+the shell and +1 at its top (ADR-0005). In M1 they are the Gauss–Legendre points of
+`docs/theory/shell.md`, "Through-thickness integration", which lie strictly inside (−1, 1):
+the first and the last point are not on the surfaces.
 
 ### HISTORY (tag 5)
 
@@ -248,7 +281,7 @@ What a reader of format version 0 survives, and what needs a new format version:
   - a new element type code: a version-0 reader could not step over an array whose element
     size it does not know;
   - any change to the meaning, the order, the element type or the columns of an existing
-    array, or to the record order rules.
+    array, or to the rules of "Record order".
 
 Every change to the results content is a contract change, the compatible ones included: the
 task that makes it carries the `contract` label and updates this document.
@@ -269,8 +302,9 @@ offset  bytes
 ```
 
 A minimal reader in Python, with the standard library only. It lists the complete, valid
-records of a file, each with its arrays as (element type code, columns, rows, bytes); a
-production reader also checks the directory as "Reading the records" says.
+records of a file, each with its arrays as (element type code, columns, rows, offset in the
+file, bytes); a production reader also checks the directory as "Reading the records" says, and
+the rules of "Record order".
 
 ```python
 import struct
@@ -304,12 +338,23 @@ def read(path):
             position = (position + 7) // 8 * 8  # each array starts at a multiple of 8
             size = rows * columns * SIZE[code]
             start = payload + position
-            arrays.append((code, columns, rows, data[start : start + size]))
+            arrays.append((code, columns, rows, start, data[start : start + size]))
             position += size
         records.append((tag, arrays))
         offset = end
     return kind, records
 ```
 
-With NumPy, an array's bytes become a view: `numpy.frombuffer(raw, dtype="<f4")` for f32,
-reshaped to (rows, columns).
+The bytes in the list are copies. NumPy views an array in place, without a copy, in a map of
+the file, from the array's offset:
+
+```python
+import mmap
+import numpy
+
+with open(path, "rb") as file:
+    mm = mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
+# An f32 array (code 6) of `rows` rows and `columns` columns, at `offset` in the file:
+values = numpy.frombuffer(mm, dtype="<f4", count=rows * columns, offset=offset)
+values = values.reshape(rows, columns)
+```
