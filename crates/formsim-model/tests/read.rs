@@ -409,6 +409,34 @@ fn first_unknown_field_in_document_order_is_reported_with_an_escaped_path() {
     );
 }
 
+/// In a choice between kinds, the first field in document order that the kind does not have
+/// decides the error: an unknown field before a field of another kind gives UnknownField,
+/// and a field of another kind before an unknown field gives FieldOfAnotherKind. The
+/// example's text is edited directly, because `edited` sorts the fields.
+#[test]
+fn first_field_in_document_order_decides_between_unknown_and_another_kind() {
+    let fixed = "\"type\": \"fixed\"";
+    assert_eq!(example_text().matches(fixed).count(), 1, "tool 1's motion");
+    let fixed_with =
+        |fields: &str| example_text().replacen(fixed, &format!("{fixed},\n        {fields}"), 1);
+    assert_eq!(
+        read(&fixed_with("\"zzz\": 1,\n        \"axis\": [0, 0, 1]")),
+        Err(ReadError::UnknownField {
+            path: "/tools/1/motion/zzz".to_owned()
+        })
+    );
+    assert_eq!(
+        read(&fixed_with("\"axis\": [0, 0, 1],\n        \"zzz\": 1")),
+        Err(another_kind(
+            "/tools/1/motion/axis",
+            "motion",
+            "fixed",
+            "axis",
+            &["prescribed"]
+        ))
+    );
+}
+
 /// Unknown fields at the top level are found before anything inside the blank.
 #[test]
 fn unknown_fields_are_found_from_the_top_down() {

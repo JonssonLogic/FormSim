@@ -417,8 +417,8 @@ fn names_that_differ_in_any_character_are_unique() {
 }
 
 /// Motions whose S, V and tr pass their own rules and S ≥ V·tr, but whose end
-/// T = S/V + tr, evaluated in f64, is not a number greater than 0: each gives one problem,
-/// at the motion.
+/// T = S/V + tr, evaluated in f64, is not a finite number greater than 0: each gives one
+/// problem, at the motion.
 fn motion_end_cases() -> [(PrescribedMotion, ProblemKind); 3] {
     let motion = |stroke: f64, speed: f64, ramp_time: f64, end: f64| {
         let motion = PrescribedMotion {
@@ -446,7 +446,10 @@ fn motion_end_cases() -> [(PrescribedMotion, ProblemKind); 3] {
 }
 
 /// Verifies FS-101 AC #7: a zero axis, S 0, V 0, tr -1e-3 and S < V·tr
-/// (explicit.md#tool-motion) give one problem each.
+/// (explicit.md#tool-motion) give one problem each. So do an axis, S, V or tr that is not
+/// finite, and an end S/V + tr that overflows or underflows to 0, which is reported at the
+/// motion. A motion whose ramps break S ≥ V·tr gives that one problem, also when its end
+/// overflows (AC #8).
 #[test]
 fn motion_rules_give_one_problem_each() {
     let motion = |axis: [f64; 3], stroke, speed, ramp_time| PrescribedMotion {
@@ -543,6 +546,18 @@ fn motion_rules_give_one_problem_each() {
                 stroke: 1.0,
                 speed: 2000.0,
                 ramp_time: 1e-3,
+            },
+        ),
+        // V·tr = 1.5e308 mm > S, and S/V + tr = 2.5e308 s overflows. The end is checked only
+        // when S ≥ V·tr holds, so the ramps are the one problem. Only an overflow tests that
+        // order: with S < V·tr, the end is at least tr > 0, so a finite end is valid.
+        (
+            motion(up, 1e308, 1.0, 1.5e308),
+            "ramp_time",
+            K::StrokeShorterThanRamps {
+                stroke: 1e308,
+                speed: 1.0,
+                ramp_time: 1.5e308,
             },
         ),
         // A zero axis and ramps longer than the stroke are two values, so two problems.
@@ -677,9 +692,21 @@ fn broken_motion_timing_leaves_no_end_time_and_one_problem() {
                 ramp_time: 1e-3,
             },
         ),
+        // S < V·tr, and S/V + tr = 2.5e308 s overflows: the ramps' problem, and none at the
+        // motion's end.
+        (
+            motion(1e308, 1.0, 1.5e308),
+            "/tools/0/motion/ramp_time",
+            K::StrokeShorterThanRamps {
+                stroke: 1e308,
+                speed: 1.0,
+                ramp_time: 1.5e308,
+            },
+        ),
     ];
-    // An end that is not a number greater than 0 would be a second problem at the end time,
-    // whose fix, to end with the last motion, the file already follows.
+    // An end that is not a finite number greater than 0 is the motion's one problem, and it
+    // leaves no end: otherwise `end_time()` would give that end, infinite or 0, which
+    // `validate` does not check.
     cases.extend(
         motion_end_cases()
             .into_iter()
