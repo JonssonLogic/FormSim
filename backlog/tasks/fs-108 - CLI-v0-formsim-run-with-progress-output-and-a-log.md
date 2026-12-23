@@ -4,7 +4,7 @@ title: 'CLI v0: formsim run, with progress output and a log'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:11Z'
-updated_date: '2026-12-13T18:09:33Z'
+updated_date: '2026-12-23T06:57:20Z'
 labels:
   - tier-c
   - lane-api
@@ -65,3 +65,9 @@ The headless runner `formsim` in `formsim-cli`, on top of `formsim-api` and noth
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-101 (#16): escape control characters in error text printed to the terminal (a project's field values and names come from the file).
+<!-- SECTION:NOTES:END -->

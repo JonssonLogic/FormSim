@@ -4,7 +4,7 @@ title: 'formsim-api facade v0: open and validate projects, mesh, run, open resul
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:17Z'
-updated_date: '2026-12-15T18:55:29Z'
+updated_date: '2026-12-23T06:57:20Z'
 labels:
   - tier-a
   - lane-api
@@ -88,4 +88,6 @@ let results = Results::open(run.forming_results())?;             // memory-mappe
 
 <!-- SECTION:NOTES:BEGIN -->
 From FS-107's scaffold (#12): GeomError names edges and vertices by VertexId, numbered after welding, and a user cannot find such numbers in the CAD model. The diagnostics should give positions in mm. That needs either positions in GeomError (a change to FS-107's interface) or a second weld that maps the IDs back to positions. FS-111's design decides, and the owner approves it with the contract.
+
+2026-12-23 · Opus 5.5 (orchestrator) · From FS-101 (#16, merged as bc4b0ed; ADR-0009 accepted): (1) validate before saving: to_json writes a non-finite number as null, which reading rejects. (2) Map formsim-model's LengthUnit to formsim-geom's. (3) A test that every valid project builds its hardening table. (4) A warning when the density looks like kg/m³ (ρ > 1e-6 t/mm³) needs a warning channel in the diagnostics. (5) Decide whether an absolute STL path or one with a backslash is an error. (6) Show the end of the last motion as the rule, with the time it gives now. (7) Map ProblemKind, ReadError, Expected and Choice to message IDs; none is #[non_exhaustive], so a new variant stops the match from compiling.
 <!-- SECTION:NOTES:END -->
