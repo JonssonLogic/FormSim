@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{H, assert_abs, cayley, reference_nodes, rodrigues};
+use common::{H, assert_abs, assert_rel, cayley, reference_nodes, rodrigues};
 use formsim_core::math::Vec3;
 use formsim_element::{Geometry, StrainRates, hourglass_rates, strain_rates};
 
@@ -128,6 +128,34 @@ fn cayley_rotations_at_the_midpoint_have_no_strain_increments() {
             );
         }
     }
+}
+
+/// Criterion 4's "about Δθ²/2 = 2e-5 per step" (shell.md, "Which configuration"): one Cayley
+/// step of Δθ = 2π/1000 about the normal of the reference element, with the rates taken at
+/// x_{n+1}, stretches it by 1 − cos Δθ = 1.97391438629e-5 in both in-plane directions (the
+/// verifier's value, tools/refcalc/fs_105_element_v0.py, section 4); at the midpoint the step
+/// has no strain.
+#[test]
+fn rates_at_x_next_stretch_a_rotating_element_by_one_minus_cos() {
+    let x_n = reference_nodes();
+    let angle = 2.0 * std::f64::consts::PI / 1000.0;
+    let w = Vec3::new(0.0, 0.0, 2.0 * (angle / 2.0).tan());
+    let r = cayley(w);
+    let x_next = x_n.map(|x| r * x);
+    // Δt = 1 s, so the rates are the increments.
+    let v: [Vec3; 4] = std::array::from_fn(|i| x_next[i] - x_n[i]);
+
+    let end = Geometry::new(&x_next).expect("not degenerate");
+    let wrong = strain_rates(&end, &v.map(|a| end.to_local(&a)), &[end.to_local(&w); 4]);
+    let stretch = 1.97391438629e-5;
+    assert_rel(wrong.membrane.e11, stretch, 1e-9, "Dᵐ11 Δt at x_(n+1)");
+    assert_rel(wrong.membrane.e22, stretch, 1e-9, "Dᵐ22 Δt at x_(n+1)");
+    assert_abs(wrong.membrane.g12, 0.0, ATOL, "Dᵐ12 Δt at x_(n+1)");
+
+    let x_mid: [Vec3; 4] = std::array::from_fn(|i| (x_n[i] + x_next[i]) * 0.5);
+    let mid = Geometry::new(&x_mid).expect("not degenerate");
+    let right = strain_rates(&mid, &v.map(|a| mid.to_local(&a)), &[mid.to_local(&w); 4]);
+    assert_rates_zero(&right, 1.0, ATOL, "the same step at the midpoint");
 }
 
 /// The signs of the velocity strains (shell.md, "Velocity strains" and "Pitfalls"): a fibre

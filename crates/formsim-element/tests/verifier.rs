@@ -1,6 +1,6 @@
 //! Acceptance test of the verifier's independent values (FS-105, criterion 13): one full step
-//! of a rotated, warped element, from `tools/refcalc/fs_105_element_v0.py`, section 11, on the
-//! branch `verify/FS-105-element-v0`. The script computes the step from shell.md to 50 digits
+//! of a rotated, warped element, from `tools/refcalc/fs_105_element_v0.py`, section 11 (the
+//! verifier's pull request #19, 98950db). The script computes the step from shell.md to 50 digits
 //! and checks it there by the internal-power identity, virtual power, equilibrium, exact
 //! integration through the thickness and objectivity. Every value below is the script's,
 //! printed to 17 digits; its f64 run of the same formulas agrees within 5.8e-15 per component,

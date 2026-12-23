@@ -1,11 +1,12 @@
-//! Acceptance tests of one element through the mesh pass (FS-105, criteria 4, 9 and 10;
-//! shell.md, "Which configuration", "Through-thickness integration" and "Pitfalls").
+//! Acceptance tests of one element through the mesh pass (FS-105, criteria 4, 9 and 10, and
+//! the task's pitfalls on configurations, thicknesses and κ; shell.md, "Which configuration",
+//! "Through-thickness integration", "Hourglass control" and "Pitfalls").
 
 mod common;
 
 use common::{
-    E, NU, OneStep, assert_abs, assert_rel, assert_stress_rel, bh250_material, cayley,
-    elastic_material, params, reference_nodes, rodrigues, skew, stress_state, table_rule,
+    E, G, H, KAPPA, NU, OneStep, R_HG, assert_abs, assert_rel, assert_stress_rel, bh250_material,
+    cayley, elastic_material, params, reference_nodes, rodrigues, skew, stress_state, table_rule,
 };
 use formsim_core::math::{Mat3, Strain2, Vec3};
 use formsim_element::{ElementStates, resultants};
@@ -320,5 +321,121 @@ fn single_element_matches_the_material_point() {
             outer.eps_p
         );
         assert!(t < 0.98 * t0, "NIP {nip}: the sheet thins ({t})");
+    }
+}
+
+/// shell.md, "Hourglass control" and "Pitfalls": the resultants grow by Δt C q̇ with the
+/// constants of the midpoint geometry and tn, the energy is Δt Σ Q̄ q̇, and the forces use τ at
+/// x_{n+1}. A centred square stretched by 2 % in the step (side 2 mm at x_n, 2.04 mm at
+/// x_{n+1}, so 2.02 mm at the midpoint; elastic, so the step also thins it), with hourglass
+/// velocities on top: v̂x = c1 h, v̂y = c2 h, θ̂x = c3 h and v̂z = c4 h. On a square τ = h, so
+/// q̇ = 4 (c1, c2, c3, 0, c4), and from Q = 0 the step gives Q = Δt C q̇ with the square's
+/// constants CM = rm E t/4, CB = rb E t³/96 and CW = rw κ G t³/(6a²) at a = 2.02 mm and t = tn.
+/// The side of x_{n+1} would make CW 2 % smaller, t_{n+1} would make CM 1.5 % and CB, CW 4.5 %
+/// smaller, and Qn in place of Q̄ would make the energy 0.
+#[test]
+fn hourglass_resultants_use_the_midpoint_geometry_and_t_n() {
+    let material = elastic_material(E, NU);
+    let p = params(5);
+    let (t_n, dt) = (1.0, 1e-6);
+    let x_n = centred_square();
+    let x_next = x_n.map(|x| x * 1.02);
+    let c = [100.0, -50.0, 30.0, 80.0]; // mm/s, mm/s, rad/s, mm/s
+    let v: [Vec3; 4] = std::array::from_fn(|i| {
+        (x_next[i] - x_n[i]) / dt + Vec3::new(c[0] * H[i], c[1] * H[i], c[3] * H[i])
+    });
+    let omega: [Vec3; 4] = std::array::from_fn(|i| Vec3::new(c[2] * H[i], 0.0, 0.0));
+    let mut states = ElementStates::new(1, &p, t_n);
+    let outputs = OneStep {
+        x_n,
+        x_next,
+        v,
+        omega,
+        dt,
+    }
+    .run(&material, 7.85e-9, &p, &mut states)
+    .expect("a valid step");
+    let t_next = states.thickness()[0];
+    assert!(
+        t_next < 0.99 * t_n,
+        "the stretch thins the element ({t_next})"
+    );
+
+    let a = 2.02;
+    let cm = R_HG * E * t_n / 4.0;
+    let cb = R_HG * E * t_n.powi(3) / 96.0;
+    let cw = R_HG * KAPPA * G * t_n.powi(3) / (6.0 * a * a);
+    let q_dot = [4.0 * c[0], 4.0 * c[1], 4.0 * c[2], 0.0, 4.0 * c[3]];
+    let expected: [f64; 5] = std::array::from_fn(|k| dt * [cm, cm, cb, cb, cw][k] * q_dot[k]);
+    let q = states.hourglass()[0];
+    for (k, name) in ["Qᴹx", "Qᴹy", "Qᴮx", "Qᴮy", "Qᵂ"].iter().enumerate() {
+        assert_rel(q[k], expected[k], 1e-12, name);
+    }
+    let energy: f64 = (0..5).map(|k| dt * 0.5 * expected[k] * q_dot[k]).sum();
+    assert_rel(
+        outputs.hourglass_energy()[0],
+        energy,
+        1e-12,
+        "ΔEhg = Δt Σ Q̄ q̇",
+    );
+    // The transverse forces are those of the w mode alone, with τ = h at x_{n+1}.
+    for (i, slot) in outputs.forces().iter().enumerate() {
+        assert_rel(
+            slot[2],
+            H[i] * expected[4],
+            1e-12,
+            &format!("fz at node {i}"),
+        );
+    }
+}
+
+/// shell.md, "Through-thickness integration", "Nodal forces" and "Pitfalls": the transverse
+/// shear is elastic and stored without κ, σ31 += G Δt γ̇31 and σ23 += G Δt γ̇23, while the
+/// forces carry κ: f̂zI = A κ (B1I f̂31 + B2I f̂23), m̂xI = −A κ f̂23/4 and m̂yI = A κ f̂31/4, with
+/// f̂31 = t σ31 and f̂23 = t σ23. The centred square (A = 4 mm², B1 = (−1, 1, 1, −1)/4 and
+/// B2 = (−1, −1, 1, 1)/4 in 1/mm), held fixed, with the uniform angular velocity (ψ, φ, 0):
+/// γ̇31 = φ and γ̇23 = −ψ, and no other rate.
+#[test]
+fn transverse_shear_is_stored_without_kappa() {
+    let material = elastic_material(E, NU);
+    let p = params(3);
+    let (t, dt) = (0.8, 1e-6);
+    let (psi, phi) = (-60.0, 100.0); // rad/s
+    let mut states = ElementStates::new(1, &p, t);
+    let outputs = OneStep::held(centred_square(), zero(), [Vec3::new(psi, phi, 0.0); 4], dt)
+        .run(&material, 7.85e-9, &p, &mut states)
+        .expect("a valid step");
+
+    let (s23, s31) = (G * dt * -psi, G * dt * phi);
+    let [stored23, stored31] = states.transverse_shear()[0];
+    assert_rel(stored23, s23, 1e-12, "σ23 = G Δt γ̇23, without κ");
+    assert_rel(stored31, s31, 1e-12, "σ31 = G Δt γ̇31, without κ");
+    assert_eq!(
+        states.thickness()[0],
+        t,
+        "no in-plane strain, no change of t"
+    );
+
+    let area = 4.0;
+    let b1 = [-0.25, 0.25, 0.25, -0.25];
+    let b2 = [-0.25, -0.25, 0.25, 0.25];
+    let (f23, f31) = (t * s23, t * s31);
+    for (i, slot) in outputs.forces().iter().enumerate() {
+        let what = format!("node {i}");
+        let fz = area * KAPPA * (b1[i] * f31 + b2[i] * f23);
+        assert_rel(slot[2], fz, 1e-12, &format!("{what}: fz"));
+        assert_rel(
+            slot[3],
+            -area * KAPPA * f23 / 4.0,
+            1e-12,
+            &format!("{what}: mx"),
+        );
+        assert_rel(
+            slot[4],
+            area * KAPPA * f31 / 4.0,
+            1e-12,
+            &format!("{what}: my"),
+        );
+        assert_eq!([slot[0], slot[1], slot[5]], [0.0; 3], "{what}: fx, fy, mz");
     }
 }
