@@ -5,7 +5,7 @@ status: To Do
 assignee:
   - '@orchestrator'
 created_date: '2026-12-12T12:57:20Z'
-updated_date: '2026-12-22T14:09:28Z'
+updated_date: '2026-12-24T07:18:03Z'
 labels:
   - lane-process
 dependencies: []
@@ -29,6 +29,7 @@ Follow-ups from the review of FS-015 (#8, round 1 verdict), and one from FS-014.
 - [ ] #2 verifier.md has a fix-round section: how the verifier reads the verdict on #M, names its fix commits and reports
 - [ ] #3 The take-task skill starts the verifier for a numerics task, names #M to the reviewer and merges #M first
 - [ ] #4 workflow.md's Git section describes both rulesets on main: 'main: light safety net' (admins bypass it, so board commits go straight to main) and 'main: no force push or deletion' (no bypass, FS-014)
+- [ ] #5 orchestrator.md's 'Preparation work' gives both forms of the scaffold's dead_code expectation: the plain #[expect(dead_code, reason = ...)] for a private item that nothing uses, and #[cfg_attr(not(test), expect(dead_code, reason = ...))] only for one that a unit test uses (FS-109's scaffold, #23)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -45,4 +46,6 @@ Follow-ups from the review of FS-015 (#8, round 1 verdict), and one from FS-014.
 2026-12-13 · Opus 5.5 (orchestrator) · Added criterion 4 from FS-014: the owner added a second ruleset on main without bypass, so workflow.md's Git section, which says only the deny rules stop force pushes, is out of date.
 
 2026-12-22 · Opus 5.5 (orchestrator) · From FS-104's escalation (#13): implementer.md does not say whether a higher tier that takes over a branch rewrites the pull-request body (Plan, Handoff) or only adds a round comment. The tier-A implementer updated the body. Say which in 'Fix rounds'.
+
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-109's scaffold (#23): orchestrator.md's 'Preparation work' prescribes `#[cfg_attr(not(test), expect(dead_code, reason = ...))]` for every private item that nothing calls yet. That form is right only for an item that a unit test uses. For an item that nothing uses in either build, clippy --all-targets also compiles the test build, where the item is dead and the expectation is absent, so `-D warnings` fails; FS-109 used the plain `#[expect(dead_code, reason = ...)]`. Give both forms and when each applies.
 <!-- SECTION:NOTES:END -->
