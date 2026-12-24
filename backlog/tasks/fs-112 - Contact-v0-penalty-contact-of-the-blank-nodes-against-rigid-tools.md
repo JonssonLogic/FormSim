@@ -1,10 +1,11 @@
 ---
 id: FS-112
 title: 'Contact v0: penalty contact of the blank nodes against rigid tools'
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-b'
 created_date: '2026-12-13T18:08:19Z'
-updated_date: '2026-12-24T07:31:48Z'
+updated_date: '2026-12-24T21:23:34Z'
 labels:
   - tier-b
   - lane-explicit
@@ -122,4 +123,6 @@ From FS-107's scaffold (#12): Bvh::closest must get the mesh the hierarchy was b
 2026-12-19 · Opus 5.5 (orchestrator) · From FS-107's review: Bvh::closest returns None for a NaN radius or a NaN query point, without a signal, and treats a negative radius as its absolute value. The contact pass checks that node positions are finite (see also FS-257).
 
 2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as 93595a5 (#22), approved in round 2. The interface above is the scaffold's: ContactForces replaces ContactScratch and the output slices (clippy's limit of 7 arguments), ToolSurface pairs a mesh with its hierarchy, ContactError gains NotFinite, and both functions panic on a caller's bugs before their loop. The Crossing message names two tools closer than the blank's thickness and the element size, not the speed: the penalty gives way by 10 p Δt²/(ρ t0), whatever the speed.
+
+2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-112-penalty-contact. Agent: implementer-b. The verifier starts at the claim (numerics): verify/FS-112-penalty-contact.
 <!-- SECTION:NOTES:END -->
