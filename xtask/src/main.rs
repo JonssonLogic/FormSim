@@ -15,6 +15,7 @@ mod setup;
 mod status;
 mod util;
 
+use std::io::{self, Write};
 use std::process::ExitCode;
 
 /// Result type of the commands: the error is a message for the user.
@@ -62,7 +63,8 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            eprintln!("error: {message}");
+            // Not `eprintln!`, which panics when standard error is a closed pipe.
+            let _ = writeln!(io::stderr(), "error: {message}");
             ExitCode::FAILURE
         }
     }
