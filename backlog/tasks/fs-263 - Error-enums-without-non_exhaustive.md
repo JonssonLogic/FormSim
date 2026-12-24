@@ -1,10 +1,11 @@
 ---
 id: FS-263
 title: 'Error enums without #[non_exhaustive]'
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-c'
 created_date: '2026-12-23T22:52:41Z'
-updated_date: '2026-12-23T22:52:48Z'
+updated_date: '2026-12-24T21:35:21Z'
 labels:
   - tier-c
   - lane-core
@@ -57,4 +58,6 @@ The owner's decision of 2026-12-23: the error enums of the workspace's crates ar
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23 · Opus 5.5 (orchestrator) · Created from the owner's decision on FS-111's question. Ready without a scaffold: the change is an attribute, which the compiler checks.
+
+2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-263-error-enums. Agent: implementer-c.
 <!-- SECTION:NOTES:END -->

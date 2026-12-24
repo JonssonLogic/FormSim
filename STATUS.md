@@ -21,6 +21,7 @@ No task is blocked.
 | FS-103 | Structured quad mesher and the mesh quality report | In Progress | @implementer-c | task/FS-103-structured-mesher |
 | FS-109 | Renderer v0: a shell mesh with a fringe, tools, and offscreen pixel tests | In Progress | @implementer-b | task/FS-109-renderer |
 | FS-112 | Contact v0: penalty contact of the blank nodes against rigid tools | Review | @implementer-b | task/FS-112-penalty-contact |
+| FS-263 | Error enums without #[non_exhaustive] | In Progress | @implementer-c | task/FS-263-error-enums |
 
 ## Ready queue
 
@@ -28,7 +29,6 @@ No task is blocked.
 |---|---|---|---|
 | FS-011 | Test the output that cargo xtask check prints, and show a failing step's exit status | B | process |
 | FS-260 | Theory follow-ups from FS-101: the defaults in SPEC.md, and the ramp at tr = 0 | C | explicit |
-| FS-263 | Error enums without #[non_exhaustive] | C | core |
 
 ## Milestone progress
 
