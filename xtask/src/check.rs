@@ -287,10 +287,11 @@ fn run_step(command: &mut Command, mode: Mode) -> Outcome {
 /// 3. Start `command` with the two files as its standard output and standard error, and with
 ///    `Stdio::null()` as its standard input, as `Command::output` gives in [`run_step`]. Wait
 ///    for it to exit.
-/// 4. Only then read both files back as bytes, and join them with [`joined_output`]. So the
-///    output is byte for byte what [`run_step`] gives in [`Mode::Quiet`], and output that is not
-///    UTF-8 is decoded lossily, as there (`fs::read_to_string` would fail it). So is the rest of
-///    the [`Outcome`]: `passed` from the exit status, and `status` the exit status.
+/// 4. Only then read both files back as bytes, from their paths: not through a handle kept from
+///    step 2, which still reads a file that has been deleted. Join them with [`joined_output`].
+///    So the output is byte for byte what [`run_step`] gives in [`Mode::Quiet`], and output that
+///    is not UTF-8 is decoded lossily, as there (`fs::read_to_string` would fail it). So is the
+///    rest of the [`Outcome`]: `passed` from the exit status, and `status` the exit status.
 ///
 /// A failure fails the step and ends it at once:
 ///
