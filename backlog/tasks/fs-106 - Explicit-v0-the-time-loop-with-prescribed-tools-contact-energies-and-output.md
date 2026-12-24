@@ -4,7 +4,7 @@ title: 'Explicit v0: the time loop with prescribed tools, contact, energies and 
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:07Z'
-updated_date: '2026-12-24T07:17:25Z'
+updated_date: '2026-12-24T07:32:13Z'
 labels:
   - tier-a
   - lane-explicit
@@ -71,6 +71,8 @@ The pieces of the loop (the central-difference updates of steps 2, 4, 8 and 9, t
 **Pitfalls:** those of `docs/theory/explicit.md#pitfalls`, and:
 - The first step is the time-step factor times the smallest Δte of FS-105's `time_steps` at x0; later steps take the Δte that FS-105's `step` returns at x_{n+1}.
 - The penalty stiffness uses the step that follows: Δt_{1/2} at the start, Δt_{n+3/2} in step 7.
+- FS-112's contact (merged scaffold): build each tool's `ToolSurface` once, before the loop; in each step make the `ContactTool`s with the current translations s(t)·a, and pass one `ContactForces`, sized once for the mesh and the tool count. `contact_pass` panics on a translation that is not finite, so compute s(t) only from a validated `Stroke`.
+- Call FS-112's `initial_penetrations` once, before the first step, and stop the run if it lists a node (AC #10). Without it, a node behind a tool within t0 at t = 0 comes back from the first `contact_pass` as a Crossing, with a message about the wrong cause.
 - Every sum over nodes or elements (energies, tool forces) is `formsim_core::par::ordered_sum`; the element forces reach the nodes through `gather`; never `par_iter().sum()`.
 - Fixed degrees of freedom are zeroed in v_{n+1/2}, in a_{n+1} and in v_{n+1}.
 - Single-element dynamic tests use a time-step factor of at most 0.79: at 0.9 a free element diverges.
@@ -93,7 +95,7 @@ The pieces of the loop (the central-difference updates of steps 2, 4, 8 and 9, t
 - [ ] #7 Dome smoke test: a circular blank (R 25 mm, h 5 mm, 108 elements; mesh.md), t0 1 mm, the BH250 curve, rim clamped, pressed 5 mm at 2000 mm/s by a sphere of radius 10 mm tessellated with four-fold symmetry, runs to the end with a balance error (explicit.md#energies, itself a ratio) below 0.01 at every history row, because the penalty contact alone leaves 0.24 % of Wtool in the bounce of AC #3 and plasticity on a coarse mesh adds to it; the largest thinning within 5 mm of the pole; and thinning at nodes that a 90° rotation maps onto each other equal within 1 % of the largest thinning (absolute), because rounding differs between the rotated nodes and plasticity can amplify it
 - [ ] #8 Output: states at t = 0, at the first step at or after each output time and at the end; FS-102's reader gives back the mesh with the tools' triangle meshes, and the states with their times, node coordinates, thicknesses, integration-point stresses and ε̄p, transverse shear and tool positions; the histories hold the time step, the energies, the balance error and each tool's force and stroke at least as often as the states
 - [ ] #9 Failure checks (explicit.md#central-differences): a non-finite acceleration, an element with a corner Jacobian <= 0, a time step below 1 % of the first and a node that crosses a tool surface each stop the run with an error that names the node or element (and the tool) and the step; afterwards, once the test has finished the writer, the results file opens and holds every state written before the failure
-- [ ] #10 Initial penetration: a node with g < -0.01 t0 at t = 0 against a feature that is not on an open boundary stops the run before the first step with an error that lists the nodes (explicit.md#contact-in-m1)
+- [ ] #10 Initial penetration: a node with g < -0.01 t0 at t = 0 against a feature that is not on an open boundary stops the run before the first step with an error that lists the nodes (explicit.md#contact-in-m1), found with FS-112's initial_penetrations; the message tells the two cases apart, and a test has a node of each: a gap below -t0/2 puts the node behind the tool's surface (fix: check the tool's normals and its position), and a gap from -t0/2 to -0.01 t0 puts the blank within half its thickness of the tool (fix: move the tool or the blank apart)
 - [ ] #11 A run whose hardening is evaluated past the last table point reports one beyond-table warning in its summary, not one per point or step (material.md#hardening)
 - [ ] #12 Progress and cancel: the callback receives the time, the step, Δt and the energies at a bounded rate; returning Cancel ends the run after the current step, with the outcome Cancelled, and once the test has finished the writer the states written so far are readable
 - [ ] #13 Determinism (R-EXP-02): the dome smoke test gives byte-identical results files in rayon pools of 1, 2, 3, 7 and 16 threads
@@ -120,4 +122,6 @@ The pieces of the loop (the central-difference updates of steps 2, 4, 8 and 9, t
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-105 (#20, merged as 6b70d15; reference values #19, 2b68d15): use step, time_steps (at x0), lumped_mass, ElementStates and StepOutputs::beyond_table (one warning per run, criterion 11). Validate the density, t0 and Δt before the run, and reject an element whose Δte at x0 is not finite and positive. The element pass does not check an element's own state (t, σ23, σ31, Q) for finite values (FS-262).
 
 2026-12-24 · Opus 5.5 (orchestrator) · Owner decision: a large allocation that fails is reported with its cause and fix (try_reserve), not left to abort the process, and there is no fixed memory limit. FS-264 does it for the mesher; the solver's setup follows in a task filed when FS-106 is Done.
+
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-112's scaffold (#22, merged as 93595a5) and its review: two pitfalls (the contact types, and initial_penetrations before the first step), and criterion 10's message now tells a node behind the surface from a blank too close to the tool.
 <!-- SECTION:NOTES:END -->
