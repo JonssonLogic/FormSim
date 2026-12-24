@@ -188,7 +188,6 @@ fn prepare(
 /// between two stops, the background, a black edge, and a tool's grey, whose level is the same
 /// with each format.
 #[test]
-#[ignore = "FS-109"]
 fn every_format_shows_the_same_srgb_colours() {
     // The left element at t = 0.5, green; the right one at t = 0.125, (0, 127.5, 255); a tool
     // beside them.
@@ -234,7 +233,6 @@ fn every_format_shows_the_same_srgb_colours() {
 /// One renderer, two frames: a new size between them (a new depth buffer) and a new shell,
 /// which replaces the old one.
 #[test]
-#[ignore = "FS-109"]
 fn a_renderer_follows_a_new_size_and_a_new_shell() {
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let (_one_at_a_time, device, queue) = device();
@@ -266,7 +264,6 @@ fn a_renderer_follows_a_new_size_and_a_new_shell() {
 
 /// Tools that are set again replace the old ones; no tools draw none.
 #[test]
-#[ignore = "FS-109"]
 fn tools_that_are_set_again_replace_the_old_ones() {
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let (_one_at_a_time, device, queue) = device();
@@ -295,7 +292,6 @@ fn tools_that_are_set_again_replace_the_old_ones() {
 /// next frame, of the same size and seen by the same camera, without the tool, shows the blank.
 /// Left as it was, the depth buffer would hide the blank behind the tool that is gone.
 #[test]
-#[ignore = "FS-109"]
 fn the_depth_buffer_is_cleared_in_each_frame() {
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let (_one_at_a_time, device, queue) = device();
@@ -330,7 +326,6 @@ fn the_depth_buffer_is_cleared_in_each_frame() {
 /// positions, 50700 bytes as f32 alone, and the tool made of it as many; the frames are
 /// 16 × 16 pixels, so that this test's own readback buffer, 16 rows of 256 bytes, fits.
 #[test]
-#[ignore = "FS-109"]
 fn meshes_above_the_largest_buffer_are_too_large_and_the_scene_stays() {
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let (_one_at_a_time, device, queue) = device_with(wgpu::Limits {
@@ -376,7 +371,6 @@ fn meshes_above_the_largest_buffer_are_too_large_and_the_scene_stays() {
 }
 
 #[test]
-#[ignore = "FS-109"]
 #[should_panic(expected = "size")]
 fn prepare_with_a_side_of_zero_panics() {
     let (_one_at_a_time, device, queue) = device();
@@ -392,7 +386,6 @@ fn prepare_with_a_side_of_zero_panics() {
 }
 
 #[test]
-#[ignore = "FS-109"]
 #[should_panic(expected = "prepare")]
 fn render_before_prepare_panics() {
     let (_one_at_a_time, device, _queue) = device();
@@ -422,7 +415,6 @@ fn render_before_prepare_panics() {
 /// message that says "prepare", rather than draw the frame prepared before it; and the next
 /// frame of 64 × 64 pixels is prepared and drawn.
 #[test]
-#[ignore = "FS-109"]
 fn a_frame_above_the_largest_texture_is_invalid_size() {
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let (_one_at_a_time, device, queue) = device_with(wgpu::Limits {
@@ -454,4 +446,31 @@ fn a_frame_above_the_largest_texture_is_invalid_size() {
     prepare(&mut renderer, &device, &queue, size, &camera, &options);
     let image = draw(&device, &queue, &renderer, format, size);
     assert_only(&image, &[BACKGROUND_BYTES], "the frame prepared again");
+}
+
+/// The kind of values is part of the uniforms, which `prepare` wrote before the shell changed:
+/// a shell set after `prepare`, with values of the other kind, draws with its own kind in the
+/// next `render`, without another `prepare`. Per element, then per node (0 on the left, 1 on
+/// the right: green in the middle), then none: white.
+#[test]
+fn a_shell_set_after_prepare_is_drawn_with_its_own_kind_of_values() {
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let (_one_at_a_time, device, queue) = device();
+    let mut renderer = Renderer::new(&device, format);
+    let options = options((0.0, 1.0), false);
+    let size = (65, 65);
+    let per_element = grid(1, 1, 1.0, Some(Values::PerElement(vec![1.0])));
+    let per_node = grid(1, 1, 1.0, Some(Values::PerNode(vec![0.0, 1.0, 0.0, 1.0])));
+    let none = grid(1, 1, 1.0, None);
+    let camera = top_view(&per_element, &[], size);
+    upload(&mut renderer, &device, &queue, &per_element, &[]);
+    prepare(&mut renderer, &device, &queue, size, &camera, &options);
+    let image = draw(&device, &queue, &renderer, format, size);
+    assert_colour(&image, 32, 32, RED, 2.0, "per element");
+    upload(&mut renderer, &device, &queue, &per_node, &[]);
+    let image = draw(&device, &queue, &renderer, format, size);
+    assert_colour(&image, 32, 32, GREEN, 3.0, "per node, set after prepare");
+    upload(&mut renderer, &device, &queue, &none, &[]);
+    let image = draw(&device, &queue, &renderer, format, size);
+    assert_colour(&image, 32, 32, WHITE, 2.0, "no values, set after prepare");
 }

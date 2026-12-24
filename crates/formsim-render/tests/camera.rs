@@ -52,7 +52,6 @@ const ASPECTS: [f32; 3] = [1.0, 2.0, 0.5];
 /// Verifies AC #6: the box's centre at the image centre within one pixel, and the whole box
 /// inside the image.
 #[test]
-#[ignore = "FS-109"]
 fn fit_centres_the_box_and_keeps_all_of_it_in_the_image() {
     for direction in DIRECTIONS {
         for aspect in ASPECTS {
@@ -84,7 +83,6 @@ fn fit_centres_the_box_and_keeps_all_of_it_in_the_image() {
 /// direction, with yaw = −π/2 along ±Z (where atan2(−0, −0) would give −π along +Z), and the
 /// distance ρ / sin α of its doc comment.
 #[test]
-#[ignore = "FS-109"]
 fn fit_sets_the_documented_fields() {
     for direction in DIRECTIONS {
         for aspect in ASPECTS {
@@ -132,7 +130,6 @@ fn fit_sets_the_documented_fields() {
 /// Seen along −Z the camera looks straight down, with +X to the right and +Y up: the doc
 /// comment's yaw = −π/2 for a direction along Z. A mirrored image, or one turned by 90°, fails.
 #[test]
-#[ignore = "FS-109"]
 fn the_top_view_has_x_to_the_right_and_y_up() {
     let size = (301, 301);
     let camera = Camera::fit(BOX_MIN, BOX_MAX, [0.0, 0.0, -1.0], 1.0);
@@ -159,7 +156,6 @@ fn the_top_view_has_x_to_the_right_and_y_up() {
 
 /// A box of size 0, a point, is framed as a sphere of radius 1 mm.
 #[test]
-#[ignore = "FS-109"]
 fn a_point_is_framed_as_a_sphere_of_one_millimetre() {
     let p = [5.0, -2.0, 3.0];
     let camera = Camera::fit(p, p, [0.0, 1.0, 0.0], 1.0);
@@ -173,7 +169,6 @@ fn a_point_is_framed_as_a_sphere_of_one_millimetre() {
 }
 
 #[test]
-#[ignore = "FS-109"]
 #[should_panic(expected = "direction")]
 fn fit_rejects_a_zero_direction() {
     let _ = Camera::fit(BOX_MIN, BOX_MAX, [0.0, 0.0, 0.0], 1.0);
@@ -181,7 +176,6 @@ fn fit_rejects_a_zero_direction() {
 
 /// A box or a direction with a component that is NaN or infinite: "finite".
 #[test]
-#[ignore = "FS-109"]
 fn fit_rejects_a_box_or_a_direction_that_is_not_finite() {
     let cases = [
         (BOX_MIN, [f32::NAN, 1.0, 1.0], [0.0, 0.0, -1.0]),
@@ -202,7 +196,6 @@ fn fit_rejects_a_box_or_a_direction_that_is_not_finite() {
 
 /// An aspect ratio that is not a finite number > 0: "aspect".
 #[test]
-#[ignore = "FS-109"]
 fn fit_rejects_an_aspect_ratio_that_is_not_a_finite_number_above_zero() {
     for aspect in [0.0, -1.0, f32::NAN, f32::INFINITY] {
         let message = panic_message(|| {
@@ -228,7 +221,6 @@ fn camera() -> Camera {
 /// Orbit adds to yaw and pitch, clamps the pitch at ±π/2, and ignores deltas that are not
 /// finite.
 #[test]
-#[ignore = "FS-109"]
 fn orbit_turns_the_eye_and_clamps_the_pitch() {
     let mut c = camera();
     c.orbit(0.5, -0.1);
@@ -251,7 +243,6 @@ fn orbit_turns_the_eye_and_clamps_the_pitch() {
 
 /// The target stays at the image centre while the camera orbits.
 #[test]
-#[ignore = "FS-109"]
 fn the_target_stays_at_the_centre_while_orbiting() {
     let size = (201, 101);
     let mut c = camera();
@@ -268,7 +259,6 @@ fn the_target_stays_at_the_centre_while_orbiting() {
 /// Pan moves the scene the other way on the screen: by a quarter of the image's height for
 /// pan(0.25, 0) and pan(0, 0.25), to the left and down.
 #[test]
-#[ignore = "FS-109"]
 fn pan_moves_the_scene_by_fractions_of_the_view_height() {
     let size = (301, 201);
     let old = camera();
@@ -298,7 +288,6 @@ fn pan_moves_the_scene_by_fractions_of_the_view_height() {
 
 /// Zoom divides the distance by the factor, and ignores a factor that is not finite and > 0.
 #[test]
-#[ignore = "FS-109"]
 fn zoom_divides_the_distance() {
     let mut c = camera();
     c.zoom(2.0);
@@ -317,7 +306,6 @@ fn zoom_divides_the_distance() {
 
 /// A point behind the eye is not in view.
 #[test]
-#[ignore = "FS-109"]
 fn a_point_behind_the_eye_projects_to_none() {
     let c = Camera {
         target: [0.0, 0.0, 0.0],
@@ -329,4 +317,67 @@ fn a_point_behind_the_eye_projects_to_none() {
     // The eye is at (10, 0, 0), looking along −X.
     assert!(c.project([0.0, 0.0, 0.0], (100, 100)).is_some());
     assert_eq!(c.project([20.0, 0.0, 0.0], (100, 100)), None);
+}
+
+/// `project` is `None` outside the planes the renderer clips at, the near plane at
+/// distance/100 and the far plane at distance·100: a point in front of the eye but nearer than
+/// the near plane, or beyond the far plane, is not drawn, so it has no place in the image.
+#[test]
+fn a_point_outside_the_near_and_far_planes_projects_to_none() {
+    let c = Camera {
+        target: [0.0, 0.0, 0.0],
+        distance: 10.0,
+        yaw: 0.0,
+        pitch: 0.0,
+        fov_y: FRAC_PI_4,
+    };
+    // The eye is at (10, 0, 0), looking along −X: near plane at x = 9.9, far plane at
+    // x = −990.
+    let size = (100, 100);
+    assert!(c.project([9.89, 0.0, 0.0], size).is_some());
+    assert_eq!(c.project([9.95, 0.0, 0.0], size), None);
+    assert!(c.project([-980.0, 0.0, 0.0], size).is_some());
+    assert_eq!(c.project([-1000.0, 0.0, 0.0], size), None);
+}
+
+/// A point to the camera's right is on the right of the image, and one above it above the
+/// centre, at yaw 0 and pitch 0 where right is +Y and up is +Z: the sign of each axis. Then
+/// with a yaw of 90° right is −X, and with a pitch the up vector tilts: u = (0, −sin p, cos p).
+#[test]
+fn right_and_up_follow_the_cameras_axes() {
+    let size = (200, 200);
+    let c = Camera {
+        target: [0.0, 0.0, 0.0],
+        distance: 10.0,
+        yaw: 0.0,
+        pitch: 0.0,
+        fov_y: FRAC_PI_4,
+    };
+    let [x, y] = c.project([0.0, 1.0, 0.0], size).expect("in view");
+    assert!(x > 100.0 + 5.0 && (y - 100.0).abs() < 1e-3, "({x}, {y})");
+    let [x, y] = c.project([0.0, 0.0, 1.0], size).expect("in view");
+    assert!(y < 100.0 - 5.0 && (x - 100.0).abs() < 1e-3, "({x}, {y})");
+    // Turned by 90° about Z, the eye is at +Y, and right is −X.
+    let c = Camera {
+        yaw: FRAC_PI_2,
+        ..c
+    };
+    let [x, y] = c.project([-1.0, 0.0, 0.0], size).expect("in view");
+    assert!(x > 100.0 + 5.0 && (y - 100.0).abs() < 1e-3, "({x}, {y})");
+    // With a pitch of 0.4 the eye is above the horizon, and the up vector tilts away from it:
+    // at yaw 0, u = (−sin p, 0, cos p); at yaw 90°, u = (0, −sin p, cos p). Either lands
+    // straight above the centre.
+    let (s, k) = 0.4_f32.sin_cos();
+    for (yaw, up) in [(0.0, [-s, 0.0, k]), (FRAC_PI_2, [0.0, -s, k])] {
+        let c = Camera {
+            yaw,
+            pitch: 0.4,
+            ..c
+        };
+        let [x, y] = c.project(up, size).expect("in view");
+        assert!(
+            y < 100.0 - 5.0 && (x - 100.0).abs() < 1e-2,
+            "yaw {yaw}: ({x}, {y})"
+        );
+    }
 }

@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-use crate::{Camera, RenderOptions, ShellMesh, ToolMesh};
+use crate::renderer::{check_buffer_sizes, with_memory_scope};
+use crate::{Camera, RenderOptions, Renderer, ShellMesh, ToolMesh};
 
 /// An RGBA8 image in sRGB: `pixels` holds the rows top to bottom, each row left to right, four
 /// bytes (R, G, B, A) per pixel and no padding, so `pixels.len() == 4 · width · height`. A is
@@ -49,7 +50,7 @@ impl Image {
 /// handler, which panics; an allocation of the computer's memory that fails would abort.
 ///
 /// Not `#[non_exhaustive]` (owner decision, 2026-12-23): the app's match over it, which gives
-/// each variant its message ID (FS-111), stays exhaustive, so a new variant cannot reach a user
+/// each variant its message ID (FS-113), stays exhaustive, so a new variant cannot reach a user
 /// without one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RenderError {
@@ -165,7 +166,8 @@ impl std::error::Error for RenderError {}
 ///   [`Renderer::set_tools`](crate::Renderer::set_tools) say: each checked before the buffer
 ///   is created;
 /// - [`RenderError::OutOfMemory`] when an allocation on the device fails, caught by an
-///   out-of-memory error scope around the creation of the resources and the submission of the
+///   out-of-memory error scope around the creation of the texture and the readback buffer (the
+///   renderer's own creation in `Renderer::new` is not covered) and the submission of the
 ///   frame, or when the image's pixels cannot be reserved (`Vec::try_reserve_exact`);
 /// - [`RenderError::NoAdapter`]; [`RenderError::NoDevice`], also for an adapter that cannot
 ///   give the limits above; and [`RenderError::Readback`].
@@ -215,13 +217,143 @@ fn render_with(
     let _one_at_a_time = ONE_AT_A_TIME
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    // An error scope in wgpu 30 is thread-local:
-    //     let scope = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-    //     ... create, or encode and submit ...
-    //     if pollster::block_on(scope.pop()).is_some() { return Err(RenderError::OutOfMemory) }
-    // On native the future of pop() is ready at once.
-    let _ = (backends, limits, shell, tools, camera, options);
-    todo!("FS-109: render an image of {size:?}")
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = backends;
+    let instance = wgpu::Instance::new(descriptor);
+    let request = |force_fallback_adapter: bool| {
+        pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            force_fallback_adapter,
+            ..Default::default()
+        }))
+    };
+    let adapter = request(false)
+        .or_else(|_| request(true))
+        .map_err(|_| RenderError::NoAdapter)?;
+    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        label: Some("formsim-render offscreen"),
+        required_limits: limits.clone(),
+        ..Default::default()
+    }))
+    .map_err(|error| RenderError::NoDevice {
+        reason: error.to_string(),
+    })?;
+    render_on(&device, &queue, shell, tools, camera, options, size)
+}
+
+/// The offscreen frame on `device`: the texture, the renderer, the copy and the readback.
+fn render_on(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    shell: &ShellMesh,
+    tools: &[ToolMesh],
+    camera: &Camera,
+    options: &RenderOptions,
+    size: (u32, u32),
+) -> Result<Image, RenderError> {
+    const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let (width, height) = size;
+    let limit = device.limits().max_texture_dimension_2d;
+    if width == 0 || height == 0 || width > limit || height > limit {
+        return Err(RenderError::InvalidSize {
+            width,
+            height,
+            limit,
+        });
+    }
+    // Rows of the copy are padded to 256 bytes.
+    let row = 4 * u64::from(width);
+    let alignment = u64::from(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+    let padded_row = row.div_ceil(alignment) * alignment;
+    let readback_bytes = padded_row * u64::from(height);
+    check_buffer_sizes(device, &[readback_bytes])?;
+    let mut pixels: Vec<u8> = Vec::new();
+    pixels
+        .try_reserve_exact(4 * width as usize * height as usize)
+        .map_err(|_| RenderError::OutOfMemory)?;
+
+    let mut renderer = Renderer::new(device, FORMAT);
+    renderer.set_shell(device, queue, shell)?;
+    renderer.set_tools(device, queue, tools)?;
+    renderer.prepare(device, queue, size, camera, options)?;
+
+    let extent = wgpu::Extent3d {
+        width,
+        height,
+        depth_or_array_layers: 1,
+    };
+    let (texture, readback) = with_memory_scope(device, || {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("formsim-render image"),
+            size: extent,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let readback = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("formsim-render readback"),
+            size: readback_bytes,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        (texture, readback)
+    })?;
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    with_memory_scope(device, || {
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("formsim-render image"),
+        });
+        renderer.render(&mut encoder, &view);
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded_row as u32),
+                    rows_per_image: Some(height),
+                },
+            },
+            extent,
+        );
+        queue.submit([encoder.finish()]);
+    })?;
+
+    let (sender, receiver) = std::sync::mpsc::channel();
+    readback.map_async(wgpu::MapMode::Read, .., move |result| {
+        // The receiver is waiting below; a send that fails changes nothing.
+        let _ = sender.send(result);
+    });
+    let readback_error = |reason: String| RenderError::Readback { reason };
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .map_err(|error| readback_error(error.to_string()))?;
+    receiver
+        .recv()
+        .map_err(|error| readback_error(error.to_string()))?
+        .map_err(|error| readback_error(error.to_string()))?;
+    {
+        let mapped = readback
+            .get_mapped_range(..)
+            .map_err(|error| readback_error(error.to_string()))?;
+        let (row, padded_row) = (row as usize, padded_row as usize);
+        for y in 0..height as usize {
+            pixels.extend_from_slice(&mapped[y * padded_row..y * padded_row + row]);
+        }
+    }
+    readback.unmap();
+    Ok(Image {
+        width,
+        height,
+        pixels,
+    })
 }
 
 #[cfg(test)]
@@ -241,7 +373,6 @@ mod tests {
 
     /// AC #1: no adapter is an error, not a panic.
     #[test]
-    #[ignore = "FS-109"]
     fn no_adapter_is_an_error_not_a_panic() {
         let (camera, options) = view();
         let result = render_with(
@@ -260,7 +391,6 @@ mod tests {
     /// is created, and one of exactly `max_buffer_size` bytes is not. At 64 pixels a row is 256
     /// bytes, so 64 × 64 pixels need 16384 bytes, and 64 × 16 pixels 4096, the limit here.
     #[test]
-    #[ignore = "FS-109"]
     fn a_readback_buffer_above_the_device_limit_is_too_large() {
         let (camera, options) = view();
         let limits = wgpu::Limits {
@@ -289,6 +419,15 @@ mod tests {
         assert_eq!(
             (image.width, image.height, image.pixels.len()),
             (64, 16, 4096)
+        );
+        // At 17 pixels a row of 68 bytes pads to 256: 17 rows need 4352 bytes, where the
+        // unpadded 4 · 17 · 17 = 1156 would pass the limit.
+        assert_eq!(
+            render((17, 17)),
+            Err(RenderError::TooLarge {
+                bytes: 4352,
+                limit: 4096
+            })
         );
     }
 
