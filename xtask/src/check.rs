@@ -120,14 +120,19 @@ pub fn run(args: &[String]) -> Result {
 ///    the step's output.
 /// 3. The step runs: in [`Mode::Stream`] with [`run_step`]; in [`Mode::Quiet`] with
 ///    [`run_step`] until FS-012, then with [`run_logged_step`], given `logs` and the step's name.
-/// 4. The step's line on `out`, where `<t>` is the time from just before `command(step)` to the
-///    step's end, in seconds, `as_secs_f32` written with `{:.1}`:
-///    - a step that passed: `-- <name>: ok (<t> s)\n`;
-///    - a step that failed: first its [`Outcome::output`], on `err` in stream mode and on `out`
-///      in quiet mode; then `-- <name>: FAILED (<t> s, <status>); <fix>\n`, where `<status>` is
-///      [`Outcome::status`] as `Display` writes it: `exit code: 3` on Windows, `exit status: 3`
-///      or `signal: 9 (SIGKILL)` on Unix. A step without a status, one that did not start,
-///      gets `-- <name>: FAILED (<t> s); <fix>\n`.
+/// 4. The step's lines, where `<t>` is the time from just before `command(step)` to the step's
+///    end, in seconds, `as_secs_f32` written with `{:.1}`:
+///    - a step that passed: `-- <name>: ok (<t> s)\n` on `out`;
+///    - a step that ran and failed: first its [`Outcome::output`], on `err` in stream mode and on
+///      `out` in quiet mode; then `-- <name>: FAILED (<t> s, <status>); <fix>\n` on `out`, where
+///      `<status>` is [`Outcome::status`] as `Display` writes it: `exit code: 3` or
+///      `exit code: 0xc0000005` on Windows, `exit status: 3` or `signal: 9 (SIGKILL)` on Unix,
+///      which a text built from `ExitStatus::code` does not match;
+///    - a step without a status, which did not run because its program could not start or
+///      (FS-012) its log files could not be created: first the reason, its
+///      [`Outcome::output`], where the output of a step that ran would go; then
+///      `-- <name>: FAILED (<t> s); it did not run: see the reason above\n` on `out`, with no fix
+///      of its own, as nothing ran (the owner's decision of 2026-12-24).
 ///
 /// So in quiet mode a passing step writes only its `ok` line, whatever it printed, and nothing
 /// goes on `err`.
@@ -141,7 +146,8 @@ pub fn run(args: &[String]) -> Result {
 ///   ran, separated by `, `.
 ///
 /// A write or flush on `out` or `err` that fails ends the run at once, with
-/// `Err("could not write the output: <error>")`.
+/// `Err("could not write the output: <error>")`: no further step starts, and nothing more is
+/// written.
 ///
 /// `logs` is the folder of quiet mode's log files: [`log_folder`] in `run`, and a folder of
 /// their own in the tests (FS-012's pitfalls say why). Stream mode leaves it alone: it creates
@@ -185,8 +191,9 @@ fn log_folder() -> PathBuf {
 enum Mode {
     /// Each step's output streams to the terminal as it runs: the default, and what CI uses.
     Stream,
-    /// Each step's output is captured. `run` prints a passing step as one line, and a failing
-    /// step's output in full.
+    /// Each step's output is captured: a passing step shows as one line, and a failing step
+    /// with its output in full. From FS-012 on, the output also goes to the step's two log files
+    /// as it arrives.
     Quiet,
 }
 
@@ -195,16 +202,18 @@ enum Mode {
 struct Outcome {
     /// Whether the step passed.
     passed: bool,
-    /// The step's exit status, or `None` when it did not start: its program could not be
-    /// started, or (FS-012) its log files could not be created. [`run_steps`] writes it on the
-    /// FAILED line (FS-011).
+    /// The step's exit status, or `None` when it did not run: its program could not be started,
+    /// or (FS-012) its log files could not be created. [`run_steps`] writes it on the FAILED
+    /// line (FS-011); without it, the line says that the step did not run.
     #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-011"))]
     status: Option<ExitStatus>,
-    /// In [`Mode::Quiet`], the step's standard output followed by its standard error. In both
-    /// modes, `could not start <program>: <error>` when the program could not be started.
-    /// Otherwise empty. Each non-empty part ends with a newline: one is added where it is
-    /// missing, and an empty part adds nothing. `run` prints `output` before the FAILED line
-    /// whenever the step failed, in both modes.
+    /// In [`Mode::Quiet`], the step's standard output followed by its standard error. Instead,
+    /// the reason when the step did not run or its output could not be read back:
+    /// `could not start <program>: <error>` in both modes; in quiet mode from FS-012 on,
+    /// `could not create <path>: <error>` or `could not read <path>: <error>`. Otherwise empty.
+    /// Each non-empty part ends with a newline: one is added where it is missing, and an empty
+    /// part adds nothing. The caller of [`run_step`] or [`run_logged_step`] writes `output`
+    /// before the FAILED line whenever the step failed, in both modes.
     output: String,
 }
 
@@ -231,7 +240,7 @@ fn parse_args(args: &[String]) -> Result<Mode> {
 }
 
 /// Runs `command` and returns its [`Outcome`]. It prints nothing itself: the timing and the `--`
-/// lines belong to `run`.
+/// lines belong to its caller.
 ///
 /// - [`Mode::Stream`]: `Command::status`; the child inherits xtask's standard output and standard
 ///   error, so nothing is captured.
@@ -279,18 +288,22 @@ fn run_step(command: &mut Command, mode: Mode) -> Outcome {
 ///    `Stdio::null()` as its standard input, as `Command::output` gives in [`run_step`]. Wait
 ///    for it to exit.
 /// 4. Only then read both files back as bytes, and join them with [`joined_output`]. So the
-///    output is byte for byte what [`run_step`] gives in [`Mode::Quiet`], and so is the rest of
+///    output is byte for byte what [`run_step`] gives in [`Mode::Quiet`], and output that is not
+///    UTF-8 is decoded lossily, as there (`fs::read_to_string` would fail it). So is the rest of
 ///    the [`Outcome`]: `passed` from the exit status, and `status` the exit status.
 ///
 /// A failure fails the step and ends it at once:
 ///
 /// - The folder or a file cannot be created: the output is `could not create <path>: <error>\n`,
 ///   with the path as `Path::display` writes it (`logs` itself for the folder), and the status is
-///   `None`. `command` does not start.
+///   `None`, so the step's FAILED line says that it did not run. `command` does not start.
 /// - The program cannot start: `could not start <program>: <error>\n` and `None`, as in
 ///   [`run_step`]. Its two files stay, empty.
-/// - A file cannot be read back: `could not read <path>: <error>\n`, for the first such file,
-///   with the step's exit status.
+/// - A file cannot be read back: `could not read <path>: <error>\n`, for the first such file
+///   only, the standard-output file before the standard-error file. The step ran, so `status`
+///   is its exit status, and `passed` is false even when it exited with 0: its FAILED line gives
+///   the status, `exit code: 0` for example, and the step's fix. Never read such a file as
+///   empty, which would report the step as passed.
 ///
 /// FS-010's tests still call [`run_step`] with [`Mode::Quiet`], so its capture through pipes
 /// stays as it is.
@@ -321,11 +334,13 @@ fn joined_output(stdout: &[u8], stderr: &[u8]) -> String {
 mod tests {
     use super::*;
 
+    use std::cell::RefCell;
     use std::ffi::OsStr;
     use std::fs::{self, File, OpenOptions};
     use std::io;
     use std::process::Stdio;
-    use std::thread;
+    use std::rc::Rc;
+    use std::thread::{self, JoinHandle};
     use std::time::Duration;
 
     use regex::Regex;
@@ -519,6 +534,10 @@ mod tests {
     const FAIL: Step = fake("fail", &[FAIL_SCRIPT], "fix-fail");
     const MISSING: Step = fake("missing", &[], "fix-missing");
 
+    /// The end of the FAILED line of a step that did not run, in place of its fix (the owner's
+    /// decision of 2026-12-24).
+    const DID_NOT_RUN: &str = "it did not run: see the reason above";
+
     /// A fake step for [`fake_command`]. Its one argument is a script for the platform's shell;
     /// without one, it stands for a program that does not exist.
     const fn fake(name: &'static str, args: &'static [&'static str], fix: &'static str) -> Step {
@@ -535,6 +554,15 @@ mod tests {
         match step.args {
             [script] => shell(script),
             _ => Command::new(NO_SUCH_PROGRAM),
+        }
+    }
+
+    /// The process of a fake step, run in `folder`.
+    fn fake_command_in(folder: &Path) -> impl Fn(&Step) -> Command + '_ {
+        move |step| {
+            let mut command = fake_command(step);
+            command.current_dir(folder);
+            command
         }
     }
 
@@ -621,15 +649,25 @@ mod tests {
         result: Result,
     }
 
-    /// Runs the fake `steps` with `logs` as the log folder.
-    fn run_fake(steps: &[Step], mode: Mode, logs: &Path) -> Ran {
+    /// Runs `steps`, each one's process from `command`, with `logs` as the log folder.
+    fn run_with(
+        steps: &[Step],
+        mode: Mode,
+        command: impl Fn(&Step) -> Command,
+        logs: &Path,
+    ) -> Ran {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let result = run_steps(steps, mode, fake_command, logs, &mut out, &mut err);
+        let result = run_steps(steps, mode, command, logs, &mut out, &mut err);
         Ran {
             out: masked(&out),
             err: masked(&err),
             result,
         }
+    }
+
+    /// Runs the fake `steps` with `logs` as the log folder.
+    fn run_fake(steps: &[Step], mode: Mode, logs: &Path) -> Ran {
+        run_with(steps, mode, fake_command, logs)
     }
 
     #[test]
@@ -647,7 +685,7 @@ mod tests {
                  \n== xtask check: fail ==\n\
                  -- fail: FAILED (<t> s, {fail}); fix-fail\n\
                  \n== xtask check: missing ==\n\
-                 -- missing: FAILED (<t> s); fix-missing\n\
+                 -- missing: FAILED (<t> s); {DID_NOT_RUN}\n\
                  \n"
             )
         );
@@ -672,7 +710,7 @@ mod tests {
                  fail-out{NL}fail-err{NL}\
                  -- fail: FAILED (<t> s, {fail}); fix-fail\n\
                  {}\
-                 -- missing: FAILED (<t> s); fix-missing\n",
+                 -- missing: FAILED (<t> s); {DID_NOT_RUN}\n",
                 could_not_start()
             )
         );
@@ -714,28 +752,40 @@ mod tests {
 
     #[test]
     #[ignore = "FS-011"]
-    fn a_step_that_fails_without_output_shows_its_exit_status_in_both_modes() {
+    fn a_step_that_crashes_without_output_shows_its_exit_status_in_both_modes() {
+        // A crash: `Display` writes it as `exit code: 0xc0000005` on Windows and as
+        // `signal: 9 (SIGKILL)` on Unix, so a status written by hand from `code()` fails.
+        const CRASH: &str = if cfg!(windows) {
+            "exit -1073741819"
+        } else {
+            "kill -9 $$"
+        };
         let folder = TestFolder::new("exit-status");
-        let status = status_of("exit 7");
-        assert_eq!(status.code(), Some(7));
-        let steps = [fake("silent", &["exit 7"], "fix-silent")];
+        let status = status_of(CRASH);
+        let crashed = if cfg!(windows) {
+            Some(0xc000_0005_u32.cast_signed())
+        } else {
+            None
+        };
+        assert_eq!(status.code(), crashed, "{status}");
+        let steps = [fake("crash", &[CRASH], "fix-crash")];
         let stream = run_fake(&steps, Mode::Stream, &folder.join("logs"));
         assert_eq!(
             stream.out,
             format!(
-                "\n== xtask check: silent ==\n\
-                 -- silent: FAILED (<t> s, {status}); fix-silent\n\
+                "\n== xtask check: crash ==\n\
+                 -- crash: FAILED (<t> s, {status}); fix-crash\n\
                  \n"
             )
         );
         let quiet = run_fake(&steps, Mode::Quiet, &folder.join("logs"));
         assert_eq!(
             quiet.out,
-            format!("-- silent: FAILED (<t> s, {status}); fix-silent\n")
+            format!("-- crash: FAILED (<t> s, {status}); fix-crash\n")
         );
         for ran in [stream, quiet] {
             assert_eq!(ran.err, "");
-            assert_eq!(ran.result, Err("xtask check failed in: silent".to_string()));
+            assert_eq!(ran.result, Err("xtask check failed in: crash".to_string()));
         }
     }
 
@@ -757,7 +807,7 @@ mod tests {
             format!(
                 "\n== xtask check: zeta ==\n-- zeta: FAILED (<t> s, {three}); fix-zeta\n\
                  \n== xtask check: alpha ==\n-- alpha: ok (<t> s)\n\
-                 \n== xtask check: mid ==\n-- mid: FAILED (<t> s); fix-mid\n\
+                 \n== xtask check: mid ==\n-- mid: FAILED (<t> s); {DID_NOT_RUN}\n\
                  \n== xtask check: beta ==\n-- beta: FAILED (<t> s, {one}); fix-beta\n\
                  \n"
             )
@@ -769,7 +819,7 @@ mod tests {
             format!(
                 "-- zeta: FAILED (<t> s, {three}); fix-zeta\n\
                  -- alpha: ok (<t> s)\n\
-                 {}-- mid: FAILED (<t> s); fix-mid\n\
+                 {}-- mid: FAILED (<t> s); {DID_NOT_RUN}\n\
                  -- beta: FAILED (<t> s, {one}); fix-beta\n",
                 could_not_start()
             )
@@ -894,7 +944,7 @@ mod tests {
             masked(&fs::read(&out_file).expect("out.txt")),
             format!(
                 "\n== xtask check: a ==\na-out{NL}-- a: ok (<t> s)\n\
-                 \n== xtask check: b ==\n-- b: FAILED (<t> s); fix-b\n\
+                 \n== xtask check: b ==\n-- b: FAILED (<t> s); {DID_NOT_RUN}\n\
                  \n== xtask check: c ==\nc-out{NL}-- c: FAILED (<t> s, {failed}); fix-c\n\
                  \n"
             )
@@ -918,25 +968,73 @@ mod tests {
 
     #[test]
     #[ignore = "FS-011"]
-    fn a_write_that_fails_ends_the_run_with_the_reason() {
-        let folder = TestFolder::new("broken-out");
-        let steps = [fake("one", &["exit 0"], "fix-one")];
+    fn a_write_that_fails_ends_the_run_at_once_with_the_reason() {
+        // The step, if it ran, would leave a file in the test's folder.
+        const MARK: &str = if cfg!(windows) {
+            "type nul >ran.txt& exit 0"
+        } else {
+            ": >ran.txt"
+        };
+        let folder = TestFolder::new("broken-writer");
+        let (logs, ran) = (folder.join("logs"), folder.join("ran.txt"));
+        let steps = [fake("mark", &[MARK], "fix-mark")];
+        let command = fake_command_in(folder.path());
         for mode in [Mode::Stream, Mode::Quiet] {
-            let logs = folder.join("logs");
-            let result = run_steps(
-                &steps,
-                mode,
-                fake_command,
-                &logs,
-                &mut Broken,
-                &mut io::sink(),
-            );
-            assert_eq!(
-                result,
-                Err("could not write the output: the reader went away".to_string()),
-                "{mode:?}"
-            );
+            for broken in ["out", "err"] {
+                let result = if broken == "out" {
+                    run_steps(&steps, mode, &command, &logs, &mut Broken, &mut io::sink())
+                } else {
+                    run_steps(&steps, mode, &command, &logs, &mut io::sink(), &mut Broken)
+                };
+                assert_eq!(
+                    result,
+                    Err("could not write the output: the reader went away".to_string()),
+                    "{mode:?}, {broken} broken"
+                );
+                assert!(!ran.exists(), "{mode:?}, {broken} broken: the step ran");
+            }
         }
+    }
+
+    /// A writer whose clones share one buffer. Given as both `out` and `err`, it keeps their
+    /// lines in the order they were written, as a terminal shows them.
+    #[derive(Clone, Default)]
+    struct Shared(Rc<RefCell<Vec<u8>>>);
+
+    impl Write for Shared {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.borrow_mut().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    #[ignore = "FS-011"]
+    fn stream_mode_writes_the_reason_a_step_did_not_run_before_its_failed_line() {
+        let folder = TestFolder::new("reason-first");
+        let terminal = Shared::default();
+        let result = run_steps(
+            &[MISSING],
+            Mode::Stream,
+            fake_command,
+            &folder.join("logs"),
+            &mut terminal.clone(),
+            &mut terminal.clone(),
+        );
+        assert_eq!(
+            masked(&terminal.0.borrow()),
+            format!(
+                "\n== xtask check: missing ==\n\
+                 {}-- missing: FAILED (<t> s); {DID_NOT_RUN}\n\
+                 \n",
+                could_not_start()
+            )
+        );
+        assert_eq!(result, Err("xtask check failed in: missing".to_string()));
     }
 
     #[test]
@@ -1009,15 +1107,17 @@ mod tests {
     const RELEASE_FILE: &str = "FORMSIM_XTASK_TEST_RELEASE_FILE";
 
     /// Not a test of its own, but the fake step of
-    /// `quiet_mode_writes_a_steps_output_to_its_file_while_the_step_runs`, which runs this test
+    /// `quiet_mode_writes_a_steps_output_to_its_files_while_the_step_runs`, which runs this test
     /// binary with this test's name, `--exact` and `--nocapture`. Without [`RELEASE_FILE`] it
-    /// returns at once. With it, it prints `waiting-for-release`, then waits until the release
-    /// file exists, at most 60 s.
+    /// returns at once. With it, it prints `waiting-on-stderr` on standard error, then
+    /// `waiting-for-release` on standard output, then waits until the release file exists, at
+    /// most 60 s.
     #[test]
     fn helper_step_that_waits_for_its_release() {
         let Some(release) = std::env::var_os(RELEASE_FILE) else {
             return;
         };
+        eprintln!("waiting-on-stderr");
         println!("waiting-for-release");
         io::stdout().flush().expect("standard output");
         let deadline = Instant::now() + Duration::from_secs(60);
@@ -1027,57 +1127,105 @@ mod tests {
         }
     }
 
-    /// Creates the release file when dropped, so that the helper step ends even when the test
-    /// fails.
-    struct Release(PathBuf);
+    /// The thread that runs the hanging step, and the release file that ends the step.
+    ///
+    /// Dropped before [`Hanging::release`], as when the test fails, it creates the file and then
+    /// waits for the thread, at most 10 s. Declared after the test's folder, it is dropped
+    /// first, so the helper sees the file before the folder and the file in it go. Otherwise the
+    /// helper would wait out its limit, and on Windows a rebuild could not replace the test
+    /// binary while it runs.
+    struct Hanging {
+        release: PathBuf,
+        thread: Option<JoinHandle<Ran>>,
+    }
 
-    impl Drop for Release {
+    impl Hanging {
+        /// Whether `run_steps` has returned.
+        fn is_finished(&self) -> bool {
+            self.thread.as_ref().is_none_or(JoinHandle::is_finished)
+        }
+
+        /// Creates the release file, then waits for `run_steps` to return.
+        fn release(mut self) -> Ran {
+            fs::write(&self.release, "").expect("the release file");
+            let running = self.thread.take().expect("not yet released");
+            running.join().expect("run_steps returns")
+        }
+    }
+
+    impl Drop for Hanging {
         fn drop(&mut self) {
-            let _ = fs::write(&self.0, "");
+            let Some(running) = self.thread.take() else {
+                return;
+            };
+            let _ = fs::write(&self.release, "");
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while !running.is_finished() && Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(10));
+            }
         }
     }
 
     #[test]
     #[ignore = "FS-012"]
-    fn quiet_mode_writes_a_steps_output_to_its_file_while_the_step_runs() {
+    fn quiet_mode_writes_a_steps_output_to_its_files_while_the_step_runs() {
         let folder = TestFolder::new("hang");
         let logs = folder.join("logs");
-        let release = Release(folder.join("release"));
-        let running = {
-            let (logs, release) = (logs.clone(), release.0.clone());
-            thread::spawn(move || {
-                let command = |_: &Step| {
-                    let mut command = helper("helper_step_that_waits_for_its_release");
-                    command.env(RELEASE_FILE, &release);
-                    command
-                };
-                let steps = [fake("hang", &[], "fix-hang")];
-                let (mut out, mut err) = (Vec::new(), Vec::new());
-                let result = run_steps(&steps, Mode::Quiet, command, &logs, &mut out, &mut err);
-                (result, masked(&out), masked(&err))
-            })
+        let release = folder.join("release");
+        let hanging = Hanging {
+            release: release.clone(),
+            thread: Some({
+                let logs = logs.clone();
+                thread::spawn(move || {
+                    let command = |_: &Step| {
+                        let mut command = helper("helper_step_that_waits_for_its_release");
+                        command.env(RELEASE_FILE, &release);
+                        command
+                    };
+                    run_with(
+                        &[fake("hang", &[], "fix-hang")],
+                        Mode::Quiet,
+                        command,
+                        &logs,
+                    )
+                })
+            }),
         };
-        // The step's first line, read from its file while the step waits for its release.
-        let file = logs.join("hang-stdout.txt");
+        // The step's lines, read from its files while it waits for its release. It writes on
+        // standard error first, so its line there is in place once the other one is.
+        let stdout = logs.join("hang-stdout.txt");
         let deadline = Instant::now() + Duration::from_secs(30);
-        while !fs::read_to_string(&file).is_ok_and(|text| text.contains("waiting-for-release")) {
-            assert!(!running.is_finished(), "the step ended before its release");
+        loop {
+            let text = fs::read_to_string(&stdout);
+            if text
+                .as_ref()
+                .is_ok_and(|text| text.contains("waiting-for-release"))
+            {
+                break;
+            }
+            assert!(!hanging.is_finished(), "the step ended before its release");
             assert!(
                 Instant::now() < deadline,
-                "{} lacks the step's line after 30 s",
-                file.display()
+                "after 30 s, {} lacks the step's line: {text:?}",
+                stdout.display()
             );
             thread::sleep(Duration::from_millis(10));
         }
-        assert!(!running.is_finished(), "the step ended before its release");
-        drop(release);
-        let (result, out, err) = running.join().expect("run_steps returns");
-        assert_eq!(result, Ok(()));
+        let stderr = logs.join("hang-stderr.txt");
+        let text = read(&stderr);
+        assert!(
+            text.contains("waiting-on-stderr"),
+            "while the step runs, {} lacks its line: {text:?}",
+            stderr.display()
+        );
+        assert!(!hanging.is_finished(), "the step ended before its release");
+        let ran = hanging.release();
+        assert_eq!(ran.result, Ok(()));
         assert_eq!(
-            out,
+            ran.out,
             "-- hang: ok (<t> s)\nxtask check: all 1 steps passed\n"
         );
-        assert_eq!(err, "");
+        assert_eq!(ran.err, "");
     }
 
     /// The environment variable that turns on
@@ -1161,7 +1309,7 @@ mod tests {
             ran.out,
             format!(
                 "-- silent: FAILED (<t> s, {one}); fix-silent\n\
-                 {}-- missing: FAILED (<t> s); fix-missing\n\
+                 {}-- missing: FAILED (<t> s); {DID_NOT_RUN}\n\
                  fail-out{NL}fail-err{NL}-- fail: FAILED (<t> s, {fail}); fix-fail\n",
                 could_not_start()
             )
@@ -1209,18 +1357,12 @@ mod tests {
             fake("second", &[SECOND], "fix-second"),
             PASS,
         ];
-        let command = |step: &Step| {
-            let mut command = fake_command(step);
-            command.current_dir(folder.path());
-            command
-        };
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let result = run_steps(&steps, Mode::Quiet, command, &logs, &mut out, &mut err);
+        let ran = run_with(&steps, Mode::Quiet, fake_command_in(folder.path()), &logs);
         assert_eq!(
-            masked(&out),
+            ran.out,
             format!(
-                "could not create {}: {}\n-- first: FAILED (<t> s); fix-first\n\
-                 could not create {}: {}\n-- second: FAILED (<t> s); fix-second\n\
+                "could not create {}: {}\n-- first: FAILED (<t> s); {DID_NOT_RUN}\n\
+                 could not create {}: {}\n-- second: FAILED (<t> s); {DID_NOT_RUN}\n\
                  -- pass: ok (<t> s)\n",
                 first.display(),
                 reason(&first),
@@ -1228,9 +1370,9 @@ mod tests {
                 reason(&second)
             )
         );
-        assert_eq!(masked(&err), "");
+        assert_eq!(ran.err, "");
         assert_eq!(
-            result,
+            ran.result,
             Err("xtask check failed in: first, second".to_string())
         );
         assert!(!folder.join("first-ran.txt").exists(), "the first step ran");
@@ -1258,10 +1400,11 @@ mod tests {
         assert_eq!(
             ran.out,
             format!(
-                "{line}-- one: FAILED (<t> s); fix-one\n\
-                 {line}-- two: FAILED (<t> s); fix-two\n"
+                "{line}-- one: FAILED (<t> s); {DID_NOT_RUN}\n\
+                 {line}-- two: FAILED (<t> s); {DID_NOT_RUN}\n"
             )
         );
+        assert_eq!(ran.err, "");
         assert_eq!(
             ran.result,
             Err("xtask check failed in: one, two".to_string())
@@ -1300,22 +1443,79 @@ mod tests {
         } else {
             "printf only-out; exit 1"
         };
+        // Prints bytes that are not UTF-8, as a localized tool may.
+        const NOT_UTF8: &str = if cfg!(windows) {
+            "type not-utf8.bin& exit 1"
+        } else {
+            "cat not-utf8.bin; exit 1"
+        };
         let folder = TestFolder::new("decoded");
+        fs::write(folder.join("not-utf8.bin"), b"\xffbad").expect("not-utf8.bin");
         let logs = folder.join("logs");
         let one = status_of("exit 1");
         let steps = [
             fake("both", &[BOTH], "fix-both"),
             fake("only", &[ONLY_OUT], "fix-only"),
+            fake("bad", &[NOT_UTF8], "fix-bad"),
         ];
-        let ran = run_fake(&steps, Mode::Quiet, &logs);
+        let ran = run_with(&steps, Mode::Quiet, fake_command_in(folder.path()), &logs);
         assert_eq!(
             ran.out,
             format!(
                 "out-text\nerr-text\n-- both: FAILED (<t> s, {one}); fix-both\n\
-                 only-out\n-- only: FAILED (<t> s, {one}); fix-only\n"
+                 only-out\n-- only: FAILED (<t> s, {one}); fix-only\n\
+                 \u{fffd}bad\n-- bad: FAILED (<t> s, {one}); fix-bad\n"
             )
         );
+        assert_eq!(ran.err, "");
         assert_eq!(read(&logs.join("both-stdout.txt")), "out-text");
         assert_eq!(read(&logs.join("both-stderr.txt")), "err-text");
+        let bad = fs::read(logs.join("bad-stdout.txt")).expect("bad-stdout.txt");
+        assert_eq!(bad, b"\xffbad");
+    }
+
+    #[test]
+    #[ignore = "FS-012"]
+    fn a_file_that_cannot_be_read_back_fails_its_step_with_its_exit_status_and_fix() {
+        // Each step runs in the log folder, deletes log files of its own and exits with 0. The
+        // first deletes both of its files, so only the standard-output file is named.
+        const GONE: &str = if cfg!(windows) {
+            "del /q gone-stdout.txt gone-stderr.txt& exit 0"
+        } else {
+            "rm gone-stdout.txt gone-stderr.txt; exit 0"
+        };
+        const LOST: &str = if cfg!(windows) {
+            "del /q lost-stderr.txt& exit 0"
+        } else {
+            "rm lost-stderr.txt; exit 0"
+        };
+        let folder = TestFolder::new("unreadable");
+        let logs = folder.join("logs");
+        let zero = status_of("exit 0");
+        let steps = [
+            fake("gone", &[GONE], "fix-gone"),
+            fake("lost", &[LOST], "fix-lost"),
+        ];
+        let ran = run_with(&steps, Mode::Quiet, fake_command_in(&logs), &logs);
+        // The operating system's reason varies, so a `could not read` line is compared up to it.
+        let lines: Vec<&str> = ran.out.split_inclusive('\n').collect();
+        assert_eq!(lines.len(), 4, "{}", ran.out);
+        for (line, file) in [(lines[0], "gone-stdout.txt"), (lines[2], "lost-stderr.txt")] {
+            let start = format!("could not read {}: ", logs.join(file).display());
+            assert!(line.starts_with(&start), "{line:?} lacks {start:?}");
+        }
+        assert_eq!(
+            lines[1],
+            format!("-- gone: FAILED (<t> s, {zero}); fix-gone\n")
+        );
+        assert_eq!(
+            lines[3],
+            format!("-- lost: FAILED (<t> s, {zero}); fix-lost\n")
+        );
+        assert_eq!(ran.err, "");
+        assert_eq!(
+            ran.result,
+            Err("xtask check failed in: gone, lost".to_string())
+        );
     }
 }
