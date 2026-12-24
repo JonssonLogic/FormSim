@@ -196,9 +196,9 @@ these moments, the hourglass forces of a warped element have the net moment
 is not Q · q̇. With them, the forces are self-equilibrated and
 ΣI (f̂I · v̂I + m̂I · θ̂I) = Qᴹ · q̇ᴹ + Qᴮ · q̇ᴮ + Qᵂ q̇ᵂ.
 
-**Coefficients:** rm, rb and rw; BLT give the range 0.01 to 0.05. The project sets them, and
-their defaults go into SPEC.md with the project schema (FS-101). The reference values below
-use 0.05.
+**Coefficients:** rm, rb and rw; BLT give the range 0.01 to 0.05. The project sets them, within
+0 < r ≤ 0.1 (ADR-0009), and the default is 0.05 for each
+([SPEC.md, Defaults](../../SPEC.md#defaults)). The reference values below use 0.05.
 
 **Moduli:** M1 uses the elastic E and G (the owner's decision of 2026-12-13, noted in
 ADR-0006). For elastic-plastic materials BLT use E = ½ Ĉαα, the mean of the in-plane tangent
