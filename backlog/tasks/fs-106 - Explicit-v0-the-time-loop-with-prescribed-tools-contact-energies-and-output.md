@@ -4,7 +4,7 @@ title: 'Explicit v0: the time loop with prescribed tools, contact, energies and 
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:07Z'
-updated_date: '2026-12-23T07:15:59Z'
+updated_date: '2026-12-24T07:17:25Z'
 labels:
   - tier-a
   - lane-explicit
@@ -118,4 +118,6 @@ The pieces of the loop (the central-difference updates of steps 2, 4, 8 and 9, t
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-102 (#18, merged as ad9c8d4; ADR-0010 accepted): write through ResultsWriter: an OPERATION with the tools, a MESH, then STATE and HISTORY records, with integration points in ascending ζ (−1 at the bottom, +1 at the top), handing the writer owned copies. Times are f64.
 
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-105 (#20, merged as 6b70d15; reference values #19, 2b68d15): use step, time_steps (at x0), lumped_mass, ElementStates and StepOutputs::beyond_table (one warning per run, criterion 11). Validate the density, t0 and Δt before the run, and reject an element whose Δte at x0 is not finite and positive. The element pass does not check an element's own state (t, σ23, σ31, Q) for finite values (FS-262).
+
+2026-12-24 · Opus 5.5 (orchestrator) · Owner decision: a large allocation that fails is reported with its cause and fix (try_reserve), not left to abort the process, and there is no fixed memory limit. FS-264 does it for the mesher; the solver's setup follows in a task filed when FS-106 is Done.
 <!-- SECTION:NOTES:END -->

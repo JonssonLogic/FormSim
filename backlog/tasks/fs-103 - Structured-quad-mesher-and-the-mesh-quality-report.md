@@ -1,10 +1,10 @@
 ---
 id: FS-103
 title: Structured quad mesher and the mesh quality report
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-13T18:08:00Z'
-updated_date: '2026-12-13T18:09:27Z'
+updated_date: '2026-12-24T07:17:24Z'
 labels:
   - tier-c
   - lane-geometry
@@ -50,12 +50,16 @@ impl Circle {
     pub fn divisions(&self, h: f64) -> Result<(usize, usize), MeshError>;
     pub fn mesh(&self, z0: f64, h: f64) -> Result<QuadMesh, MeshError>;
 }
+// error.rs (complete in the scaffold)
 pub enum MeshError {
-    /// A size that is zero, negative or not finite; `name` says which.
-    InvalidSize { name: &'static str, value: f64 },
-    /// More nodes than u32 IDs can number; checked before anything is allocated.
+    /// A size that is zero, negative or not finite; `size` says which.
+    InvalidSize { size: Size, value: f64 },
+    /// More than 2³² nodes, the number of u32 IDs; checked before anything is allocated.
     TooManyNodes { nodes: u64 },
 }
+/// The size that InvalidSize names: an enum, so that FS-111 maps it to message IDs without
+/// depending on spelling.
+pub enum Size { Width, Height, Radius, ElementSize }
 
 // quality.rs
 /// The minimum and maximum of one metric, with the element where each occurs (the lowest
@@ -68,7 +72,7 @@ pub struct QualityReport {
     /// Mean edge length divided by the target size h.
     pub size_ratio: Extremes,
     pub warpage_deg: Extremes,
-    /// Elements with a corner Jacobian <= 0.
+    /// Elements with a corner Jacobian that is not positive (<= 0, or NaN).
     pub invalid_elements: usize,
 }
 /// None for a mesh without elements. `normal` is the blank's unit normal.
@@ -79,7 +83,8 @@ pub fn quality(mesh: &QuadMesh, normal: Vec3, h: f64) -> Option<QualityReport>;
 - `f64::round` rounds half away from zero, as mesh.md requires; `round_ties_even` and Python's `round` do not. The rounding ties in the tests catch the wrong one.
 - Compute a coordinate as x0 + W·(i/nx) with i/nx first, exactly as written; a different order of the same operations gives different bits, and the tests compare bits.
 - The outer ring of the circle shares its first and last block boundaries: p + 1 is taken modulo 4N.
-- Corner angles in degrees; the Jacobian ratio is min JI / max JI per element; warpage is the larger of the two triangle-pair angles.
+- Corner angles in degrees, unsigned; the Jacobian ratio is min JI / max |JI| per element (mesh.md, changed by the scaffold's review), so that an inverted element gives 0 or less; warpage is the larger of the two triangle-pair angles.
+- A metric that is NaN is the worst value in the extremes, as the doc comment of `quality` says. `f64::min` and `f64::max` skip a NaN, so they do not give that rule.
 - No `HashMap` for the boundary edges: sort the edges, so that the result does not depend on hash order.
 
 **Out of scope:** outlines with holes, the adaptive mesh and state transfer (FS-241 to FS-244); meshes in planes other than z = z0.
@@ -96,7 +101,7 @@ pub fn quality(mesh: &QuadMesh, normal: Vec3, h: f64) -> Option<QualityReport>;
 - [ ] #7 quality() of a rectangle gives angles of 90° and Jacobian ratio 1 within 1e-12, and aspect ratio max(W/nx, H/ny)/min(W/nx, H/ny) within 1e-12 relative; a 2 × 1 rectangle of unit squares reports element 0 for every minimum and maximum (ties go to the lowest ID)
 - [ ] #8 Hand-made meshes: a clockwise element and a non-convex element each count as invalid; the warped element (0, 0, 0), (1, 0, 0), (1, 1, 0.1), (0, 1, 0) has warpage 8.069301159393782° (computed by the orchestrator) within 1e-12 relative; a distorted element 1 among squares is reported as min_element 1 of the corner angle
 - [ ] #9 boundary_nodes() gives the 2(nx + ny) perimeter nodes of a rectangle and the 4N outer-ring nodes of a circle, in ascending order
-- [ ] #10 Invalid input returns MeshError: h, width, height or radius that is 0, negative, NaN or infinite gives InvalidSize naming it; R 1 with h 1e-6, whose node count exceeds u32::MAX, gives TooManyNodes before any allocation; an empty mesh gives quality() = None
+- [ ] #10 Invalid input returns MeshError: h, width, height or radius that is 0, negative, NaN or infinite gives InvalidSize naming it with its Size; R 1 with h 1e-6, whose node count exceeds 2^32 (the number of u32 IDs), gives TooManyNodes before any allocation, and so does h 1e-10, whose count exceeds u64::MAX (TooManyNodes with nodes = u64::MAX); an empty mesh gives quality() = None
 - [ ] #11 cargo xtask check passes
 <!-- AC:END -->
 
@@ -108,3 +113,9 @@ pub fn quality(mesh: &QuadMesh, normal: Vec3, h: f64) -> Option<QualityReport>;
 - [ ] #4 Public items documented; the theory chapter updated if a formula changed
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as 95a720e (#21), approved in round 3. The interface above is the scaffold's: InvalidSize names its size with the Size enum, the Jacobian ratio is min JI / max |JI| (mesh.md changed with it), and a NaN metric is the worst value in the extremes. The owner decided on 2026-12-24 that a mesh that does not fit in memory is reported, not left to abort: FS-264 (M2) does it with try_reserve.
+<!-- SECTION:NOTES:END -->
