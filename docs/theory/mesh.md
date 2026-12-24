@@ -79,10 +79,10 @@ For an element with corners x1..x4 (cyclic), edges eI = xI+1 − xI, and the bla
 
 - **Corner angle** θI: the angle between eI and −eI−1, in degrees.
 - **Corner Jacobian** JI = (eI × (−eI−1)) · n. The element is **valid** when all four are
-  positive. The **Jacobian ratio** is min JI / max |JI|; it is 1 for a parallelogram. For a
-  valid element it equals min JI / max JI, and an invalid element gives 0 or less, or NaN,
-  so that it shows in the report: a clockwise element gives −1, where min JI / max JI would
-  give 1.
+  positive. The **Jacobian ratio** is min JI / max |JI|; it is 1 for a valid
+  parallelogram. For a valid element it equals min JI / max JI, and an invalid element gives
+  0 or less, or NaN, so that it shows in the report: a clockwise element gives −1, where
+  min JI / max JI would give 1.
 - **Aspect ratio:** max |eI| / min |eI|.
 - **Size:** the mean edge length, reported relative to the target h.
 - **Warpage,** for curved meshes later: the larger of the angles between the normals of the

@@ -25,7 +25,7 @@ pub struct Extremes {
 pub struct QualityReport {
     /// The corner angles θI in degrees, over the four corners of every element.
     pub corner_angle_deg: Extremes,
-    /// Each element's Jacobian ratio, min JI / max |JI| over its corners: 1 for a
+    /// Each element's Jacobian ratio, min JI / max |JI| over its corners: 1 for a valid
     /// parallelogram, and 0 or less, or NaN, for an invalid element.
     pub jacobian_ratio: Extremes,
     /// Each element's aspect ratio, max |eI| / min |eI| over its edges.

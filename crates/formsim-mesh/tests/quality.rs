@@ -47,10 +47,11 @@ fn report_of(corners: [[f64; 3]; 4]) -> QualityReport {
 
 /// Criterion 8: a clockwise element (every corner Jacobian negative), a non-convex element
 /// (one reflex corner, though its area is positive), an element with a corner Jacobian of
-/// exactly 0 (three corners on a line) and an element with a NaN coordinate (NaN Jacobians)
-/// are invalid; the square is not. Alone, they have the Jacobian ratios min JI / max |JI| of
-/// 1, −1, −1/4, 0 and NaN. The clockwise element's corner angles are 90°: the angles are
-/// unsigned.
+/// exactly 0 (three corners on a line), an element with a NaN coordinate (NaN Jacobians) and
+/// the distorted element numbered clockwise are invalid; the square is not. Alone, they have
+/// the Jacobian ratios min JI / max |JI| of 1, −1, −1/4, 0, NaN and −1: for every clockwise
+/// convex element, min JI = −max |JI|. min JI / |max JI| would give the last one −1.7. The
+/// clockwise element's corner angles are 90°: the angles are unsigned.
 #[test]
 #[ignore = "FS-103"]
 fn clockwise_non_convex_flat_and_nan_corners_are_invalid() {
@@ -74,11 +75,13 @@ fn clockwise_non_convex_flat_and_nan_corners_are_invalid() {
         [15.0, f64::NAN, 0.0],
         [14.0, 1.0, 0.0],
     ];
-    let elements = [square(0.0), clockwise, NON_CONVEX, flat, nan];
+    // Jacobians −1, −1.4, −1.7 and −1.3.
+    let reversed = [DISTORTED[0], DISTORTED[3], DISTORTED[2], DISTORTED[1]];
+    let elements = [square(0.0), clockwise, NON_CONVEX, flat, nan, reversed];
     let mesh = separate_elements(&elements);
     let report = quality(&mesh, Vec3::z(), 1.0).expect("a mesh with elements");
-    assert_eq!(report.invalid_elements, 4);
-    let ratios = [1.0, -1.0, -0.25, 0.0, f64::NAN];
+    assert_eq!(report.invalid_elements, 5);
+    let ratios = [1.0, -1.0, -0.25, 0.0, f64::NAN, -1.0];
     for (element, (corners, ratio)) in elements.into_iter().zip(ratios).enumerate() {
         let report = report_of(corners);
         assert_eq!(
@@ -110,8 +113,9 @@ fn clockwise_non_convex_flat_and_nan_corners_are_invalid() {
 
 /// Criterion 8: every corner counts. Renumbered to start at each of its four corners, the
 /// non-convex element has its reflex corner at corners 3, 2, 1 and 4 in turn, and each time
-/// it is invalid, with the Jacobian ratio −1/4. The distorted element's metrics do not depend
-/// on the corner it starts at; at k = 3 its smallest angle is at corner 4.
+/// it is invalid, with the Jacobian ratio −1/4 and the warpage 180°: the triangle pair split
+/// along the diagonal outside the element folds over. The distorted element's metrics do not
+/// depend on the corner it starts at; at k = 3 its smallest angle is at corner 4.
 #[test]
 #[ignore = "FS-103"]
 fn every_corner_counts() {
@@ -123,6 +127,12 @@ fn every_corner_counts() {
             -0.25,
             1e-12,
             &format!("the Jacobian ratio starting at corner {}", k + 1),
+        );
+        assert_abs(
+            report.warpage_deg.max,
+            180.0,
+            1e-12,
+            &format!("the warpage starting at corner {}", k + 1),
         );
     }
     let first = report_of(DISTORTED);
