@@ -1,11 +1,11 @@
 ---
 id: FS-109
 title: 'Renderer v0: a shell mesh with a fringe, tools, and offscreen pixel tests'
-status: Review
+status: Done
 assignee:
   - '@implementer-b'
 created_date: '2026-12-13T18:08:13Z'
-updated_date: '2026-12-24T22:20:30Z'
+updated_date: '2026-12-24T22:53:17Z'
 labels:
   - tier-b
   - lane-results
@@ -106,25 +106,25 @@ The colormap has five stops in sRGB, at the value normalised to the range: blue 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 render_to_image works on CI (windows-latest) with a fallback adapter, and fails with a RenderError, not a panic, when no adapter is found
-- [ ] #2 A unit square with every node value at the range's minimum renders blue (0, 0, 255), the colormap's minimum colour, at the image centre and the background colour at the corners, each within 2/255 per channel
-- [ ] #3 Two elements with per-element values at the minimum and the maximum show blue and red at their centres, each within 2/255 per channel; with the range (0, 0), per-element values 0 and 1 show blue and red
-- [ ] #4 A quad with node values 0 on its left edge and 1 on its right, range (0, 1), drawn at least 200 px wide, shows green (0, 255, 0), the colormap's colour for 0.5, at its centre within 3/255 per channel; the blend of the end colours, (128, 0, 128), fails this. The width matters: around 0.5 a channel changes by 255 levels per 0.25 of the normalised value, so a centre pixel half a pixel off the middle stays within 3 levels only on a quad wider than 170 px
-- [ ] #5 With edges on, a pixel on the shared edge of two elements is black (0, 0, 0), the edge colour, within 2/255 per channel; with edges off, it has the fringe colour
-- [ ] #6 Camera::fit centres the box: for five directions, among them -Z, +Z and (1, 1, 1), and aspect ratios 0.5, 1 and 2, the centre of a mesh's bounding box projects to the image centre within one pixel, and the whole box lies inside the image; along ±Z the yaw is -90°
-- [ ] #7 A tool mesh renders in grey where it is in front of the blank, and the blank where the blank is in front (depth test), also at forming scale: a 500 mm blank with tools 0.5 mm in front of it and behind it, seen from above and from below, with edges on and off
-- [ ] #8 A scene or an image too large for the device is a RenderError, not a panic (the owner's decision of 2026-12-24, FS-264): on a device with a max_buffer_size of 4096, set_shell and set_tools give TooLarge and the scene set before still draws; render_to_image gives TooLarge for a readback buffer above max_buffer_size; prepare gives InvalidSize for a side above the device's largest texture
-- [ ] #9 cargo xtask check passes
+- [x] #1 render_to_image works on CI (windows-latest) with a fallback adapter, and fails with a RenderError, not a panic, when no adapter is found
+- [x] #2 A unit square with every node value at the range's minimum renders blue (0, 0, 255), the colormap's minimum colour, at the image centre and the background colour at the corners, each within 2/255 per channel
+- [x] #3 Two elements with per-element values at the minimum and the maximum show blue and red at their centres, each within 2/255 per channel; with the range (0, 0), per-element values 0 and 1 show blue and red
+- [x] #4 A quad with node values 0 on its left edge and 1 on its right, range (0, 1), drawn at least 200 px wide, shows green (0, 255, 0), the colormap's colour for 0.5, at its centre within 3/255 per channel; the blend of the end colours, (128, 0, 128), fails this. The width matters: around 0.5 a channel changes by 255 levels per 0.25 of the normalised value, so a centre pixel half a pixel off the middle stays within 3 levels only on a quad wider than 170 px
+- [x] #5 With edges on, a pixel on the shared edge of two elements is black (0, 0, 0), the edge colour, within 2/255 per channel; with edges off, it has the fringe colour
+- [x] #6 Camera::fit centres the box: for five directions, among them -Z, +Z and (1, 1, 1), and aspect ratios 0.5, 1 and 2, the centre of a mesh's bounding box projects to the image centre within one pixel, and the whole box lies inside the image; along ±Z the yaw is -90°
+- [x] #7 A tool mesh renders in grey where it is in front of the blank, and the blank where the blank is in front (depth test), also at forming scale: a 500 mm blank with tools 0.5 mm in front of it and behind it, seen from above and from below, with edges on and off
+- [x] #8 A scene or an image too large for the device is a RenderError, not a panic (the owner's decision of 2026-12-24, FS-264): on a device with a max_buffer_size of 4096, set_shell and set_tools give TooLarge and the scene set before still draws; render_to_image gives TooLarge for a readback buffer above max_buffer_size; prepare gives InvalidSize for a side above the device's largest texture
+- [x] #9 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
-- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -137,4 +137,13 @@ The colormap has five stops in sRGB, at the value normalised to the range: blue 
 2026-12-24 · Sonnet 5.5 · Renderer v0 in `crates/formsim-render` (`colormap.rs`, `camera.rs`, `renderer.rs`, `offscreen.rs`, `shaders/shell.wgsl`, `shaders/tool.wgsl`): per-pixel colormap lookup in the shader, edges as lines over depth-biased faces, `render_to_image` with a 256-byte padded readback, RenderError for too-large buffers and textures · all 54 scaffold tests and 4 added ones pass on WARP; `cargo xtask check` green (the test step takes about 2 minutes because WARP tests run one at a time under the lock) · follow-up: FS-113 (app) uses `Renderer::new`/`set_shell`/`prepare`/`render`; FS-265 re-checks WARP without the lock on wgpu 31 · none · `cargo test -p formsim-render`
 
 2026-12-24 · Opus 5.5 (orchestrator) · Review round 1 of #29 (changes requested, head 2a84a5c): the orchestrator chose the reviewer's fix for Must fix 1. The edges are drawn in the face shader and the depth bias is 0, replacing the lines over depth-biased faces; the Pitfalls' depth bullet is amended, and the implementer amends the Renderer doc comment (renderer.rs) to match. No public API or contract changes, and no scaffold test changes. The tilted views that the reviewer reproduced, along (0.3, 0, −1), (1, 1, −1) and (1, 1, 1) with tools 0.5 mm in front and behind, get tests of their own.
+
+2026-12-24 · Opus 5.5 (orchestrator) · The handoff as merged, after review rounds 1 to 3 (it replaces the Review note above, which described the first head):
+2026-12-24 · Sonnet 5.5 · Renderer v0 in `crates/formsim-render` (`colormap.rs`, `camera.rs`, `renderer.rs`, `offscreen.rs`, `shaders/shell.wgsl`, `shaders/tool.wgsl`): per-pixel colormap lookup in the shader; the element edges drawn by the faces' fragments from each quad's coordinates (u, v from the vertex index modulo 4), black within 1 px of an edge, at the faces' depth and with no depth bias (1 px wide at the blank's boundary, 2 px at a shared edge); `render_to_image` with a 256-byte padded readback; `RenderError` for too-large buffers, draw counts and textures; the depth view is created after the out-of-memory scope · all 54 scaffold tests and the added ones pass on WARP, 63 tests in the crate; `cargo xtask check` green; review approved in round 2 · follow-ups: (1) FS-113 (app): `queue.write_buffer` allocates a staging buffer, and in wgpu-core 30.0.2 a failure there loses the device, so an `OutOfMemory` from `set_shell`/`set_tools` keeps the old scene but the shared device no longer draws: the app should install `Device::set_device_lost_callback` and recreate the device and the renderer, and the doc of `set_shell` and `set_tools` should mention it; (2) FS-265: one segfault in 1 of 7 runs of 41 sequential `render_to_image` calls on a desktop NVIDIA GPU was seen once by a reviewing agent and not reproduced, keep it in mind when testing WARP without the lock on wgpu 31; (3) owner question: should `RenderError::NoAdapter` and `OutOfMemory` keep wgpu's cause in a `reason` field, as `NoDevice` and `Readback` do (a public API change; today the cause is dropped) · the `OutOfMemory` path for the depth texture is checked by inspection only, since no test can force an allocation failure · `cargo test -p formsim-render`
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as fd0e5c1 (#29). The wgpu renderer with the fringe, edges drawn in the face shader (no depth bias, the orchestrator's call in round 1), tools, the orbit camera and offscreen pixel tests, after three review rounds.
+<!-- SECTION:FINAL_SUMMARY:END -->

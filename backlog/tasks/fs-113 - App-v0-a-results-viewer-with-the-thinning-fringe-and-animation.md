@@ -4,7 +4,7 @@ title: 'App v0: a results viewer with the thinning fringe and animation'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-24T22:11:05Z'
+updated_date: '2026-12-24T22:53:15Z'
 labels:
   - tier-b
   - lane-results
@@ -82,4 +82,6 @@ The first version of `formsim-app`, the eframe desktop app, as a results viewer:
 - For animation, set_shell uploads the topology again for every state; a set_state(positions, values) that writes into the existing buffers can come here or in FS-401.
 
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-263 (#27, merged as be7aca5): the app maps RenderError to message IDs with a match that has no wildcard arm (ARCHITECTURE.md, Error handling); enable clippy's wildcard_enum_match_arm and match_wildcard_for_single_variants in the app crate to enforce it.
+
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-109 (#29, merged as fd0e5c1) and its review: queue.write_buffer allocates a staging buffer, and in wgpu-core 30.0.2 a failure there loses the device. So an OutOfMemory from set_shell or set_tools keeps the old scene, but the shared device no longer draws. Install Device::set_device_lost_callback, recreate the device and the renderer when it fires, and tell the user; the doc comments of set_shell and set_tools should mention it. Open for the owner: whether RenderError::NoAdapter and OutOfMemory keep wgpu's cause in a reason field, as NoDevice and Readback do (a change to formsim-render's public type; today the cause is dropped).
 <!-- SECTION:NOTES:END -->

@@ -4,7 +4,7 @@ title: 'When eframe moves to wgpu 31: test the renderer on WARP without its lock
 status: To Do
 assignee: []
 created_date: '2026-12-24T21:06:49Z'
-updated_date: '2026-12-24T21:06:51Z'
+updated_date: '2026-12-24T22:53:16Z'
 labels:
   - tier-c
   - lane-results
@@ -49,3 +49,9 @@ FS-109's scaffold (#23) found that WARP, the software adapter that wgpu 30 uses 
 - [ ] #4 Public items documented; the theory chapter updated if a formula changed
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-109's review (#29): a reviewing agent once saw a segfault in 1 of 7 runs of 41 sequential render_to_image calls on the desktop NVIDIA GPU, which it could not reproduce. Keep it in mind when testing WARP without the lock on wgpu 31.
+<!-- SECTION:NOTES:END -->
