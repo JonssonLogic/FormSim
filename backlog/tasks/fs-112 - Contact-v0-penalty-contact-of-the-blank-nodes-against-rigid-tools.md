@@ -1,11 +1,11 @@
 ---
 id: FS-112
 title: 'Contact v0: penalty contact of the blank nodes against rigid tools'
-status: In Progress
+status: Review
 assignee:
   - '@implementer-b'
 created_date: '2026-12-13T18:08:19Z'
-updated_date: '2026-12-24T21:23:34Z'
+updated_date: '2026-12-24T21:35:03Z'
 labels:
   - tier-b
   - lane-explicit
@@ -125,4 +125,6 @@ From FS-107's scaffold (#12): Bvh::closest must get the mesh the hierarchy was b
 2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as 93595a5 (#22), approved in round 2. The interface above is the scaffold's: ContactForces replaces ContactScratch and the output slices (clippy's limit of 7 arguments), ToolSurface pairs a mesh with its hierarchy, ContactError gains NotFinite, and both functions panic on a caller's bugs before their loop. The Crossing message names two tools closer than the blank's thickness and the element size, not the speed: the penalty gives way by 10 p Δt²/(ρ t0), whatever the speed.
 
 2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-112-penalty-contact. Agent: implementer-b. The verifier starts at the claim (numerics): verify/FS-112-penalty-contact.
+
+2026-12-24 · Sonnet 5.5 · `contact_pass` and `initial_penetrations` in `crates/formsim-contact/src/penalty.rs`, plus `benches/pass.rs` with its `[[bench]]` entry and criterion as a dev-dependency (Cargo.lock updated) · all 29 scaffold tests pass (18 pass, 10 initial, 1 determinism); `cargo xtask check` green · design: a node's work is one `node_forces` call over `par_chunks_mut(n_tools)` zipped with the node totals, and the error is the lowest-node result of an associative `reduce`, so no allocation and no thread dependence; tool totals are `ordered_sum_n` per tool; the no-tools case is handled apart; `initial_penetrations` uses `flat_map_iter` and `collect`, which keeps node order; `node_forces` carries `#[allow(clippy::too_many_arguments)]` (8 arguments, private) · follow-up for FS-235: the baseline above, and the tool totals read `per_tool` with stride n_tools, which a profile may want transposed · none · `cargo test -p formsim-contact`; `cargo bench -p formsim-contact --bench pass`
 <!-- SECTION:NOTES:END -->
