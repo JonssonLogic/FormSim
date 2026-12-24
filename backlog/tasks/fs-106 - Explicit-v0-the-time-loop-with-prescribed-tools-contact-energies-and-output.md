@@ -4,7 +4,7 @@ title: 'Explicit v0: the time loop with prescribed tools, contact, energies and 
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:07Z'
-updated_date: '2026-12-24T07:32:13Z'
+updated_date: '2026-12-24T22:12:22Z'
 labels:
   - tier-a
   - lane-explicit
@@ -124,4 +124,6 @@ The pieces of the loop (the central-difference updates of steps 2, 4, 8 and 9, t
 2026-12-24 · Opus 5.5 (orchestrator) · Owner decision: a large allocation that fails is reported with its cause and fix (try_reserve), not left to abort the process, and there is no fixed memory limit. FS-264 does it for the mesher; the solver's setup follows in a task filed when FS-106 is Done.
 
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-112's scaffold (#22, merged as 93595a5) and its review: two pitfalls (the contact types, and initial_penetrations before the first step), and criterion 10's message now tells a node behind the surface from a blank too close to the tool.
+
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-260 (#28, merged as d08a148) and its review: explicit.md now states the case tr = 0 (s = V t up to T = S/V, then S; s' = V before T and 0 from T on). In f64, V·(S/V) is not always exactly S: with S = 7 mm and V = 1500 mm/s it is 8.9e-16 mm over. The stroke must give exactly s = S and s' = 0 at t = T and after, for any tr; test it with such cases.
 <!-- SECTION:NOTES:END -->
