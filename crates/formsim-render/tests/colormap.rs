@@ -17,7 +17,6 @@ fn assert_close(found: [f32; 3], expected: [f32; 3], what: &str) {
 }
 
 #[test]
-#[ignore = "FS-109"]
 fn the_five_stops() {
     assert_close(colormap(0.0), BLUE, "t = 0");
     assert_close(colormap(0.25), CYAN, "t = 0.25");
@@ -29,7 +28,6 @@ fn the_five_stops() {
 /// Between two stops the sRGB components are interpolated linearly: halfway, the component
 /// that changes is 0.5.
 #[test]
-#[ignore = "FS-109"]
 fn between_the_stops_the_components_are_interpolated() {
     assert_close(colormap(0.125), [0.0, 0.5, 1.0], "t = 0.125");
     assert_close(colormap(0.375), [0.0, 1.0, 0.5], "t = 0.375");
@@ -40,7 +38,6 @@ fn between_the_stops_the_components_are_interpolated() {
 }
 
 #[test]
-#[ignore = "FS-109"]
 fn outside_zero_to_one_the_end_colours_and_nan_is_blue() {
     assert_close(colormap(-0.5), BLUE, "t = -0.5");
     assert_close(colormap(f32::NEG_INFINITY), BLUE, "t = -inf");
@@ -50,7 +47,6 @@ fn outside_zero_to_one_the_end_colours_and_nan_is_blue() {
 }
 
 #[test]
-#[ignore = "FS-109"]
 fn fringe_colour_normalises_the_value_to_the_range() {
     let range = (2.0, 6.0);
     assert_close(fringe_colour(2.0, range), BLUE, "the minimum");
@@ -65,7 +61,6 @@ fn fringe_colour_normalises_the_value_to_the_range() {
 /// A range with min = max, such as state 0's thinning range (0, 0): blue at or below it, red
 /// above it.
 #[test]
-#[ignore = "FS-109"]
 fn a_range_of_zero_width_is_a_step() {
     for (value, expected) in [(-1.0, BLUE), (0.0, BLUE), (1e-6, RED), (1.0, RED)] {
         assert_close(

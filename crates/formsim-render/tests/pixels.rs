@@ -14,7 +14,6 @@ const SIZE: (u32, u32) = (401, 401);
 /// centre, and the background at its corners, within 2/255. The range (2, 7) does not start at
 /// 0, so a renderer that takes the value for the normalised value shows red.
 #[test]
-#[ignore = "FS-109"]
 fn a_square_at_the_minimum_is_blue_on_the_background() {
     let shell = grid(1, 1, 1.0, Some(Values::PerNode(vec![2.0; 4])));
     let (image, _) = render_top(&shell, &[], &options((2.0, 7.0), false), SIZE);
@@ -29,7 +28,6 @@ fn a_square_at_the_minimum_is_blue_on_the_background() {
 /// left quad is listed from node 1, (1, 4, 3, 0), so both quads start at node 1: values per
 /// element stored at a quad's first node, shared by both, would show one colour on both.
 #[test]
-#[ignore = "FS-109"]
 fn two_elements_at_the_minimum_and_the_maximum_are_blue_and_red() {
     let mut shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![-3.0, 4.0])));
     assert_eq!(shell.quads, [[0, 1, 4, 3], [1, 2, 5, 4]]);
@@ -57,7 +55,6 @@ fn two_elements_at_the_minimum_and_the_maximum_are_blue_and_red() {
 /// AC #3: with the range (0, 0), state 0's thinning range, per-element values 0 and 1 show
 /// blue and red.
 #[test]
-#[ignore = "FS-109"]
 fn with_the_range_zero_to_zero_values_zero_and_one_are_blue_and_red() {
     let shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![0.0, 1.0])));
     let (image, camera) = render_top(&shell, &[], &options((0.0, 0.0), false), SIZE);
@@ -72,7 +69,6 @@ fn with_the_range_zero_to_zero_values_zero_and_one_are_blue_and_red() {
 /// equal values need not give 1.3 bit for bit, and the step shows red where they come out
 /// above it.
 #[test]
-#[ignore = "FS-109"]
 fn a_field_at_a_range_of_zero_width_is_blue_in_every_pixel() {
     let shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![1.3, 1.3])));
     let (min, max) = bounds(&shell, &[]);
@@ -91,7 +87,6 @@ fn a_field_at_a_range_of_zero_width_is_blue_in_every_pixel() {
 /// Values outside the range take the end colours, also on the GPU: per-element values −5 and
 /// 10 with the range (0, 1) show blue and red.
 #[test]
-#[ignore = "FS-109"]
 fn values_outside_the_range_take_the_end_colours() {
     let shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![-5.0, 10.0])));
     let (image, camera) = render_top(&shell, &[], &options((0.0, 1.0), false), SIZE);
@@ -105,7 +100,6 @@ fn values_outside_the_range_take_the_end_colours() {
 /// (127.5, 255, 0) at t = 0.625. Written without the sRGB conversion, or converted twice, they
 /// are off by about 60 levels; the stops' colours, whose components are 0 and 255, are not.
 #[test]
-#[ignore = "FS-109"]
 fn colours_between_the_stops_are_the_colormaps_srgb_values() {
     let shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![0.5, 2.5])));
     let (image, camera) = render_top(&shell, &[], &options((0.0, 4.0), false), SIZE);
@@ -119,7 +113,6 @@ fn colours_between_the_stops_are_the_colormaps_srgb_values() {
 /// 200 px wide: green at the centre within 3/255, where the blend of the end colours would be
 /// (128, 0, 128); and the colours in between toward the edges.
 #[test]
-#[ignore = "FS-109"]
 fn a_quad_from_zero_to_one_is_green_in_the_middle() {
     // grid's nodes 0 and 2 are on the left edge, x = 0, and 1 and 3 on the right.
     let shell = grid(1, 1, 1.0, Some(Values::PerNode(vec![0.0, 1.0, 0.0, 1.0])));
@@ -143,7 +136,6 @@ fn a_quad_from_zero_to_one_is_green_in_the_middle() {
 /// image is 601 pixels high, so that the quad spans at least 200 px from x = 0 to x = 1, as
 /// AC #4 asks of its width.
 #[test]
-#[ignore = "FS-109"]
 fn values_per_node_are_interpolated_perspective_correct() {
     let shell = grid(1, 1, 1.0, Some(Values::PerNode(vec![0.0, 1.0, 0.0, 1.0])));
     let size = (601, 601);
@@ -167,7 +159,6 @@ fn values_per_node_are_interpolated_perspective_correct() {
 /// 1 at n2 only, the centre lies on the diagonal n0–n2 and shows 0.5, green. Split along the
 /// other diagonal, n1–n3, it would show 0, blue.
 #[test]
-#[ignore = "FS-109"]
 fn a_quad_is_split_along_its_diagonal_from_n0_to_n2() {
     let shell = ShellMesh {
         positions: vec![
@@ -185,7 +176,6 @@ fn a_quad_is_split_along_its_diagonal_from_n0_to_n2() {
 
 /// Without values the faces are white.
 #[test]
-#[ignore = "FS-109"]
 fn a_shell_without_values_is_white() {
     let shell = grid(1, 1, 1.0, None);
     let (image, _) = render_top(&shell, &[], &options((0.0, 1.0), false), SIZE);
@@ -196,7 +186,6 @@ fn a_shell_without_values_is_white() {
 /// nothing: the background in every pixel, edges on. wgpu panics on an empty buffer slice, so
 /// a renderer that tests the positions instead of the quads fails here.
 #[test]
-#[ignore = "FS-109"]
 fn a_shell_without_quads_draws_nothing() {
     let mut shell = grid(1, 1, 1.0, Some(Values::PerElement(vec![])));
     shell.quads.clear();
@@ -207,7 +196,6 @@ fn a_shell_without_quads_draws_nothing() {
 /// Tools without triangles draw nothing, with or without positions; a tool after them is drawn
 /// where it is, though the tools before it have positions.
 #[test]
-#[ignore = "FS-109"]
 fn tools_without_triangles_draw_nothing_and_do_not_move_the_others() {
     let mut no_triangles = square_tool(-1.0, -1.0, 0.0, 0.0, 0.0);
     no_triangles.triangles.clear();
@@ -248,7 +236,6 @@ fn tools_without_triangles_draw_nothing_and_do_not_move_the_others() {
 /// angle, in a viewport twice as wide as high, and with a camera that `fit` did not make: a
 /// mirrored, flipped, stretched or culled image puts the wrong colour at an element's centre.
 #[test]
-#[ignore = "FS-109"]
 fn the_image_matches_camera_project() {
     // The elements (0, 0), (1, 0), (0, 1) and (1, 1): blue, green, yellow and red.
     let shell = grid(
@@ -295,7 +282,6 @@ fn the_image_matches_camera_project() {
 /// either side of its exact position, so the pixels next to it count too. The elements' centres
 /// keep their colour.
 #[test]
-#[ignore = "FS-109"]
 fn the_shared_edge_is_black_with_edges_on_and_red_with_edges_off() {
     let shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![1.0, 1.0])));
     for edges in [true, false] {
@@ -313,7 +299,6 @@ fn the_shared_edge_is_black_with_edges_on_and_red_with_edges_off() {
 /// AC #5 at an angle, where the depth changes along the edge: the edge is black all along it,
 /// not hidden by its own faces in places.
 #[test]
-#[ignore = "FS-109"]
 fn the_shared_edge_is_black_all_along_it_at_an_angle() {
     let shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![1.0, 1.0])));
     let (min, max) = bounds(&shell, &[]);
@@ -373,7 +358,6 @@ fn depth_scene() -> (ShellMesh, [ToolMesh; 2]) {
 /// shows red where it lies over the tool at z = −0.25. The edges are hidden by a tool in front
 /// of them, and shown in front of a tool behind them.
 #[test]
-#[ignore = "FS-109"]
 fn tools_and_the_blank_hide_each_other_by_depth_from_above() {
     let (shell, tools) = depth_scene();
     for edges in [false, true] {
@@ -412,7 +396,6 @@ fn tools_and_the_blank_hide_each_other_by_depth_from_above() {
 /// AC #7, from below: now the tool at z = −0.25 is in front of the blank, and the blank in
 /// front of the tool at z = 0.25. Both are seen from their other side, so nothing may be culled.
 #[test]
-#[ignore = "FS-109"]
 fn tools_and_the_blank_hide_each_other_by_depth_from_below() {
     let (shell, tools) = depth_scene();
     let (min, max) = bounds(&shell, &tools);
@@ -491,14 +474,12 @@ fn check_forming_scene(direction: [f32; 3], near: f32, far: f32) {
 /// AC #7 at forming scale, from above: the tool 0.5 mm above the blank is grey over it, and the
 /// blank red over the tool 0.5 mm below it.
 #[test]
-#[ignore = "FS-109"]
 fn at_forming_scale_tools_and_the_blank_hide_each_other_from_above() {
     check_forming_scene([0.0, 0.0, -1.0], 125.0, 375.0);
 }
 
 /// AC #7 at forming scale, from below: the mirror image.
 #[test]
-#[ignore = "FS-109"]
 fn at_forming_scale_tools_and_the_blank_hide_each_other_from_below() {
     check_forming_scene([0.0, 0.0, 1.0], 375.0, 125.0);
 }
@@ -507,7 +488,6 @@ fn at_forming_scale_tools_and_the_blank_hide_each_other_from_below() {
 /// horizontal face is 0.9, 229.5, and a face at 60° to the horizontal, whose normal is 60°
 /// from the camera's axis, 0.55, 140.25; each within 2 levels.
 #[test]
-#[ignore = "FS-109"]
 fn a_tool_face_is_grey_by_its_angle_to_the_camera() {
     let flat = square_tool(-1.0, -0.5, 0.0, 0.5, 0.0);
     let (c, s) = (0.5_f32, 0.75_f32.sqrt());
@@ -536,7 +516,6 @@ fn a_tool_face_is_grey_by_its_angle_to_the_camera() {
 /// With nothing to draw, every pixel is the background; at 31 × 17 pixels a row is 124 bytes,
 /// so a row padding to 256 bytes that is not removed shifts every row after the first.
 #[test]
-#[ignore = "FS-109"]
 fn an_empty_scene_is_the_background_in_every_pixel() {
     let camera = Camera::fit([0.0; 3], [1.0; 3], [0.0, 0.0, -1.0], 31.0 / 17.0);
     let image = render_to_image(
@@ -561,7 +540,6 @@ fn an_empty_scene_is_the_background_in_every_pixel() {
 /// The alpha channel is 255 where the scene is drawn, and the background's alpha elsewhere:
 /// here 0, a transparent background.
 #[test]
-#[ignore = "FS-109"]
 fn the_alpha_is_opaque_on_the_scene_and_the_backgrounds_elsewhere() {
     let shell = grid(1, 1, 1.0, Some(Values::PerNode(vec![0.0, 1.0, 0.0, 1.0])));
     let mut options = options((0.0, 1.0), true);
@@ -576,7 +554,6 @@ fn the_alpha_is_opaque_on_the_scene_and_the_backgrounds_elsewhere() {
 /// 8192, is a `RenderError::InvalidSize` that names the limit, not a panic. On a GPU that
 /// offers more, a renderer that requests the adapter's limits names a larger one.
 #[test]
-#[ignore = "FS-109"]
 fn a_size_without_pixels_or_above_the_limit_is_an_error() {
     let shell = grid(1, 1, 1.0, None);
     let camera = top_view(&shell, &[], (10, 10));
@@ -617,7 +594,6 @@ fn small_view() -> Camera {
 }
 
 #[test]
-#[ignore = "FS-109"]
 #[should_panic(expected = "node 7")]
 fn a_quad_that_names_a_missing_node_panics() {
     let mut shell = grid(2, 1, 1.0, None);
@@ -632,7 +608,6 @@ fn a_quad_that_names_a_missing_node_panics() {
 }
 
 #[test]
-#[ignore = "FS-109"]
 #[should_panic(expected = "values")]
 fn node_values_that_do_not_match_the_positions_panic() {
     let shell = grid(2, 1, 1.0, Some(Values::PerNode(vec![0.0; 5])));
@@ -646,7 +621,6 @@ fn node_values_that_do_not_match_the_positions_panic() {
 }
 
 #[test]
-#[ignore = "FS-109"]
 #[should_panic(expected = "values")]
 fn element_values_that_do_not_match_the_quads_panic() {
     let shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![0.0; 3])));
@@ -662,7 +636,6 @@ fn element_values_that_do_not_match_the_quads_panic() {
 /// The first of two tools names node 5, which it does not have, though the two together have
 /// eight positions: each tool's indices are its own.
 #[test]
-#[ignore = "FS-109"]
 #[should_panic(expected = "node 5")]
 fn a_tool_triangle_that_names_a_missing_node_panics() {
     let mut first = square_tool(0.0, 0.0, 1.0, 1.0, 0.5);
@@ -676,4 +649,27 @@ fn a_tool_triangle_that_names_a_missing_node_panics() {
         &options((0.0, 1.0), false),
         (9, 9),
     );
+}
+
+/// A tool's grey does not depend on the order of its triangle's indices, which turns its normal
+/// around: seen from above, a horizontal face wound clockwise and one wound counterclockwise
+/// are both 0.9.
+#[test]
+fn a_tool_face_has_the_same_grey_whichever_way_it_is_wound() {
+    let counterclockwise = square_tool(-1.0, -0.5, 0.0, 0.5, 0.0);
+    let mut clockwise = square_tool(0.5, -0.5, 1.5, 0.5, 0.0);
+    for triangle in &mut clockwise.triangles {
+        triangle.swap(1, 2);
+    }
+    let tools = [counterclockwise, clockwise];
+    let (image, camera) = render_top(
+        &ShellMesh::default(),
+        &tools,
+        &options((0.0, 1.0), false),
+        SIZE,
+    );
+    for x in [-0.5, 1.0] {
+        let (i, j) = pixel_of(&camera, [x, 0.0, 0.0], SIZE);
+        assert_colour(&image, i, j, tool_grey(1.0), 2.0, "a horizontal face");
+    }
 }
