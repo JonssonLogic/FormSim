@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-23T22:52:26Z'
+updated_date: '2026-12-24T07:39:31Z'
 labels:
   - tier-b
   - lane-process
@@ -23,7 +23,7 @@ Move the loop of `run` into a function that takes the steps, the mode, a functio
 
 **Requirements:** none (the development process).
 
-**Owned paths:** `xtask/src/check.rs`.
+**Owned paths:** `xtask/src/check.rs`; in `xtask/src/main.rs`, the line that prints `run`'s error.
 
 **Contracts:** none. People and agents read the output of `cargo xtask check`; no program parses it.
 
@@ -33,31 +33,34 @@ Move the loop of `run` into a function that takes the steps, the mode, a functio
 
 ```rust
 /// Runs `steps` in order, every one even after a failure, and writes xtask's own lines to
-/// `out` and `err`. `command` builds each step's process.
+/// `out` and `err`. `command` builds each step's process. `logs` is FS-012's folder for the
+/// quiet mode's log files; FS-011 does not use it.
 fn run_steps(
     steps: &[Step],
     mode: Mode,
     command: impl Fn(&Step) -> Command,
+    logs: &Path,
     out: &mut impl Write,
     err: &mut impl Write,
 ) -> Result;
 ```
 
-`run` becomes `parse_args`, then `run_steps` with `STEPS`, a function that builds `cargo` with the step's arguments and environment, standard output and standard error. `Outcome` gains the step's exit status, `None` when the step could not start.
+`run` becomes `parse_args`, then `run_steps(STEPS, mode, step_command, &log_folder(), &mut io::stdout(), &mut io::stderr())`. `step_command` builds `cargo` with the step's arguments and environment, standard output and standard error; `log_folder` is the scaffold's, already implemented. `Outcome` gains the step's exit status, `None` when the step could not start.
 
-**The output** stays as it is, except for the exit status:
+**The output** stays as it is, except for the exit status and the line of a step that did not run:
 
 - **Stream mode:** before each step, `\n== xtask check: <step> ==\n` on `out`. The step's own output goes straight to the terminal. A step that could not start writes `could not start <program>: <error>` on `err`.
 - **Quiet mode:** a failing step's captured output on `out`: its standard output, then its standard error. `could not start …` goes on `out` too, and nothing on `err`.
-- **After each step, on `out`:** `-- <step>: ok (<t> s)`, or `-- <step>: FAILED (<t> s, <status>); <fix>`. `<status>` is the step's `std::process::ExitStatus` as its `Display` writes it: `exit code: 3` on Windows; `exit status: 3` or `signal: 9 (SIGKILL)` on Unix. A step that could not start has no status: `-- <step>: FAILED (<t> s); <fix>`.
+- **After each step, on `out`:** `-- <step>: ok (<t> s)`, or `-- <step>: FAILED (<t> s, <status>); <fix>`. `<status>` is the step's `std::process::ExitStatus` as its `Display` writes it: `exit code: 3` on Windows; `exit status: 3` or `signal: 9 (SIGKILL)` on Unix. A step that could not start has no status, and its line gives no fix of its own, since nothing ran: `-- <step>: FAILED (<t> s); it did not run: see the reason above` (the owner's decision of 2026-12-24).
 - **At the end:** stream mode writes an empty line. If every step passed, `xtask check: all <n> steps passed` follows and the result is `Ok(())`. Otherwise there is no summary line, and the result is `Err("xtask check failed in: <steps>")`, with the failed steps in order, separated by `, `.
 
 **Pitfalls:**
 
 - In stream mode the child writes to the terminal directly, past `out`. Flush `out` and `err` before each step starts, or a header can appear after the step's output.
 - The timings vary, so the tests compare the lines with the seconds masked.
-- `ExitStatus`'s text differs between Windows and Unix, and CI runs on Windows only. The tests take the expected text from the `ExitStatus` that running the fake step gives, not from a fixed string.
+- `ExitStatus`'s text differs between Windows and Unix, and CI runs on Windows only. The tests take the expected text from the `ExitStatus` that running the fake step gives, not from a fixed string. One fake step crashes (`exit -1073741819` on Windows, which `Display` writes as `exit code: 0xc0000005`), so that a status written by hand from `code()` fails.
 - In `cmd /C` scripts, use the form of workflow.md's Windows notes: `>&2 echo err-text& echo out-text& exit 1`, not `echo err-text 1>&2& …`.
+- `main` prints `run`'s error with `let _ = writeln!(io::stderr(), …)`, not `eprintln!`, which panics when standard error is a closed pipe; the exit code stays 1.
 
 **Out of scope:** log files for steps that hang (FS-012, which builds on `run_steps`).
 <!-- SECTION:DESCRIPTION:END -->
@@ -67,9 +70,9 @@ fn run_steps(
 - [ ] #1 run_steps in stream mode, with fake steps that pass, fail with exit code 3 and cannot start: out holds exactly the headers, the -- lines and the final empty line, with the seconds masked; err holds could not start <program>: <error> for the step that could not start; the result is the error that names the failed steps
 - [ ] #2 run_steps in quiet mode, with the same fake steps: a passing step writes only its -- <step>: ok (<t> s) line, even when it printed output; a failing step writes its standard output, then its standard error, then its FAILED line; the reason a step could not start goes on out; err stays empty
 - [ ] #3 When every step passes, run_steps writes xtask check: all <n> steps passed last and returns Ok(()), in both modes
-- [ ] #4 The FAILED line of a step that ran gives its exit status, -- <step>: FAILED (<t> s, <status>); <fix>, with <status> the step's ExitStatus as Display writes it, in both modes (FS-013); a step that could not start keeps -- <step>: FAILED (<t> s); <fix>
+- [ ] #4 The FAILED line of a step that ran gives its exit status, -- <step>: FAILED (<t> s, <status>); <fix>, with <status> the step's ExitStatus as Display writes it, in both modes (FS-013); a step that could not start gives -- <step>: FAILED (<t> s); it did not run: see the reason above, in both modes (the owner's decision of 2026-12-24)
 - [ ] #5 Every step runs after a failure, in the given order, and the error names the failed steps in that order: xtask check failed in: <a>, <b>
-- [ ] #6 run calls run_steps, so cargo xtask check and cargo xtask check -q print what they printed before, apart from the exit status; the pull request shows the output of both on a run with a failing step (for example a file left unformatted on purpose)
+- [ ] #6 run calls run_steps, so cargo xtask check and cargo xtask check -q print what they printed before, apart from the exit status and the line of a step that did not run; the pull request shows the output of both on a run with a failing step (for example a file left unformatted on purpose)
 - [ ] #7 The test quiet_step_that_fails_shows_stdout_then_stderr uses the form of workflow.md's Windows notes (>&2 echo err-text& echo out-text& exit 1); FS-010's other tests pass unchanged
 - [ ] #8 cargo xtask check passes
 <!-- AC:END -->
@@ -89,4 +92,6 @@ fn run_steps(
 2026-12-12 · Opus 5.5 (orchestrator) · Added from the review of #5: `xtask/src/check.rs:273` (test `quiet_step_that_fails_shows_stdout_then_stderr`) still uses `echo err-text 1>&2& …`, the form the Windows note in workflow.md warns against. It passes only because the test searches with `find`, and agents copy existing tests. Rewrite it in the note's form (`>&2 echo err-text& echo out-text& exit 1`) while this task changes the output tests.
 
 2026-12-23 · Opus 5.5 (orchestrator) · Detailed, with FS-013 merged in (the owner's decision of 2026-12-23). Ready once the scaffold it shares with FS-012 is merged.
+
+2026-12-24 · Opus 5.5 (orchestrator) · From the scaffold's round-1 review (#24): run_steps takes the log folder, logs: &Path, after command (the Interface block shows it), a crashing fake step tells ExitStatus's Display from a status written by hand, and main prints run's error without eprintln!. The owner decided on 2026-12-24 that a step that did not run ends its FAILED line with 'it did not run: see the reason above', not with the step's fix; the scaffold's fix round settles it with its tests.
 <!-- SECTION:NOTES:END -->

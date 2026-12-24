@@ -4,7 +4,7 @@ title: 'cargo xtask check --quiet: output of a step that hangs or is interrupted
 status: To Do
 assignee: []
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-23T22:52:35Z'
+updated_date: '2026-12-24T07:39:32Z'
 labels:
   - lane-process
   - tier-c
@@ -44,8 +44,9 @@ Follow-up from the review of FS-010 (#4). In quiet mode a step's output is captu
 
 **Pitfalls:**
 
-- Read the files back only after the child has exited. Decode them as before (`joined_output`), so the printed output stays the same byte for byte.
-- A file that cannot be created fails the step with the reason, like a program that cannot start; the run goes on with the next step.
+- Read the files back only after the child has exited, as bytes. Decode them as before (`joined_output`), so the printed output stays the same byte for byte, and output that is not UTF-8 is printed lossily instead of failing the step (`fs::read_to_string` would fail it).
+- A file that cannot be created fails the step with the reason, like a program that cannot start, and its FAILED line says that it did not run (FS-011, the owner's decision of 2026-12-24); the run goes on with the next step.
+- A file that cannot be read back fails the step with `could not read <path>: <error>`, even when the step exited with 0. The step ran, so its FAILED line gives its exit status and its fix. Never read such a file as empty: that would report the step as passed.
 - The folder is a parameter, so tests can use folders of their own, not `target/xtask-check`. `cargo xtask check -q` runs xtask's tests in its test step, while it writes that step's output to `target/xtask-check/test-stdout.txt`. A test that wrote there would overwrite it, and the tests run in parallel.
 - The test of a hanging step must not hang. The fake step waits, with a time limit, for a signal from the test, such as a file that the test creates. The test reads the step's output from its file while the step still runs.
 
@@ -57,7 +58,7 @@ Follow-up from the review of FS-010 (#4). In quiet mode a step's output is captu
 - [ ] #1 In quiet mode, each step's standard output and standard error go to target/xtask-check/<step>-stdout.txt and <step>-stderr.txt in the workspace root while the step runs, so after a hang or Ctrl+C they hold its output up to that moment: a test reads a step's first line from its file while the step is still running
 - [ ] #2 The folder is created when missing, and each file is created empty when its step starts; a file that cannot be created fails that step with the reason, and the later steps still run
 - [ ] #3 What quiet mode prints for passing and failing steps is unchanged, byte for byte: FS-010's and FS-011's tests still pass; stream mode writes no files
-- [ ] #4 implementer.md's paragraph on cargo xtask check -q tells agents to read target/xtask-check/<step>-stdout.txt and <step>-stderr.txt after a timeout or an interruption
+- [ ] #4 implementer.md's paragraph on cargo xtask check -q tells agents to read target/xtask-check/<step>-stdout.txt and <step>-stderr.txt after a timeout or an interruption, that the step that hung is the one after the last -- line, and that the files of the steps that did not run may still hold an earlier run's output
 - [ ] #5 cargo xtask check passes
 <!-- AC:END -->
 
@@ -76,4 +77,6 @@ Follow-up from the review of FS-010 (#4). In quiet mode a step's output is captu
 2026-12-13 · Opus 5.5 (orchestrator) · Owner decision: log files written as the output arrives (see the description). Tier C; needs a scaffold.
 
 2026-12-23 · Opus 5.5 (orchestrator) · Detailed: the files' paths, the folder as a parameter for the tests, and implementer.md as the place for the note. After FS-011 (new dependency); Ready once the shared scaffold is merged.
+
+2026-12-24 · Opus 5.5 (orchestrator) · From the scaffold's round-1 review (#24): the files are read back as bytes, a file that cannot be read back fails the step, a step whose log file cannot be created gets the FAILED line of a step that did not run (the owner's decision, FS-011), and criterion 4 names the step that hung and the stale files. Possible follow-up after this task: point FS-010's quiet tests at run_logged_step and remove run_step's quiet arm, which then serves only those tests.
 <!-- SECTION:NOTES:END -->
