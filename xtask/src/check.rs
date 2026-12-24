@@ -1,6 +1,6 @@
 //! `cargo xtask check`: the gate every change must pass, locally and in CI.
 
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
 use std::time::Instant;
@@ -69,48 +69,22 @@ const STEPS: &[Step] = &[
 /// step prints one line and a failing step prints its output in full.
 pub fn run(args: &[String]) -> Result {
     let mode = parse_args(args)?;
-    let mut failed = Vec::new();
-    for step in STEPS {
-        if mode == Mode::Stream {
-            println!("\n== xtask check: {} ==", step.name);
-        }
-        let start = Instant::now();
-        let mut command = cargo();
-        command.args(step.args);
-        for (key, value) in step.env {
-            command.env(key, value);
-        }
-        let outcome = run_step(&mut command, mode);
-        let seconds = start.elapsed().as_secs_f32();
-        if outcome.passed {
-            println!("-- {}: ok ({seconds:.1} s)", step.name);
-        } else {
-            // As before FS-010, "could not start" goes to standard error in the default mode.
-            match mode {
-                Mode::Stream => eprint!("{}", outcome.output),
-                Mode::Quiet => print!("{}", outcome.output),
-            }
-            println!("-- {}: FAILED ({seconds:.1} s); {}", step.name, step.fix);
-            failed.push(step.name);
-        }
-    }
-    if mode == Mode::Stream {
-        println!();
-    }
-    if failed.is_empty() {
-        println!("xtask check: all {} steps passed", STEPS.len());
-        Ok(())
-    } else {
-        Err(format!("xtask check failed in: {}", failed.join(", ")))
-    }
+    run_steps(
+        STEPS,
+        mode,
+        step_command,
+        &log_folder(),
+        &mut io::stdout(),
+        &mut io::stderr(),
+    )
 }
 
 /// Runs `steps` in order, every one even after a failure, and writes xtask's own lines to
-/// `out` and `err`. `command` builds each step's process (FS-011). In quiet mode each step's
-/// output also goes to its two log files in `logs` as it arrives (FS-012).
+/// `out` and `err`. `command` builds each step's process. In quiet mode each step's output
+/// also goes to its two log files in `logs` as it arrives (FS-012).
 ///
-/// `run` becomes [`parse_args`], then
-/// `run_steps(STEPS, mode, step_command, &log_folder(), &mut io::stdout(), &mut io::stderr())`.
+/// `run` calls it after [`parse_args`], with [`STEPS`], [`step_command`], [`log_folder`] and
+/// standard output and standard error.
 ///
 /// For each step, in order:
 ///
@@ -145,15 +119,17 @@ pub fn run(args: &[String]) -> Result {
 ///   `Err("xtask check failed in: <names>")`, with the failed steps' names in the order they
 ///   ran, separated by `, `.
 ///
+/// Last, `out` and then `err` are flushed once more, so that a line still held by a buffering
+/// writer is written before the result is returned.
+///
 /// A write or flush on `out` or `err` that fails ends the run at once, with
 /// `Err("could not write the output: <error>")`: no further step starts, and nothing more is
 /// written.
 ///
 /// `logs` is the folder of quiet mode's log files: [`log_folder`] in `run`, and a folder of
 /// their own in the tests (FS-012's pitfalls say why). Stream mode leaves it alone: it creates
-/// no folder and writes no file. FS-011 does not use `logs` (`let _ = logs;`); FS-012 passes it
-/// to [`run_logged_step`].
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-011"))]
+/// no folder and writes no file. Until FS-012, `run_steps` ignores `logs` (`let _ = logs;`);
+/// FS-012 passes it to [`run_logged_step`].
 fn run_steps(
     steps: &[Step],
     mode: Mode,
@@ -162,26 +138,78 @@ fn run_steps(
     out: &mut impl Write,
     err: &mut impl Write,
 ) -> Result {
-    let _ = (command, out, err);
-    todo!(
-        "FS-011: {} steps in {mode:?}; FS-012: their log files in {}",
-        steps.len(),
-        logs.display()
-    )
+    // FS-012 passes `logs` to `run_logged_step`.
+    let _ = logs;
+    let mut failed = Vec::new();
+    for step in steps {
+        if mode == Mode::Stream {
+            writeln!(out, "\n== xtask check: {} ==", step.name).map_err(write_error)?;
+        }
+        out.flush().map_err(write_error)?;
+        err.flush().map_err(write_error)?;
+        let start = Instant::now();
+        let outcome = run_step(&mut command(step), mode);
+        let seconds = start.elapsed().as_secs_f32();
+        if outcome.passed {
+            writeln!(out, "-- {}: ok ({seconds:.1} s)", step.name).map_err(write_error)?;
+            continue;
+        }
+        match mode {
+            Mode::Stream => err.write_all(outcome.output.as_bytes()),
+            Mode::Quiet => out.write_all(outcome.output.as_bytes()),
+        }
+        .map_err(write_error)?;
+        match outcome.status {
+            Some(status) => writeln!(
+                out,
+                "-- {}: FAILED ({seconds:.1} s, {status}); {}",
+                step.name, step.fix
+            ),
+            None => writeln!(
+                out,
+                "-- {}: FAILED ({seconds:.1} s); it did not run: see the reason above",
+                step.name
+            ),
+        }
+        .map_err(write_error)?;
+        failed.push(step.name);
+    }
+    if mode == Mode::Stream {
+        writeln!(out).map_err(write_error)?;
+    }
+    if failed.is_empty() {
+        writeln!(out, "xtask check: all {} steps passed", steps.len()).map_err(write_error)?;
+    }
+    // The last lines may sit in a buffering writer: flush them, so that a failure shows here.
+    out.flush().map_err(write_error)?;
+    err.flush().map_err(write_error)?;
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("xtask check failed in: {}", failed.join(", ")))
+    }
 }
 
-/// The process of one of [`STEPS`] (FS-011): [`cargo`], which runs in the workspace root, with
-/// the step's arguments in their order and its environment variables. `run` passes it to
-/// [`run_steps`]. The doc step's `RUSTDOCFLAGS` is what makes documentation warnings fail.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-011"))]
+/// The error of a write or flush on xtask's own output that failed.
+fn write_error(e: io::Error) -> String {
+    format!("could not write the output: {e}")
+}
+
+/// The process of one of [`STEPS`]: [`cargo`], which runs in the workspace root, with the step's
+/// arguments in their order and its environment variables. `run` passes it to [`run_steps`]. The
+/// doc step's `RUSTDOCFLAGS` is what makes documentation warnings fail.
 fn step_command(step: &Step) -> Command {
-    todo!("FS-011: cargo {}", step.args.join(" "))
+    let mut command = cargo();
+    command.args(step.args);
+    for (key, value) in step.env {
+        command.env(key, value);
+    }
+    command
 }
 
 /// The folder of quiet mode's log files (FS-012): `target/xtask-check` in the workspace root.
 /// It does not follow `CARGO_TARGET_DIR`, so each worktree has its own files. `run` passes it to
-/// [`run_steps`] from FS-011 on, though only FS-012 writes the files.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-011"))]
+/// [`run_steps`], though only FS-012 writes the files.
 fn log_folder() -> PathBuf {
     workspace_root().join("target").join("xtask-check")
 }
@@ -204,8 +232,7 @@ struct Outcome {
     passed: bool,
     /// The step's exit status, or `None` when it did not run: its program could not be started,
     /// or (FS-012) its log files could not be created. [`run_steps`] writes it on the FAILED
-    /// line (FS-011); without it, the line says that the step did not run.
-    #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-011"))]
+    /// line; without it, the line says that the step did not run.
     status: Option<ExitStatus>,
     /// In [`Mode::Quiet`], the step's standard output followed by its standard error. Instead,
     /// the reason when the step did not run or its output could not be read back:
@@ -338,7 +365,6 @@ mod tests {
     use std::cell::RefCell;
     use std::ffi::OsStr;
     use std::fs::{self, File, OpenOptions};
-    use std::io;
     use std::process::Stdio;
     use std::rc::Rc;
     use std::thread::{self, JoinHandle};
@@ -414,7 +440,7 @@ mod tests {
     fn quiet_step_that_fails_shows_stdout_then_stderr() {
         // The script writes standard error first, so a swapped or merged capture fails.
         let script = if cfg!(windows) {
-            "echo err-text 1>&2& echo out-text& exit 1"
+            ">&2 echo err-text& echo out-text& exit 1"
         } else {
             "echo err-text >&2; echo out-text; exit 1"
         };
@@ -672,7 +698,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-011"]
     fn stream_mode_writes_the_headers_the_result_lines_and_a_final_empty_line() {
         let folder = TestFolder::new("stream-mode");
         let fail = status_of(FAIL_SCRIPT);
@@ -698,7 +723,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-011"]
     fn quiet_mode_writes_a_failing_steps_output_and_nothing_on_err() {
         let folder = TestFolder::new("quiet-mode");
         let fail = status_of(FAIL_SCRIPT);
@@ -723,7 +747,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-011"]
     fn when_every_step_passes_the_summary_comes_last_and_the_result_is_ok() {
         let folder = TestFolder::new("all-pass");
         let steps = [
@@ -752,7 +775,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-011"]
     fn a_step_that_crashes_without_output_shows_its_exit_status_in_both_modes() {
         // A crash: `Display` writes it as `exit code: 0xc0000005` on Windows and as
         // `signal: 9 (SIGKILL)` on Unix, so a status written by hand from `code()` fails.
@@ -791,7 +813,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-011"]
     fn every_step_runs_after_a_failure_and_the_error_names_the_failed_steps_in_order() {
         // Not in alphabetical order, so that sorted names would show.
         let folder = TestFolder::new("order");
@@ -834,7 +855,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-011"]
     fn step_command_runs_cargo_in_the_workspace_root_with_the_steps_arguments_and_environment() {
         let expected = cargo();
         for step in STEPS {
@@ -900,7 +920,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-011"]
     fn stream_mode_flushes_out_and_err_before_each_step_starts() {
         // xtask's lines and the steps' own output meet in one file per stream, as on a terminal,
         // so the files show whether xtask's lines were flushed before the next step wrote.
@@ -968,7 +987,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-011"]
     fn a_write_that_fails_ends_the_run_at_once_with_the_reason() {
         // The step, if it ran, would leave a file in the test's folder.
         const MARK: &str = if cfg!(windows) {
@@ -997,6 +1015,125 @@ mod tests {
         }
     }
 
+    /// A writer that takes `lines` complete lines and fails every write after them. Its flushes
+    /// succeed.
+    struct FullAfter {
+        lines: usize,
+        taken: usize,
+    }
+
+    impl Write for FullAfter {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.taken >= self.lines {
+                return Err(io::Error::other("the disk is full"));
+            }
+            self.taken += bytes.iter().filter(|&&byte| byte == b'\n').count();
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A writer that takes every write and `flushes` flushes, then fails every flush.
+    struct FlushFailsAfter {
+        flushes: usize,
+    }
+
+    impl Write for FlushFailsAfter {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            if self.flushes == 0 {
+                return Err(io::Error::other("the reader went away"));
+            }
+            self.flushes -= 1;
+            Ok(())
+        }
+    }
+
+    const WRITE_ERROR: &str = "could not write the output: the disk is full";
+
+    #[test]
+    fn a_write_that_fails_after_any_number_of_lines_fails_the_run() {
+        let folder = TestFolder::new("full-writer");
+        let logs = folder.join("logs");
+        let steps = [
+            fake("one", &["exit 0"], "fix-one"),
+            fake("two", &["exit 0"], "fix-two"),
+        ];
+        for mode in [Mode::Stream, Mode::Quiet] {
+            // The lines a run that passes writes on `out`: every shorter prefix must fail.
+            let all = run_fake(&steps, mode, &logs).out.matches('\n').count();
+            assert!(all >= 3, "{mode:?}: {all} lines");
+            for lines in 0..all {
+                let mut out = FullAfter { lines, taken: 0 };
+                let result =
+                    run_steps(&steps, mode, fake_command, &logs, &mut out, &mut io::sink());
+                assert_eq!(
+                    result,
+                    Err(WRITE_ERROR.to_string()),
+                    "{mode:?}, out full after {lines} of {all} lines"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_write_on_err_that_fails_fails_the_run_in_stream_mode() {
+        // In stream mode the reason a step could not start goes on `err`.
+        let folder = TestFolder::new("full-err");
+        let mut err = FullAfter { lines: 0, taken: 0 };
+        let result = run_steps(
+            &[MISSING],
+            Mode::Stream,
+            fake_command,
+            &folder.join("logs"),
+            &mut io::sink(),
+            &mut err,
+        );
+        assert_eq!(result, Err(WRITE_ERROR.to_string()));
+    }
+
+    #[test]
+    fn a_flush_that_fails_after_the_last_line_fails_the_run() {
+        // One step: the flush before it succeeds, and the flush after the last line fails.
+        let folder = TestFolder::new("last-flush");
+        let logs = folder.join("logs");
+        let steps = [fake("one", &["exit 0"], "fix-one")];
+        for mode in [Mode::Stream, Mode::Quiet] {
+            let result = run_steps(
+                &steps,
+                mode,
+                fake_command,
+                &logs,
+                &mut FlushFailsAfter { flushes: 1 },
+                &mut io::sink(),
+            );
+            assert_eq!(
+                result,
+                Err("could not write the output: the reader went away".to_string()),
+                "{mode:?}, out"
+            );
+            let result = run_steps(
+                &steps,
+                mode,
+                fake_command,
+                &logs,
+                &mut io::sink(),
+                &mut FlushFailsAfter { flushes: 1 },
+            );
+            assert_eq!(
+                result,
+                Err("could not write the output: the reader went away".to_string()),
+                "{mode:?}, err"
+            );
+        }
+    }
+
     /// A writer whose clones share one buffer. Given as both `out` and `err`, it keeps their
     /// lines in the order they were written, as a terminal shows them.
     #[derive(Clone, Default)]
@@ -1014,7 +1151,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-011"]
     fn stream_mode_writes_the_reason_a_step_did_not_run_before_its_failed_line() {
         let folder = TestFolder::new("reason-first");
         let terminal = Shared::default();
