@@ -139,7 +139,7 @@ fn a_quad_from_zero_to_one_is_green_in_the_middle() {
 /// Values per node are interpolated perspective-correct, WGSL's default: AC #4's quad seen
 /// along (1, 0, −1), so that its edge at x = 1 is about 1.5 times as far from the eye as its
 /// edge at x = 0, still shows green at the point (0.5, 0.5, 0), within AC #4's 3/255.
-/// Interpolated linearly on the screen, it would show t ≈ 0.40 there, about (0, 255, 98). The
+/// Interpolated linearly on the screen, it would show t ≈ 0.60 there, about (98, 255, 0). The
 /// image is 601 pixels high, so that the quad spans at least 200 px from x = 0 to x = 1, as
 /// AC #4 asks of its width.
 #[test]
