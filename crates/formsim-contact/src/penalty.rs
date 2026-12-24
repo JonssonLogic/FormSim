@@ -2,6 +2,8 @@
 
 use formsim_core::id::{NodeId, ToolId};
 use formsim_core::math::Vec3;
+use formsim_core::par::ordered_sum_n;
+use rayon::prelude::*;
 
 use crate::{ContactError, ContactTool};
 
@@ -147,14 +149,152 @@ pub fn contact_pass(
     tools: &[ContactTool<'_>],
     forces: &mut ContactForces,
 ) -> Result<(), ContactError> {
-    todo!(
-        "FS-112: explicit.md, Contact in M1: {} nodes ({} masses) against {} tools, t0 = {t0}, \
-         dt = {dt_next}, into forces for {} nodes",
-        nodes.len(),
+    assert!(
+        masses.len() == nodes.len(),
+        "contact_pass: {} masses for {} nodes; there must be one mass per node",
         masses.len(),
-        tools.len(),
-        forces.nodes.len()
-    )
+        nodes.len()
+    );
+    assert!(
+        forces.nodes.len() == nodes.len() && forces.n_tools == tools.len(),
+        "contact_pass: the forces were made for {} nodes and {} tools, but the pass has {} \
+         nodes and {} tools",
+        forces.nodes.len(),
+        forces.n_tools,
+        nodes.len(),
+        tools.len()
+    );
+    assert!(
+        t0.is_finite() && t0 > 0.0,
+        "contact_pass: the thickness t0 must be finite and positive, not {t0}"
+    );
+    assert!(
+        tools.iter().all(|tool| is_finite(tool.translation)),
+        "contact_pass: every tool's translation must be finite"
+    );
+
+    let n_tools = tools.len();
+    let failure = if n_tools == 0 {
+        // par_chunks_mut(0) panics: there is no per-tool storage, and every total is zero.
+        forces
+            .nodes
+            .par_iter_mut()
+            .enumerate()
+            .map(|(a, total)| {
+                *total = Vec3::zeros();
+                check_finite(a, nodes[a])
+            })
+            .reduce(|| None, lowest_node)
+    } else {
+        forces
+            .per_tool
+            .par_chunks_mut(n_tools)
+            .zip(forces.nodes.par_iter_mut())
+            .enumerate()
+            .map(|(a, (per_tool, total))| {
+                node_forces(nodes[a], masses[a], a, t0, dt_next, tools, per_tool, total).err()
+            })
+            .reduce(|| None, lowest_node)
+    };
+    if let Some(error) = failure {
+        return Err(error);
+    }
+
+    for (t, tool_total) in forces.tools.iter_mut().enumerate() {
+        let per_tool = &forces.per_tool;
+        let [x, y, z] = ordered_sum_n(nodes.len(), |a| {
+            let f = per_tool[a * n_tools + t];
+            [f.x, f.y, f.z]
+        });
+        *tool_total = Vec3::new(x, y, z);
+    }
+    Ok(())
+}
+
+/// Whether all three components are finite.
+fn is_finite(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+/// The error for node `a` if its position is not finite.
+fn check_finite(a: usize, x: Vec3) -> Option<ContactError> {
+    (!is_finite(x)).then(|| ContactError::NotFinite { node: node_id(a) })
+}
+
+/// The node of an error.
+fn error_node(error: &ContactError) -> NodeId {
+    match *error {
+        ContactError::Crossing { node, .. } | ContactError::NotFinite { node } => node,
+    }
+}
+
+/// The failure of the lower node. Associative, so the reduction does not depend on how rayon
+/// splits the nodes.
+fn lowest_node(a: Option<ContactError>, b: Option<ContactError>) -> Option<ContactError> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(if error_node(&b) < error_node(&a) {
+            b
+        } else {
+            a
+        }),
+        (a, None) => a,
+        (None, b) => b,
+    }
+}
+
+/// Steps 1 and 2 for one node against one tool: the normal n of the closest feature within
+/// `radius` and d = (q − p)·n, or `None` where the node has no contact (nothing within the
+/// radius, or the feature is on an open boundary).
+fn query(tool: &ContactTool<'_>, x: Vec3, radius: f64) -> Option<(Vec3, f64)> {
+    let surface = tool.surface;
+    let mesh = surface.mesh();
+    let q = x - tool.translation;
+    let hit = surface.bvh().closest(mesh, q, radius)?;
+    if mesh.on_boundary(hit.triangle, hit.feature) {
+        return None;
+    }
+    let n = mesh.feature_normal(hit.triangle, hit.feature);
+    Some((n, (q - hit.point).dot(&n)))
+}
+
+/// One node against all tools: writes its per-tool forces and its total, or returns its
+/// failure.
+#[allow(clippy::too_many_arguments)]
+fn node_forces(
+    x: Vec3,
+    mass: f64,
+    a: usize,
+    t0: f64,
+    dt_next: f64,
+    tools: &[ContactTool<'_>],
+    per_tool: &mut [Vec3],
+    total: &mut Vec3,
+) -> Result<(), ContactError> {
+    if let Some(error) = check_finite(a, x) {
+        return Err(error);
+    }
+    let k = 0.1 * mass / (dt_next * dt_next);
+    let mut sum = Vec3::zeros();
+    for (t, (tool, slot)) in tools.iter().zip(per_tool.iter_mut()).enumerate() {
+        *slot = Vec3::zeros();
+        let Some((n, d)) = query(tool, x, t0) else {
+            continue;
+        };
+        if d < 0.0 {
+            return Err(ContactError::Crossing {
+                node: node_id(a),
+                tool: tool_id(t),
+                distance: d,
+            });
+        }
+        let g = d - t0 / 2.0;
+        if g < 0.0 {
+            *slot = n * (-k * g);
+        }
+        sum += *slot;
+    }
+    *total = sum;
+    Ok(())
 }
 
 /// A node that starts inside a tool (explicit.md, "Contact in M1", "Initial penetration").
@@ -199,9 +339,43 @@ pub fn initial_penetrations(
     t0: f64,
     tools: &[ContactTool<'_>],
 ) -> Vec<Penetration> {
-    todo!(
-        "FS-112: explicit.md, Initial penetration: {} nodes against {} tools, t0 = {t0}",
-        nodes.len(),
-        tools.len()
-    )
+    assert!(
+        t0.is_finite() && t0 > 0.0,
+        "initial_penetrations: the thickness t0 must be finite and positive, not {t0}"
+    );
+    assert!(
+        tools.iter().all(|tool| is_finite(tool.translation)),
+        "initial_penetrations: every tool's translation must be finite"
+    );
+
+    let threshold = -0.01 * t0;
+    nodes
+        .par_iter()
+        .enumerate()
+        .flat_map_iter(|(a, &x)| {
+            let finite = is_finite(x);
+            tools.iter().enumerate().filter_map(move |(t, tool)| {
+                if !finite {
+                    return None;
+                }
+                let (_, d) = query(tool, x, f64::INFINITY)?;
+                let gap = d - t0 / 2.0;
+                (gap < threshold).then(|| Penetration {
+                    node: node_id(a),
+                    tool: tool_id(t),
+                    gap,
+                })
+            })
+        })
+        .collect()
+}
+
+/// The ID of node `a`. A mesh has fewer than 2³² nodes: the mesher's IDs are u32.
+fn node_id(a: usize) -> NodeId {
+    NodeId::try_from_index(a).expect("a mesh has fewer than 2^32 nodes")
+}
+
+/// The ID of tool `t`.
+fn tool_id(t: usize) -> ToolId {
+    ToolId::try_from_index(t).expect("a project has fewer than 2^32 tools")
 }

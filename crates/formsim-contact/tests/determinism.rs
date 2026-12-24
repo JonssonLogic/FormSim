@@ -11,7 +11,6 @@ use formsim_core::testing::{SplitMix64, check_thread_counts};
 /// 3, 7 and 16 threads. The nodes lie between 10 and 10.6 from the sphere's centre, so none
 /// crosses a tool; the test checks that many touch the sphere and some the plane.
 #[test]
-#[ignore = "FS-112"]
 fn the_pass_is_bit_identical_for_any_thread_count() {
     let ball = sphere(Vec3::zeros(), 10.0, 16, 32);
     let floor = plate(-15.0, -15.0, 30.0, 6, -10.7, true);

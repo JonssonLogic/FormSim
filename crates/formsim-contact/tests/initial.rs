@@ -19,7 +19,6 @@ fn pairs(list: &[Penetration]) -> Vec<(u32, u32)> {
 /// g = −0.011 t0 above a plate, and a node behind the plate. A node at g = −0.009 t0, a node
 /// beside the plate's open edge and below it, and a node far from both tools are not listed.
 #[test]
-#[ignore = "FS-112"]
 fn initial_penetrations_are_listed_by_node() {
     let ball = sphere(Vec3::new(30.0, 0.0, 0.0), 5.0, 12, 24);
     let flat = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
@@ -51,7 +50,6 @@ fn initial_penetrations_are_listed_by_node() {
 /// g = −0.018 is not. With t0 = 100 the threshold is −1 exactly, and a node at exactly g = −1
 /// is not listed.
 #[test]
-#[ignore = "FS-112"]
 fn the_threshold_scales_with_the_thickness() {
     let flat = plate(-200.0, -200.0, 400.0, 2, 0.0, true);
     let tools = [at_rest(&flat)];
@@ -71,7 +69,6 @@ fn the_threshold_scales_with_the_thickness() {
 /// [−10, 0]² at z = 0.2, both facing +Z. Node 1 penetrates both; node 2 only tool 0, being
 /// beside tool 1's boundary.
 #[test]
-#[ignore = "FS-112"]
 fn the_list_is_in_node_order_then_tool_order() {
     let wide = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
     let half = plate(-10.0, -10.0, 10.0, 2, 0.2, true);
@@ -98,7 +95,6 @@ fn the_list_is_in_node_order_then_tool_order() {
 /// g = 0.3 − 0.5, and one 0.6 above it is not. The list is that of the nodes moved by −d
 /// against the plate at rest.
 #[test]
-#[ignore = "FS-112"]
 fn initial_penetrations_are_found_in_the_tool_frame() {
     let flat = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
     let d = Vec3::new(0.5, -0.25, 2.0);
@@ -124,7 +120,6 @@ fn initial_penetrations_are_found_in_the_tool_frame() {
 /// face normal. The gap is measured along the normal, not as the distance: (0.3, 5, 0.1) is
 /// √0.1 from the edge, but has the same gap as (0.2, 5, 0.2) on the bisector.
 #[test]
-#[ignore = "FS-112"]
 fn the_initial_gap_uses_the_feature_normal() {
     let surface = roof();
     let nodes = [Vec3::new(0.2, 5.0, 0.2), Vec3::new(0.3, 5.0, 0.1)];
@@ -144,7 +139,6 @@ fn the_initial_gap_uses_the_feature_normal() {
 /// query would find a point for a node at infinity, with the gap −∞: the nodes far below the
 /// plate's interior would be listed. Only the finite node inside the sphere is.
 #[test]
-#[ignore = "FS-112"]
 fn nodes_that_are_not_finite_are_skipped() {
     let ball = sphere(Vec3::zeros(), 5.0, 12, 24);
     let flat = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
@@ -165,7 +159,6 @@ fn nodes_that_are_not_finite_are_skipped() {
 /// in pools of 1, 2, 3, 7 and 16 threads, in node order and then tool order. Most of the
 /// nodes lie inside the sphere or close to it.
 #[test]
-#[ignore = "FS-112"]
 fn the_list_is_the_same_for_any_thread_count() {
     let ball = sphere(Vec3::zeros(), 10.0, 16, 32);
     let floor = plate(-15.0, -15.0, 30.0, 6, -10.7, true);
@@ -193,7 +186,6 @@ fn the_list_is_the_same_for_any_thread_count() {
 /// The check panics, with a message that starts with `initial_penetrations:`, when a tool's
 /// translation is not finite.
 #[test]
-#[ignore = "FS-112"]
 #[should_panic(expected = "initial_penetrations:")]
 fn a_translation_that_is_not_finite_panics() {
     let flat = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
@@ -207,7 +199,6 @@ fn a_translation_that_is_not_finite_panics() {
 /// The check panics, with a message that starts with `initial_penetrations:`, when `t0` is
 /// not finite.
 #[test]
-#[ignore = "FS-112"]
 #[should_panic(expected = "initial_penetrations:")]
 fn an_infinite_thickness_panics() {
     let flat = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
@@ -220,7 +211,6 @@ fn an_infinite_thickness_panics() {
 
 /// No tool, or no penetrating node: an empty list.
 #[test]
-#[ignore = "FS-112"]
 fn without_penetrations_the_list_is_empty() {
     let flat = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
     let nodes = [Vec3::new(1.0, 2.0, 0.6), Vec3::new(-3.0, 4.0, 2.0)];
