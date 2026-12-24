@@ -1,11 +1,11 @@
 ---
 id: FS-012
 title: 'cargo xtask check --quiet: output of a step that hangs or is interrupted'
-status: In Progress
+status: Review
 assignee:
   - '@implementer-c'
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-24T22:37:24Z'
+updated_date: '2026-12-24T22:46:42Z'
 labels:
   - lane-process
   - tier-c
@@ -98,4 +98,6 @@ fn log_folder() -> PathBuf;
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-011 (#30, merged as 4383d6e) and its review: run_steps ignores logs for now (`let _ = logs;`); replace that and call run_logged_step in quiet mode inside run_steps, at the spot its doc comment names. run_step reports a failed wait or read as "could not start", which now ends the FAILED line with "it did not run"; run_logged_step should report a failed wait itself, with the step's own failure line, since the step did start.
 
 2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-012-quiet-logs. Agent: implementer-c.
+
+2026-12-24 · Haiku 5.5 (implementer-c) · `run_logged_step` in xtask/src/check.rs writes the two log files per step, `run_steps` calls it in quiet mode, and the nine FS-012 tests are unignored · all 9 FS-012 tests pass, the 66 xtask tests pass, cargo xtask check green; `implementer.md` step 5 documents the files · follow-ups: (a) FS-010's quiet tests can call `run_logged_step` and `run_step`'s quiet arm can then go (the orchestrator's note of 2026-12-24; FS-268 already covers the closed-pipe and quiet-test cleanup); (b) the failed-`wait` case: see open questions · open question: `run_logged_step` reports a failed `child.wait()` as `could not wait for <program>: <error>` with no status, so its FAILED line says "it did not run". The orchestrator's note of 2026-12-24 asked for the step's own failure line there, but the FAILED line format has no form without a status. Decide whether to keep this, or add a status-less FAILED line (a new format, which the scaffold's docs do not define) · commands: `cargo test -p xtask`, `cargo xtask check -q`, and to see the files after a run: `ls target/xtask-check`
 <!-- SECTION:NOTES:END -->

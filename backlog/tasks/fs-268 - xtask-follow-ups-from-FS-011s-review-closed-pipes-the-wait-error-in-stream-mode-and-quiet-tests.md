@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-24T22:34:19Z'
+updated_date: '2026-12-24T22:46:44Z'
 labels:
   - tier-c
   - lane-process
@@ -25,3 +26,9 @@ Follow-up from the review of FS-011 (#30, merged as 4383d6e).
 
 Depends on FS-012, which owns xtask/src/check.rs first. Owned paths, criteria and tests come with the detailing.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-012 (#32, reported with a concern): in quiet mode too, run_logged_step reports a failed child.wait() as "could not wait for <program>: <error>" with no status, so its FAILED line says "it did not run" although the step started. The FAILED line has no form for a step that started but has no exit status. This task defines that line once for both modes (the orchestrator's call, 2026-12-24), and its owned paths include run_logged_step.
+<!-- SECTION:NOTES:END -->
