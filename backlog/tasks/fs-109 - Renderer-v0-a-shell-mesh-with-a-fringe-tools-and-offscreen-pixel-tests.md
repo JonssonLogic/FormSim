@@ -5,7 +5,7 @@ status: Review
 assignee:
   - '@implementer-b'
 created_date: '2026-12-13T18:08:13Z'
-updated_date: '2026-12-24T21:53:55Z'
+updated_date: '2026-12-24T22:20:30Z'
 labels:
   - tier-b
   - lane-results
@@ -99,7 +99,7 @@ The colormap has five stops in sRGB, at the value normalised to the range: blue 
 - wgpu 30 panics where FormSim must return an error: its default error handler panics on any error, an empty buffer slice panics, and `create_buffer_init` panics on a buffer whose allocation failed. Check each buffer against `max_buffer_size` before creating it; create the buffers inside an `ErrorFilter::OutOfMemory` scope and write them with `queue.write_buffer` afterwards; and decide that a mesh is empty from its quad and triangle counts, not its positions. The doc comments say where.
 - The image's row stride must be a multiple of 256 bytes (wgpu's `COPY_BYTES_PER_ROW_ALIGNMENT`): pad the rows when copying the texture to a buffer, and strip the padding.
 - sRGB: use IEC 61966-2-1's conversion, not c^2.2, which puts the background's 0.25 at about 61.5 instead of 63.75. wgpu takes the clear colour as linear for an sRGB target.
-- Depth: a `Depth32Float` buffer, cleared in each frame. Edges are lines at their true depth, over faces pushed back by a depth bias that must stay well below 0.5 mm at forming scale: the tests have a 500 mm blank with tools 0.5 mm in front of it and behind it.
+- Depth: a `Depth32Float` buffer, cleared in each frame, and no depth bias. The edges are drawn in the face shader, from each fragment's distance to its quad's edges in pixels, so they lie at the faces' own depth: they cannot be hidden by their own faces, and a tool in front hides them as it hides the faces, in any view. The tests have a 500 mm blank with tools 0.5 mm in front of it and behind it. (Amended in review round 1 of #29: lines over faces pushed back by a depth bias failed in tilted views, where the bias's slope term put the blank behind a tool 0.5 mm behind it and let lines show through a tool 0.5 mm in front; a clamped bias fails the scaffold's angled-edge test.)
 
 **Out of scope:** element and nodal fringe selection, colour bars, probing and the other viewer features (FS-401); transparency and section cuts (later); the app and its window (FS-113).
 <!-- SECTION:DESCRIPTION:END -->
@@ -135,4 +135,6 @@ The colormap has five stops in sRGB, at the value normalised to the range: blue 
 2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-109-renderer. Agent: implementer-b.
 
 2026-12-24 · Sonnet 5.5 · Renderer v0 in `crates/formsim-render` (`colormap.rs`, `camera.rs`, `renderer.rs`, `offscreen.rs`, `shaders/shell.wgsl`, `shaders/tool.wgsl`): per-pixel colormap lookup in the shader, edges as lines over depth-biased faces, `render_to_image` with a 256-byte padded readback, RenderError for too-large buffers and textures · all 54 scaffold tests and 4 added ones pass on WARP; `cargo xtask check` green (the test step takes about 2 minutes because WARP tests run one at a time under the lock) · follow-up: FS-113 (app) uses `Renderer::new`/`set_shell`/`prepare`/`render`; FS-265 re-checks WARP without the lock on wgpu 31 · none · `cargo test -p formsim-render`
+
+2026-12-24 · Opus 5.5 (orchestrator) · Review round 1 of #29 (changes requested, head 2a84a5c): the orchestrator chose the reviewer's fix for Must fix 1. The edges are drawn in the face shader and the depth bias is 0, replacing the lines over depth-biased faces; the Pitfalls' depth bullet is amended, and the implementer amends the Renderer doc comment (renderer.rs) to match. No public API or contract changes, and no scaffold test changes. The tilted views that the reviewer reproduced, along (0.3, 0, −1), (1, 1, −1) and (1, 1, 1) with tools 0.5 mm in front and behind, get tests of their own.
 <!-- SECTION:NOTES:END -->
