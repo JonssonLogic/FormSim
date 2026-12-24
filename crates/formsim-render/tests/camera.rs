@@ -1,7 +1,10 @@
 //! The orbit camera, in pure math: Camera::fit (AC #6), orbit, pan, zoom and project. No GPU.
 
+mod common;
+
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
+use common::panic_message;
 use formsim_render::{Camera, FIT_FOV_Y};
 
 /// A box away from the origin and of unequal sides, so that a fit that centres the origin, or
@@ -32,15 +35,17 @@ fn size_for(aspect: f32) -> (u32, u32) {
     ((301.0 * aspect).round() as u32, 301)
 }
 
-/// The directions of AC #6, and two more that are not along an axis or a diagonal.
-const DIRECTIONS: [[f32; 3]; 4] = [
+/// The directions of AC #6; +Z, from below, which `fit` treats as it does −Z; and two that are
+/// not along an axis or a diagonal.
+const DIRECTIONS: [[f32; 3]; 5] = [
     [0.0, 0.0, -1.0],
     [1.0, 1.0, 1.0],
+    [0.0, 0.0, 2.0],
     [-1.0, 0.3, 0.2],
     [0.0, 2.0, -0.5],
 ];
 
-/// AC #1's aspect ratios 1 and 2, and 0.5: a portrait viewport, where the horizontal field of
+/// AC #6's aspect ratios 1 and 2, and 0.5: a portrait viewport, where the horizontal field of
 /// view is the narrower, so a fit that ignores the aspect ratio leaves the box outside.
 const ASPECTS: [f32; 3] = [1.0, 2.0, 0.5];
 
@@ -76,7 +81,8 @@ fn fit_centres_the_box_and_keeps_all_of_it_in_the_image() {
 }
 
 /// The fields that fit sets: the target at the centre, FIT_FOV_Y, yaw and pitch from the
-/// direction, and the distance ρ / sin α of its doc comment.
+/// direction, with yaw = −π/2 along ±Z (where atan2(−0, −0) would give −π along +Z), and the
+/// distance ρ / sin α of its doc comment.
 #[test]
 #[ignore = "FS-109"]
 fn fit_sets_the_documented_fields() {
@@ -103,6 +109,8 @@ fn fit_sets_the_documented_fields() {
                     "{what}: yaw {} where atan2(b_y, b_x) = {yaw}",
                     camera.yaw
                 );
+            } else {
+                assert_eq!(camera.yaw, -FRAC_PI_2, "{what}: the yaw along Z");
             }
             let sides: Vec<f64> = (0..3)
                 .map(|k| f64::from(BOX_MAX[k]) - f64::from(BOX_MIN[k]))
@@ -171,18 +179,40 @@ fn fit_rejects_a_zero_direction() {
     let _ = Camera::fit(BOX_MIN, BOX_MAX, [0.0, 0.0, 0.0], 1.0);
 }
 
+/// A box or a direction with a component that is NaN or infinite: "finite".
 #[test]
 #[ignore = "FS-109"]
-#[should_panic(expected = "finite")]
-fn fit_rejects_a_box_that_is_not_finite() {
-    let _ = Camera::fit(BOX_MIN, [f32::NAN, 1.0, 1.0], [0.0, 0.0, -1.0], 1.0);
+fn fit_rejects_a_box_or_a_direction_that_is_not_finite() {
+    let cases = [
+        (BOX_MIN, [f32::NAN, 1.0, 1.0], [0.0, 0.0, -1.0]),
+        ([0.0, f32::NEG_INFINITY, 0.0], BOX_MAX, [0.0, 0.0, -1.0]),
+        (BOX_MIN, BOX_MAX, [f32::NAN, 0.0, -1.0]),
+        (BOX_MIN, BOX_MAX, [f32::INFINITY, 0.0, 0.0]),
+    ];
+    for (min, max, direction) in cases {
+        let message = panic_message(|| {
+            let _ = Camera::fit(min, max, direction, 1.0);
+        });
+        assert!(
+            message.as_deref().is_some_and(|m| m.contains("finite")),
+            "min {min:?}, max {max:?}, direction {direction:?}: {message:?}"
+        );
+    }
 }
 
+/// An aspect ratio that is not a finite number > 0: "aspect".
 #[test]
 #[ignore = "FS-109"]
-#[should_panic(expected = "aspect")]
-fn fit_rejects_an_aspect_ratio_of_zero() {
-    let _ = Camera::fit(BOX_MIN, BOX_MAX, [0.0, 0.0, -1.0], 0.0);
+fn fit_rejects_an_aspect_ratio_that_is_not_a_finite_number_above_zero() {
+    for aspect in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        let message = panic_message(|| {
+            let _ = Camera::fit(BOX_MIN, BOX_MAX, [0.0, 0.0, -1.0], aspect);
+        });
+        assert!(
+            message.as_deref().is_some_and(|m| m.contains("aspect")),
+            "aspect {aspect}: {message:?}"
+        );
+    }
 }
 
 fn camera() -> Camera {

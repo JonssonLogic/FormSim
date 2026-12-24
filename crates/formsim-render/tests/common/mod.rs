@@ -1,4 +1,5 @@
-//! Helpers for formsim-render's tests: meshes, framing, rendering and colour checks.
+//! Helpers for formsim-render's tests: meshes, framing, rendering, colour checks and panic
+//! messages.
 
 #![allow(dead_code, reason = "each test file uses some of the helpers")]
 
@@ -142,10 +143,39 @@ pub fn assert_colour(
     );
 }
 
-/// The pixel (x, y) and its eight neighbours: a one-pixel line may be drawn on either side of
-/// its exact position.
-pub fn around(x: u32, y: u32) -> impl Iterator<Item = (u32, u32)> {
-    (y - 1..=y + 1).flat_map(move |j| (x - 1..=x + 1).map(move |i| (i, j)))
+/// The pixel (x, y) and those of its eight neighbours that lie in the image: a one-pixel line
+/// may be drawn on either side of its exact position.
+pub fn around(image: &Image, x: u32, y: u32) -> impl Iterator<Item = (u32, u32)> {
+    let (width, height) = (image.width, image.height);
+    (y.saturating_sub(1)..=(y + 1).min(height - 1))
+        .flat_map(move |j| (x.saturating_sub(1)..=(x + 1).min(width - 1)).map(move |i| (i, j)))
+}
+
+/// Asserts that every pixel shows one of `colours` (sRGB bytes), within 2 levels per channel,
+/// and that each of them shows somewhere.
+pub fn assert_only(image: &Image, colours: &[[f32; 3]], what: &str) {
+    let mut seen = vec![false; colours.len()];
+    for y in 0..image.height {
+        for x in 0..image.width {
+            let Some(k) = colours.iter().position(|&c| colour_is(image, x, y, c, 2.0)) else {
+                panic!(
+                    "{what}: pixel ({x}, {y}) is {:?}, none of {colours:?}",
+                    rgb(image, x, y)
+                );
+            };
+            seen[k] = true;
+        }
+    }
+    for (colour, seen) in colours.iter().zip(seen) {
+        assert!(seen, "{what}: no pixel is {colour:?}");
+    }
+}
+
+/// The grey of a tool face at the angle θ to the camera's axis, as `ToolMesh` gives it:
+/// 255·(0.2 + 0.7·|cos θ|), from `cos θ`.
+pub fn tool_grey(cos: f32) -> [f32; 3] {
+    let level = 255.0 * (0.2 + 0.7 * cos.abs());
+    [level; 3]
 }
 
 /// Asserts that pixel (x, y) is a tool's grey, as `ToolMesh` describes it: R, G and B within
@@ -160,4 +190,16 @@ pub fn assert_grey(image: &Image, x: u32, y: u32, what: &str) {
             && (0.2 * 255.0 - 2.0..=0.9 * 255.0 + 2.0).contains(&level),
         "{what}: pixel ({x}, {y}) is ({r}, {g}, {b}), not a tool's grey"
     );
+}
+
+/// The message of the panic that `f` raises, or `None` if it returns.
+pub fn panic_message(f: impl FnOnce() + std::panic::UnwindSafe) -> Option<String> {
+    let payload = std::panic::catch_unwind(f).err()?;
+    Some(if let Some(s) = payload.downcast_ref::<&str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "a panic without a message".to_string()
+    })
 }

@@ -1,5 +1,6 @@
 //! The fallback (software) adapter that `render_to_image` falls back to exists, and gives a
-//! device. On CI (windows-latest, which has no GPU) that adapter is WARP, through DirectX 12.
+//! device with the limits that `render_to_image` requests, WebGPU's defaults. On CI
+//! (windows-latest, which has no GPU) that adapter is WARP, through DirectX 12.
 //!
 //! Not ignored, unlike the acceptance tests: it calls wgpu directly, so it runs from the
 //! scaffold on and shows on CI whether AC #1 can hold there.
@@ -28,18 +29,19 @@ fn the_fallback_adapter_exists_and_gives_a_device() {
     );
     let (device, _queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("formsim-render adapter test"),
-        required_limits: adapter.limits(),
+        required_limits: wgpu::Limits::default(),
         ..Default::default()
     }))
     .unwrap_or_else(|error| {
         panic!(
-            "the fallback adapter {} gives no device: {error}",
+            "the fallback adapter {} gives no device with the default limits: {error}",
             info.name
         )
     });
-    assert!(
-        device.limits().max_texture_dimension_2d >= 2048,
-        "{:?}",
-        device.limits()
+    let limits = device.limits();
+    assert_eq!(
+        (limits.max_texture_dimension_2d, limits.max_buffer_size),
+        (8192, 1 << 28),
+        "{limits:?}"
     );
 }

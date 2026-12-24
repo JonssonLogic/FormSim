@@ -3,7 +3,7 @@
 //! Part of FormSim. M1 (FS-109) draws a formed blank and its tools:
 //!
 //! - [`ShellMesh`]: the blank's quads, with an optional scalar per node or per element that is
-//!   shown as a fringe through the colormap of [`colormap`];
+//!   shown as a fringe through the colormap of [`colormap()`];
 //! - [`ToolMesh`]: a rigid tool's triangles, drawn in grey;
 //! - [`Camera`]: an orbit camera, with [`Camera::fit`] to frame a box and
 //!   [`Camera::project`] to find where a point appears in an image;
@@ -19,6 +19,11 @@
 //! **Colours** are sRGB throughout: the colormap's stops, the background and the pixels of an
 //! [`Image`] are sRGB values, whatever the format of the target texture
 //! ([`Renderer::new`]).
+//!
+//! **Errors:** a scene or an image too large for the device does not panic. A buffer above the
+//! device's limits, or an allocation that fails, is a [`RenderError`] that gives its cause and
+//! its fix (FS-264). A mistake in the caller's data, such as a quad that names a node that does
+//! not exist, panics with a message that names it.
 //!
 //! wgpu is re-exported, so that a client uses the version this crate was built with: the app
 //! must hand the renderer a device of the same wgpu version as eframe's (FS-113).

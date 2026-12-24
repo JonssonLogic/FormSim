@@ -25,11 +25,15 @@ fn a_square_at_the_minimum_is_blue_on_the_background() {
 }
 
 /// AC #3: two elements with per-element values at the range's minimum and maximum show blue
-/// and red at their centres, within 2/255, and keep their colour up to the shared edge.
+/// and red at their centres, within 2/255, and keep their colour up to the shared edge. The
+/// left quad is listed from node 1, (1, 4, 3, 0), so both quads start at node 1: values per
+/// element stored at a quad's first node, shared by both, would show one colour on both.
 #[test]
 #[ignore = "FS-109"]
 fn two_elements_at_the_minimum_and_the_maximum_are_blue_and_red() {
-    let shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![-3.0, 4.0])));
+    let mut shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![-3.0, 4.0])));
+    assert_eq!(shell.quads, [[0, 1, 4, 3], [1, 2, 5, 4]]);
+    shell.quads[0] = [1, 4, 3, 0];
     let (image, camera) = render_top(&shell, &[], &options((-3.0, 4.0), false), SIZE);
     for (point, colour, what) in [
         ([0.5, 0.5, 0.0], BLUE, "the left element's centre"),
@@ -61,6 +65,40 @@ fn with_the_range_zero_to_zero_values_zero_and_one_are_blue_and_red() {
     assert_colour(&image, x, y, BLUE, 2.0, "the value 0");
     let (x, y) = pixel_of(&camera, [1.5, 0.5, 0.0], SIZE);
     assert_colour(&image, x, y, RED, 2.0, "the value 1");
+}
+
+/// Values per element reach the shader unchanged (flat interpolation): a field of 1.3 with the
+/// range (1.3, 1.3) is blue in every pixel of the blank, seen at two angles. Interpolated, four
+/// equal values need not give 1.3 bit for bit, and the step shows red where they come out
+/// above it.
+#[test]
+#[ignore = "FS-109"]
+fn a_field_at_a_range_of_zero_width_is_blue_in_every_pixel() {
+    let shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![1.3, 1.3])));
+    let (min, max) = bounds(&shell, &[]);
+    for direction in [[0.5, 1.0, -1.0], [-1.0, -0.3, 0.6]] {
+        let camera = Camera::fit(min, max, direction, 1.0);
+        let image = render_to_image(&shell, &[], &camera, &options((1.3, 1.3), false), SIZE)
+            .unwrap_or_else(|e| panic!("render_to_image: {e}"));
+        assert_only(
+            &image,
+            &[BLUE, BACKGROUND_BYTES],
+            &format!("along {direction:?}"),
+        );
+    }
+}
+
+/// Values outside the range take the end colours, also on the GPU: per-element values −5 and
+/// 10 with the range (0, 1) show blue and red.
+#[test]
+#[ignore = "FS-109"]
+fn values_outside_the_range_take_the_end_colours() {
+    let shell = grid(2, 1, 1.0, Some(Values::PerElement(vec![-5.0, 10.0])));
+    let (image, camera) = render_top(&shell, &[], &options((0.0, 1.0), false), SIZE);
+    let (x, y) = pixel_of(&camera, [0.5, 0.5, 0.0], SIZE);
+    assert_colour(&image, x, y, BLUE, 2.0, "the value −5");
+    let (x, y) = pixel_of(&camera, [1.5, 0.5, 0.0], SIZE);
+    assert_colour(&image, x, y, RED, 2.0, "the value 10");
 }
 
 /// Colours between the stops are the colormap's sRGB values: (0, 127.5, 255) at t = 0.125 and
@@ -98,6 +136,33 @@ fn a_quad_from_zero_to_one_is_green_in_the_middle() {
     assert_colour(&image, x, y, [255.0, 102.0, 0.0], 4.0, "t = 0.9");
 }
 
+/// Values per node are interpolated perspective-correct, WGSL's default: AC #4's quad seen
+/// along (1, 0, −1), so that its edge at x = 1 is about 1.5 times as far from the eye as its
+/// edge at x = 0, still shows green at the point (0.5, 0.5, 0), within AC #4's 3/255.
+/// Interpolated linearly on the screen, it would show t ≈ 0.40 there, about (0, 255, 98). The
+/// image is 601 pixels high, so that the quad spans at least 200 px from x = 0 to x = 1, as
+/// AC #4 asks of its width.
+#[test]
+#[ignore = "FS-109"]
+fn values_per_node_are_interpolated_perspective_correct() {
+    let shell = grid(1, 1, 1.0, Some(Values::PerNode(vec![0.0, 1.0, 0.0, 1.0])));
+    let size = (601, 601);
+    let (min, max) = bounds(&shell, &[]);
+    let camera = Camera::fit(min, max, [1.0, 0.0, -1.0], 1.0);
+    let image = render_to_image(&shell, &[], &camera, &options((0.0, 1.0), false), size)
+        .unwrap_or_else(|e| panic!("render_to_image: {e}"));
+    // Seen so, x runs up the image: the quad's extent from x = 0 to x = 1 is vertical.
+    let at = |point| camera.project(point, size).expect("in view");
+    let ([x0, y0], [x1, y1]) = (at([0.0, 0.5, 0.0]), at([1.0, 0.5, 0.0]));
+    let extent = (x1 - x0).hypot(y1 - y0);
+    assert!(
+        extent >= 200.0,
+        "the quad is {extent} px from x = 0 to x = 1"
+    );
+    let (x, y) = pixel_of(&camera, [0.5, 0.5, 0.0], size);
+    assert_colour(&image, x, y, GREEN, 3.0, "the point (0.5, 0.5, 0)");
+}
+
 /// The quad's two triangles are (n0, n1, n2) and (n0, n2, n3), as `ShellMesh` documents: with
 /// 1 at n2 only, the centre lies on the diagonal n0–n2 and shows 0.5, green. Split along the
 /// other diagonal, n1–n3, it would show 0, blue.
@@ -125,6 +190,58 @@ fn a_shell_without_values_is_white() {
     let shell = grid(1, 1, 1.0, None);
     let (image, _) = render_top(&shell, &[], &options((0.0, 1.0), false), SIZE);
     assert_colour(&image, 200, 200, WHITE, 2.0, "the centre");
+}
+
+/// A shell with positions but no quads, and an empty list of values per element, draws
+/// nothing: the background in every pixel, edges on. wgpu panics on an empty buffer slice, so
+/// a renderer that tests the positions instead of the quads fails here.
+#[test]
+#[ignore = "FS-109"]
+fn a_shell_without_quads_draws_nothing() {
+    let mut shell = grid(1, 1, 1.0, Some(Values::PerElement(vec![])));
+    shell.quads.clear();
+    let (image, _) = render_top(&shell, &[], &options((0.0, 1.0), true), (31, 17));
+    assert_only(&image, &[BACKGROUND_BYTES], "no quads");
+}
+
+/// Tools without triangles draw nothing, with or without positions; a tool after them is drawn
+/// where it is, though the tools before it have positions.
+#[test]
+#[ignore = "FS-109"]
+fn tools_without_triangles_draw_nothing_and_do_not_move_the_others() {
+    let mut no_triangles = square_tool(-1.0, -1.0, 0.0, 0.0, 0.0);
+    no_triangles.triangles.clear();
+    let empty = [ToolMesh::default(), no_triangles];
+    let camera = Camera::fit([0.0; 3], [1.0, 1.0, 0.0], [0.0, 0.0, -1.0], 1.0);
+    let render = |tools: &[ToolMesh]| {
+        render_to_image(
+            &ShellMesh::default(),
+            tools,
+            &camera,
+            &options((0.0, 1.0), true),
+            SIZE,
+        )
+        .unwrap_or_else(|e| panic!("render_to_image: {e}"))
+    };
+    assert_only(
+        &render(&empty),
+        &[BACKGROUND_BYTES],
+        "tools without triangles",
+    );
+    let mut tools = empty.to_vec();
+    tools.push(square_tool(0.0, 0.0, 1.0, 1.0, 0.0));
+    let image = render(&tools);
+    let (x, y) = pixel_of(&camera, [0.5, 0.5, 0.0], SIZE);
+    assert_colour(&image, x, y, tool_grey(1.0), 2.0, "the tool after them");
+    let (x, y) = pixel_of(&camera, [-0.1, -0.1, 0.0], SIZE);
+    assert_colour(
+        &image,
+        x,
+        y,
+        BACKGROUND_BYTES,
+        2.0,
+        "where the tool without triangles has its positions",
+    );
 }
 
 /// The image shows the scene where `Camera::project` places it, from above, from below, at an
@@ -219,11 +336,11 @@ fn check_shared_edge(image: &Image, camera: &Camera, size: (u32, u32), edges: bo
         let (x, y) = pixel_of(camera, point, size);
         if edges {
             assert!(
-                around(x, y).any(|(i, j)| colour_is(image, i, j, BLACK, 2.0)),
+                around(image, x, y).any(|(i, j)| colour_is(image, i, j, BLACK, 2.0)),
                 "{what}: no black pixel around ({x}, {y}), the edge's point {point:?}"
             );
         } else {
-            for (i, j) in around(x, y) {
+            for (i, j) in around(image, x, y) {
                 assert_colour(image, i, j, RED, 2.0, &format!("{what}, {point:?}"));
             }
         }
@@ -279,12 +396,12 @@ fn tools_and_the_blank_hide_each_other_by_depth_from_above() {
         assert_grey(&image, x, y, &what("the lower tool beside the blank"));
         if edges {
             let (x, y) = pixel_of(&camera, [0.0, 0.5, 0.0], SIZE);
-            for (i, j) in around(x, y) {
+            for (i, j) in around(&image, x, y) {
                 assert_grey(&image, i, j, &what("the blank's edge under the upper tool"));
             }
             let (x, y) = pixel_of(&camera, [1.0, 0.5, 0.0], SIZE);
             assert!(
-                around(x, y).any(|(i, j)| colour_is(&image, i, j, BLACK, 2.0)),
+                around(&image, x, y).any(|(i, j)| colour_is(&image, i, j, BLACK, 2.0)),
                 "{}",
                 what("no black pixel at the blank's edge over the lower tool")
             );
@@ -317,11 +434,81 @@ fn tools_and_the_blank_hide_each_other_by_depth_from_below() {
     assert_grey(&image, x, y, "from below: the upper tool beside the blank");
 }
 
-/// The tools are shaded: a face turned 60° from the vertical is at least 10 levels darker,
-/// seen from above, than a horizontal one; both are grey.
+/// The scene at forming scale: a red blank of 500 mm × 500 mm at z = 0, a tool 0.5 mm above it
+/// over x in [−50, 250] and one 0.5 mm below it over x in [250, 550], as in contact. Framed
+/// whole, at some 1100 mm, 0.5 mm is about 4.5·10⁻⁶ in depth, some 76 steps of f32 depth: a
+/// depth buffer of 16 bits cannot tell them apart, and a face bias much above what the edges
+/// need pushes the blank behind the lower tool.
+fn forming_scene() -> (ShellMesh, [ToolMesh; 2]) {
+    let shell = grid(1, 1, 500.0, Some(Values::PerElement(vec![1.0])));
+    let tools = [
+        square_tool(-50.0, -50.0, 250.0, 550.0, 0.5),
+        square_tool(250.0, -50.0, 550.0, 550.0, -0.5),
+    ];
+    (shell, tools)
+}
+
+/// Checks the forming scene seen along `direction`, ±Z: `near` is the x of the tool in front
+/// of the blank, `far` of the one behind it.
+fn check_forming_scene(direction: [f32; 3], near: f32, far: f32) {
+    let (shell, tools) = forming_scene();
+    let (min, max) = bounds(&shell, &tools);
+    let camera = Camera::fit(min, max, direction, 1.0);
+    let z_near = if direction[2] < 0.0 { 0.5 } else { -0.5 };
+    for edges in [false, true] {
+        let image = render_to_image(&shell, &tools, &camera, &options((0.0, 1.0), edges), SIZE)
+            .unwrap_or_else(|e| panic!("render_to_image: {e}"));
+        let what = |s: &str| format!("along {direction:?}, edges {edges}: {s}");
+        let (x, y) = pixel_of(&camera, [near, 250.0, z_near], SIZE);
+        assert_grey(&image, x, y, &what("the tool in front of the blank"));
+        let (x, y) = pixel_of(&camera, [far, 250.0, 0.0], SIZE);
+        assert_colour(
+            &image,
+            x,
+            y,
+            RED,
+            2.0,
+            &what("the blank in front of the tool"),
+        );
+        if edges {
+            // The blank's edges at x = 0 and x = 500: hidden by the tool in front, shown over
+            // the tool behind.
+            let hidden = if near < 250.0 { 0.0 } else { 500.0 };
+            let (x, y) = pixel_of(&camera, [hidden, 250.0, 0.0], SIZE);
+            for (i, j) in around(&image, x, y) {
+                assert_grey(&image, i, j, &what("the edge under the tool in front"));
+            }
+            let (x, y) = pixel_of(&camera, [500.0 - hidden, 250.0, 0.0], SIZE);
+            assert!(
+                around(&image, x, y).any(|(i, j)| colour_is(&image, i, j, BLACK, 2.0)),
+                "{}",
+                what("no black pixel at the edge over the tool behind")
+            );
+        }
+    }
+}
+
+/// AC #7 at forming scale, from above: the tool 0.5 mm above the blank is grey over it, and the
+/// blank red over the tool 0.5 mm below it.
 #[test]
 #[ignore = "FS-109"]
-fn a_tool_face_turned_away_from_the_eye_is_darker() {
+fn at_forming_scale_tools_and_the_blank_hide_each_other_from_above() {
+    check_forming_scene([0.0, 0.0, -1.0], 125.0, 375.0);
+}
+
+/// AC #7 at forming scale, from below: the mirror image.
+#[test]
+#[ignore = "FS-109"]
+fn at_forming_scale_tools_and_the_blank_hide_each_other_from_below() {
+    check_forming_scene([0.0, 0.0, 1.0], 375.0, 125.0);
+}
+
+/// The tools are shaded as `ToolMesh` says, 255·(0.2 + 0.7·|cos θ|): seen from above, a
+/// horizontal face is 0.9, 229.5, and a face at 60° to the horizontal, whose normal is 60°
+/// from the camera's axis, 0.55, 140.25; each within 2 levels.
+#[test]
+#[ignore = "FS-109"]
+fn a_tool_face_is_grey_by_its_angle_to_the_camera() {
     let flat = square_tool(-1.0, -0.5, 0.0, 0.5, 0.0);
     let (c, s) = (0.5_f32, 0.75_f32.sqrt());
     let tilted = ToolMesh {
@@ -341,15 +528,9 @@ fn a_tool_face_turned_away_from_the_eye_is_darker() {
         SIZE,
     );
     let (x, y) = pixel_of(&camera, [-0.5, 0.0, 0.0], SIZE);
-    assert_grey(&image, x, y, "the horizontal face");
-    let level_flat = rgb(&image, x, y)[1];
+    assert_colour(&image, x, y, tool_grey(1.0), 2.0, "the horizontal face");
     let (x, y) = pixel_of(&camera, [0.2 + c / 2.0, 0.0, s / 2.0], SIZE);
-    assert_grey(&image, x, y, "the tilted face");
-    let level_tilted = rgb(&image, x, y)[1];
-    assert!(
-        level_flat >= level_tilted + 10.0,
-        "the horizontal face is {level_flat}, the tilted one {level_tilted}"
-    );
+    assert_colour(&image, x, y, tool_grey(0.5), 2.0, "the face at 60°");
 }
 
 /// With nothing to draw, every pixel is the background; at 31 × 17 pixels a row is 124 bytes,
@@ -391,8 +572,9 @@ fn the_alpha_is_opaque_on_the_scene_and_the_backgrounds_elsewhere() {
 }
 
 /// AC #1's other half is a unit test in src/offscreen.rs (no adapter); this one: a size with a
-/// side of 0, or above the device's largest texture, is a `RenderError::InvalidSize` that names
-/// the limit, not a panic.
+/// side of 0, or above the largest texture of the limits that `render_to_image` requests,
+/// 8192, is a `RenderError::InvalidSize` that names the limit, not a panic. On a GPU that
+/// offers more, a renderer that requests the adapter's limits names a larger one.
 #[test]
 #[ignore = "FS-109"]
 fn a_size_without_pixels_or_above_the_limit_is_an_error() {
@@ -401,15 +583,16 @@ fn a_size_without_pixels_or_above_the_limit_is_an_error() {
     let options = options((0.0, 1.0), false);
     let render =
         |size| render_to_image(&shell, &[], &camera, &options, size).map(|i| (i.width, i.height));
-    let limit = match render((0, 10)) {
+    // render_to_image requests wgpu::Limits::default(), whatever the adapter offers.
+    let limit = 8192;
+    assert_eq!(
+        render((0, 10)),
         Err(RenderError::InvalidSize {
             width: 0,
             height: 10,
-            limit,
-        }) => limit,
-        other => panic!("(0, 10): {other:?}"),
-    };
-    assert!(limit >= 2048, "the limit {limit}");
+            limit
+        })
+    );
     assert_eq!(
         render((10, 0)),
         Err(RenderError::InvalidSize {
@@ -476,16 +659,19 @@ fn element_values_that_do_not_match_the_quads_panic() {
     );
 }
 
+/// The first of two tools names node 5, which it does not have, though the two together have
+/// eight positions: each tool's indices are its own.
 #[test]
 #[ignore = "FS-109"]
 #[should_panic(expected = "node 5")]
 fn a_tool_triangle_that_names_a_missing_node_panics() {
-    let mut tool = square_tool(0.0, 0.0, 1.0, 1.0, 0.5);
-    tool.triangles[1][1] = 5;
+    let mut first = square_tool(0.0, 0.0, 1.0, 1.0, 0.5);
+    first.triangles[1][1] = 5;
+    let second = square_tool(1.0, 0.0, 2.0, 1.0, 0.5);
     let shell = grid(2, 1, 1.0, None);
     let _ = render_to_image(
         &shell,
-        &[tool],
+        &[first, second],
         &small_view(),
         &options((0.0, 1.0), false),
         (9, 9),

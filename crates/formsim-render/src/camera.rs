@@ -56,8 +56,8 @@ impl Camera {
     /// # Panics
     ///
     /// If a component of `min`, `max` or `direction` is not finite, if `direction` is zero,
-    /// or if `aspect` is not finite and > 0. The message says which: "finite", "direction"
-    /// or "aspect".
+    /// or if `aspect` is not a finite number > 0. The message says which: "finite",
+    /// "direction" or "aspect".
     pub fn fit(min: [f32; 3], max: [f32; 3], direction: [f32; 3], aspect: f32) -> Camera {
         // Without the words that the panic tests expect, so that they fail until fit is written.
         todo!("FS-109: frame {min:?} to {max:?}, seen along {direction:?}, at {aspect}")
@@ -79,7 +79,7 @@ impl Camera {
     }
 
     /// Divides the distance by `factor`: a factor of 2 halves it, so the scene appears about
-    /// twice as large. A factor that is not finite and > 0 leaves the camera unchanged.
+    /// twice as large. A factor that is not a finite number > 0 leaves the camera unchanged.
     pub fn zoom(&mut self, factor: f32) {
         todo!("FS-109: zoom by {factor}")
     }
