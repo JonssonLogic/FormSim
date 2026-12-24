@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:09:05Z'
-updated_date: '2026-12-13T18:10:11Z'
+updated_date: '2026-12-24T22:18:16Z'
 labels:
   - tier-a
   - lane-geometry
@@ -54,3 +54,9 @@ The general blank mesher in `formsim-mesh`: an outline with holes from `.fsgeo` 
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-103's review (#26, merged as ff56c6f): QuadMesh::boundary_nodes has no test with neighbouring elements of opposite orientation, or with an edge that three elements name. The structured meshes never have them, but this task's unstructured meshes rely on the unordered-pair rule in its doc comment: test both.
+<!-- SECTION:NOTES:END -->

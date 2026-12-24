@@ -1,11 +1,11 @@
 ---
 id: FS-103
 title: Structured quad mesher and the mesh quality report
-status: Review
+status: Done
 assignee:
   - '@implementer-c'
 created_date: '2026-12-13T18:08:00Z'
-updated_date: '2026-12-24T21:35:47Z'
+updated_date: '2026-12-24T22:18:18Z'
 labels:
   - tier-c
   - lane-geometry
@@ -93,26 +93,26 @@ pub fn quality(mesh: &QuadMesh, normal: Vec3, h: f64) -> Option<QualityReport>;
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Rectangle divisions and numbering (mesh.md#rectangle): W 10, H 4, h 3 gives 3 × 1; W 5, H 5, h 2 gives 3 × 3 (a tie that rounding half to even makes 2 × 2); node (i, j) has ID j(nx + 1) + i and the position (x0 + W·(i/nx), y0 + H·(j/ny), z0) bit for bit; element (i, j) has ID j·nx + i and the nodes (i, j), (i+1, j), (i+1, j+1), (i, j+1)
-- [ ] #2 The last rectangle node lies exactly at x0 + W: W 0.3 with h 0.1 gives nx = 3 and x = 0.3 bit for bit, where adding 0.1 three times gives 0.30000000000000004 (mesh.md#conventions)
-- [ ] #3 Circle counts (mesh.md#reference-values): (R, h) = (50, 2), (100, 2) and (25, 5) give (N, M) = (32, 13), (64, 25) and (6, 3), 2753, 10625 and 121 nodes and 2688, 10496 and 108 elements, exactly; the first and the third are rounding ties
-- [ ] #4 Circle structure for the three cases: all node positions distinct; distinct edges = nodes + elements - 1 (Euler's formula for a disc); every corner Jacobian about +Z positive; outer-ring nodes at distance R from the centre within 1e-12 relative; ring node (m, p) has the ID and position of mesh.md#circle at p = 0, N, 2N, 3N and 4N - 1 for m = 1 and M
-- [ ] #5 The circle mesh's area equals 2N R² sin(π/(2N)) within 1e-12 relative, and area/(πR²) equals mesh.md's 0.9995984531, 0.9998996042 and 0.9886159295 within 1e-9 relative
-- [ ] #6 quality() of the three circles matches mesh.md's table (minimum angle, maximum angle 135°, maximum aspect ratio, minimum Jacobian ratio, size/h range) within 1e-9 relative, with warpage 0 within 1e-12 degrees and no invalid elements
-- [ ] #7 quality() of a rectangle gives angles of 90° and Jacobian ratio 1 within 1e-12, and aspect ratio max(W/nx, H/ny)/min(W/nx, H/ny) within 1e-12 relative; a 2 × 1 rectangle of unit squares reports element 0 for every minimum and maximum (ties go to the lowest ID)
-- [ ] #8 Hand-made meshes: a clockwise element and a non-convex element each count as invalid; the warped element (0, 0, 0), (1, 0, 0), (1, 1, 0.1), (0, 1, 0) has warpage 8.069301159393782° (computed by the orchestrator) within 1e-12 relative; a distorted element 1 among squares is reported as min_element 1 of the corner angle
-- [ ] #9 boundary_nodes() gives the 2(nx + ny) perimeter nodes of a rectangle and the 4N outer-ring nodes of a circle, in ascending order
-- [ ] #10 Invalid input returns MeshError: h, width, height or radius that is 0, negative, NaN or infinite gives InvalidSize naming it with its Size; R 1 with h 1e-6, whose node count exceeds 2^32 (the number of u32 IDs), gives TooManyNodes before any allocation, and so does h 1e-10, whose count exceeds u64::MAX (TooManyNodes with nodes = u64::MAX); an empty mesh gives quality() = None
-- [ ] #11 cargo xtask check passes
+- [x] #1 Rectangle divisions and numbering (mesh.md#rectangle): W 10, H 4, h 3 gives 3 × 1; W 5, H 5, h 2 gives 3 × 3 (a tie that rounding half to even makes 2 × 2); node (i, j) has ID j(nx + 1) + i and the position (x0 + W·(i/nx), y0 + H·(j/ny), z0) bit for bit; element (i, j) has ID j·nx + i and the nodes (i, j), (i+1, j), (i+1, j+1), (i, j+1)
+- [x] #2 The last rectangle node lies exactly at x0 + W: W 0.3 with h 0.1 gives nx = 3 and x = 0.3 bit for bit, where adding 0.1 three times gives 0.30000000000000004 (mesh.md#conventions)
+- [x] #3 Circle counts (mesh.md#reference-values): (R, h) = (50, 2), (100, 2) and (25, 5) give (N, M) = (32, 13), (64, 25) and (6, 3), 2753, 10625 and 121 nodes and 2688, 10496 and 108 elements, exactly; the first and the third are rounding ties
+- [x] #4 Circle structure for the three cases: all node positions distinct; distinct edges = nodes + elements - 1 (Euler's formula for a disc); every corner Jacobian about +Z positive; outer-ring nodes at distance R from the centre within 1e-12 relative; ring node (m, p) has the ID and position of mesh.md#circle at p = 0, N, 2N, 3N and 4N - 1 for m = 1 and M
+- [x] #5 The circle mesh's area equals 2N R² sin(π/(2N)) within 1e-12 relative, and area/(πR²) equals mesh.md's 0.9995984531, 0.9998996042 and 0.9886159295 within 1e-9 relative
+- [x] #6 quality() of the three circles matches mesh.md's table (minimum angle, maximum angle 135°, maximum aspect ratio, minimum Jacobian ratio, size/h range) within 1e-9 relative, with warpage 0 within 1e-12 degrees and no invalid elements
+- [x] #7 quality() of a rectangle gives angles of 90° and Jacobian ratio 1 within 1e-12, and aspect ratio max(W/nx, H/ny)/min(W/nx, H/ny) within 1e-12 relative; a 2 × 1 rectangle of unit squares reports element 0 for every minimum and maximum (ties go to the lowest ID)
+- [x] #8 Hand-made meshes: a clockwise element and a non-convex element each count as invalid; the warped element (0, 0, 0), (1, 0, 0), (1, 1, 0.1), (0, 1, 0) has warpage 8.069301159393782° (computed by the orchestrator) within 1e-12 relative; a distorted element 1 among squares is reported as min_element 1 of the corner angle
+- [x] #9 boundary_nodes() gives the 2(nx + ny) perimeter nodes of a rectangle and the 4N outer-ring nodes of a circle, in ascending order
+- [x] #10 Invalid input returns MeshError: h, width, height or radius that is 0, negative, NaN or infinite gives InvalidSize naming it with its Size; R 1 with h 1e-6, whose node count exceeds 2^32 (the number of u32 IDs), gives TooManyNodes before any allocation, and so does h 1e-10, whose count exceeds u64::MAX (TooManyNodes with nodes = u64::MAX); an empty mesh gives quality() = None
+- [x] #11 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -124,3 +124,9 @@ pub fn quality(mesh: &QuadMesh, normal: Vec3, h: f64) -> Option<QualityReport>;
 
 2026-12-24 · Haiku 5.5 (implementer-c) · `Rectangle::divisions/mesh`, `Circle::divisions/mesh` (structured.rs: grid helper, ring and outer-element construction), `QuadMesh::boundary_nodes` (sorted edges, once-owned edges), `quality()` with `element_metrics` and the NaN/tie fold (quality.rs); tests un-ignored, plus `outer_ring_is_exactly_on_the_circle_points` (circle.rs) and `boundary_ignores_unnamed_nodes` (rectangle.rs); one CHANGELOG line · all 25 scaffold acceptance tests pass, the 2 added pass; `cargo xtask check` green (5 steps) · follow-up: FS-264 (M2) still owes the allocation-failure path (`try_reserve`) for meshes under 2³² nodes, which this task does not cover; the element-ID conversion in quality.rs uses `expect` (unreachable for a mesh within u32 IDs) · open questions: none · `cargo test -p formsim-mesh`, `cargo xtask check -q`
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as ff56c6f (#26). Rectangle and O-grid meshes with mesh.md's numbering, boundary_nodes and the quality report (R-MESH-01), after two review rounds.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -4,6 +4,7 @@ title: The mesher refuses a mesh that does not fit in memory, instead of abortin
 status: To Do
 assignee: []
 created_date: '2026-12-24T07:17:14Z'
+updated_date: '2026-12-24T22:18:17Z'
 labels:
   - tier-c
   - lane-geometry
@@ -73,3 +74,9 @@ The message names the node count and the memory in GB, and the fix: a larger ele
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-103's review (#26, merged as ff56c6f): Circle::divisions overflows for R above f64::MAX/π (about 5.7e307 mm): R 1e308 with h 5e307 should give (3, 1) and 28 nodes but gives TooManyNodes { u64::MAX }, and with h near f64::MAX the quotient is inf/inf = NaN, which .max(2.0) turns into N = 2. Physical bounds on the sizes in project validation would remove such inputs; that is a contract question for the owner (FS-101's schema, FS-111's validation), to settle when this task is detailed.
+<!-- SECTION:NOTES:END -->
