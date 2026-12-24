@@ -1069,6 +1069,11 @@ def section_10():
 
 
 def main():
+    # The output uses non-ASCII symbols (Δ, √, ∞, ², ·). On Windows, Python encodes a pipe or a
+    # file in the locale's code page (cp1252), which lacks some of them and would stop the run with
+    # a UnicodeEncodeError, so the output is UTF-8 whatever the locale.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     print("FS-112 reference values (verifier), from docs/theory/explicit.md#contact-in-m1 and geometry.md;")
     print("f64 = IEEE binary64 in the task's order of operations; exact = closed forms in 50 digits")
     section_1()
