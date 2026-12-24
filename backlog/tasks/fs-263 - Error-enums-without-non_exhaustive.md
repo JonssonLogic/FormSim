@@ -1,11 +1,11 @@
 ---
 id: FS-263
 title: 'Error enums without #[non_exhaustive]'
-status: In Progress
+status: Review
 assignee:
   - '@implementer-c'
 created_date: '2026-12-23T22:52:41Z'
-updated_date: '2026-12-24T21:35:21Z'
+updated_date: '2026-12-24T21:53:00Z'
 labels:
   - tier-c
   - lane-core
@@ -60,4 +60,6 @@ The owner's decision of 2026-12-23: the error enums of the workspace's crates ar
 2026-12-23 · Opus 5.5 (orchestrator) · Created from the owner's decision on FS-111's question. Ready without a scaffold: the change is an attribute, which the compiler checks.
 
 2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-263-error-enums. Agent: implementer-c.
+
+2026-12-24 · Haiku 5.5 (implementer-c) · Removed `#[non_exhaustive]` from CoreError, ElementError, GeomError, MaterialError and ResultsError, each with a doc paragraph, and added the ARCHITECTURE.md Error handling bullet · all 5 check steps pass; DType, FileEnd and the reader and writer view structs keep the attribute · follow-up: none new; FS-111 is the first match that depends on the change · none · `cargo xtask check`
 <!-- SECTION:NOTES:END -->
