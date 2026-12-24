@@ -3,11 +3,11 @@ id: FS-011
 title: >-
   Test the output that cargo xtask check prints, and show a failing step's exit
   status
-status: In Progress
+status: Review
 assignee:
   - '@implementer-b'
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-24T21:53:14Z'
+updated_date: '2026-12-24T22:04:41Z'
 labels:
   - tier-b
   - lane-process
@@ -99,4 +99,6 @@ fn run_steps(
 2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as 2216b65 (#24), shared with FS-012, approved in round 3. Round 1 added a crashing fake step, the write-error and read-back tests, and a guard that ends the hang test's helper.
 
 2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-011-check-output-tests. Agent: implementer-b.
+
+2026-12-24 · Sonnet 5.5 · `run_steps` (loop, flushes, exit status and "it did not run" lines, `could not write the output` on a failed write), `step_command` and `run`'s call to them in `xtask/src/check.rs`; `main.rs` prints the error with `writeln!` · all 9 FS-011 tests pass, `cargo xtask check` green; FS-012's 9 tests stay ignored, `run_logged_step` is still `todo!()` and `logs` is unused (`let _ = logs;`) · next: FS-012 replaces `let _ = logs;` and calls `run_logged_step` in quiet mode inside `run_steps`; the doc comment on `run_steps` names the spot · none · `cargo test -p xtask`; `cargo xtask check -q`
 <!-- SECTION:NOTES:END -->
