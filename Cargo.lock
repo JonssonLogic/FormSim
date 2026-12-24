@@ -280,6 +280,10 @@ dependencies = [
 [[package]]
 name = "formsim-mesh"
 version = "0.0.0"
+dependencies = [
+ "formsim-core",
+ "thiserror",
+]
 
 [[package]]
 name = "formsim-model"
