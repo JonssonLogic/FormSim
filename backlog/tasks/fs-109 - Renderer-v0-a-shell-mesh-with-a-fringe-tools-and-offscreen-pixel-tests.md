@@ -1,10 +1,11 @@
 ---
 id: FS-109
 title: 'Renderer v0: a shell mesh with a fringe, tools, and offscreen pixel tests'
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-b'
 created_date: '2026-12-13T18:08:13Z'
-updated_date: '2026-12-24T21:06:42Z'
+updated_date: '2026-12-24T21:23:36Z'
 labels:
   - tier-b
   - lane-results
@@ -130,4 +131,6 @@ The colormap has five stops in sRGB, at the value normalised to the range: blue 
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as bd42de1 (#23), approved in round 3. The interface above is the scaffold's: colormap, fringe_colour, Camera's public fields with FIT_FOV_Y and project, Image, and RenderError's variants were added, and set_shell, set_tools and prepare return a Result, since a scene or an image too large for the device is an error (the owner's decision for FS-264). Criteria 6 to 8 now name what the scaffold's tests hold. WARP's crash and the lock: FS-265 checks again with wgpu 31.
+
+2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-109-renderer. Agent: implementer-b.
 <!-- SECTION:NOTES:END -->
