@@ -5,6 +5,11 @@
 
 mod error;
 mod motion;
+mod pieces;
 
 pub use error::{ExplicitError, SetupError, StrokeRule};
 pub use motion::{Motion, Stroke};
+pub use pieces::{
+    Dof, accelerations, advance, first_non_finite, half_step, kinetic_energy, tool_work_increment,
+    work_increment,
+};

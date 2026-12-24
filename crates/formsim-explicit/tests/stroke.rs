@@ -139,7 +139,10 @@ fn the_stroke_ends_exactly_at_its_length_for_any_ramp() {
     // FS-260's review: in f64, V·(S/V) is not always S. With S = 7 mm and V = 1500 mm/s it is
     // 8.9e-16 mm over, so s = V t at t = T would overshoot.
     let (length, speed) = (std::hint::black_box(7.0), std::hint::black_box(1500.0));
-    assert!(speed * (length / speed) > length, "the case that rounds over");
+    assert!(
+        speed * (length / speed) > length,
+        "the case that rounds over"
+    );
     for (s_len, v, tr) in [
         (7.0, 1500.0, 0.0),
         (7.0, 1500.0, 0.001),
