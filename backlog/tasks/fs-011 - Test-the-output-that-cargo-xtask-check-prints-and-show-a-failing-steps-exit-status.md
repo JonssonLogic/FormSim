@@ -3,10 +3,11 @@ id: FS-011
 title: >-
   Test the output that cargo xtask check prints, and show a failing step's exit
   status
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-b'
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-24T08:08:16Z'
+updated_date: '2026-12-24T21:53:14Z'
 labels:
   - tier-b
   - lane-process
@@ -96,4 +97,6 @@ fn run_steps(
 2026-12-24 · Opus 5.5 (orchestrator) · From the scaffold's round-1 review (#24): run_steps takes the log folder, logs: &Path, after command (the Interface block shows it), a crashing fake step tells ExitStatus's Display from a status written by hand, and main prints run's error without eprintln!. The owner decided on 2026-12-24 that a step that did not run ends its FAILED line with 'it did not run: see the reason above', not with the step's fix; the scaffold's fix round settles it with its tests.
 
 2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as 2216b65 (#24), shared with FS-012, approved in round 3. Round 1 added a crashing fake step, the write-error and read-back tests, and a guard that ends the hang test's helper.
+
+2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-011-check-output-tests. Agent: implementer-b.
 <!-- SECTION:NOTES:END -->

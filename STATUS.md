@@ -18,6 +18,7 @@ No task is blocked.
 
 | Task | Title | Status | Assignee | Branch |
 |---|---|---|---|---|
+| FS-011 | Test the output that cargo xtask check prints, and show a failing step's exit status | In Progress | @implementer-b | task/FS-011-check-output-tests |
 | FS-103 | Structured quad mesher and the mesh quality report | Review | @implementer-c | task/FS-103-structured-mesher |
 | FS-109 | Renderer v0: a shell mesh with a fringe, tools, and offscreen pixel tests | In Progress | @implementer-b | task/FS-109-renderer |
 | FS-112 | Contact v0: penalty contact of the blank nodes against rigid tools | Review | @implementer-b | task/FS-112-penalty-contact |
@@ -26,9 +27,7 @@ No task is blocked.
 
 ## Ready queue
 
-| Task | Title | Tier | Lane |
-|---|---|---|---|
-| FS-011 | Test the output that cargo xtask check prints, and show a failing step's exit status | B | process |
+No task is ready.
 
 ## Milestone progress
 
