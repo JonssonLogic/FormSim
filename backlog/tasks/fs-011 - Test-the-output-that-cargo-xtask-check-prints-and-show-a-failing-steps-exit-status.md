@@ -3,10 +3,10 @@ id: FS-011
 title: >-
   Test the output that cargo xtask check prints, and show a failing step's exit
   status
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-24T07:39:31Z'
+updated_date: '2026-12-24T08:08:16Z'
 labels:
   - tier-b
   - lane-process
@@ -29,7 +29,7 @@ Move the loop of `run` into a function that takes the steps, the mode, a functio
 
 **Theory:** none.
 
-**Interface:** the scaffold, shared with FS-012 and merged before this task is Ready (names as merged):
+**Interface:** the merged scaffold (#24, merged as 2216b65), shared with FS-012. Its doc comments settle the output line by line, and its 9 tests marked `#[ignore = "FS-011"]` are this task's acceptance tests. The handoff in #24 lists the rest: fill in `run_steps` and `step_command`, make `run` call `run_steps`, rewrite `quiet_step_that_fails_shows_stdout_then_stderr` (criterion 7), and change `main.rs`'s `eprintln!`.
 
 ```rust
 /// Runs `steps` in order, every one even after a failure, and writes xtask's own lines to
@@ -94,4 +94,6 @@ fn run_steps(
 2026-12-23 · Opus 5.5 (orchestrator) · Detailed, with FS-013 merged in (the owner's decision of 2026-12-23). Ready once the scaffold it shares with FS-012 is merged.
 
 2026-12-24 · Opus 5.5 (orchestrator) · From the scaffold's round-1 review (#24): run_steps takes the log folder, logs: &Path, after command (the Interface block shows it), a crashing fake step tells ExitStatus's Display from a status written by hand, and main prints run's error without eprintln!. The owner decided on 2026-12-24 that a step that did not run ends its FAILED line with 'it did not run: see the reason above', not with the step's fix; the scaffold's fix round settles it with its tests.
+
+2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as 2216b65 (#24), shared with FS-012, approved in round 3. Round 1 added a crashing fake step, the write-error and read-back tests, and a guard that ends the hang test's helper.
 <!-- SECTION:NOTES:END -->

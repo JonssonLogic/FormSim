@@ -4,7 +4,7 @@ title: 'cargo xtask check --quiet: output of a step that hangs or is interrupted
 status: To Do
 assignee: []
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-24T07:39:32Z'
+updated_date: '2026-12-24T08:08:17Z'
 labels:
   - lane-process
   - tier-c
@@ -40,7 +40,19 @@ Follow-up from the review of FS-010 (#4). In quiet mode a step's output is captu
 - Each file is created empty when its step starts, so after a run the files hold that run's output.
 - Stream mode writes no files: there the output already reaches the terminal as it arrives.
 
-**Interface:** the scaffold, merged before this task is Ready (names as merged).
+**Interface:** the merged scaffold (#24, merged as 2216b65), shared with FS-011. Its 9 tests marked `#[ignore = "FS-012"]` are this task's acceptance tests.
+
+```rust
+/// FS-012's quiet runner: runs `command` with its standard output and standard error going
+/// straight to `<logs>/<step>-stdout.txt` and `<logs>/<step>-stderr.txt`. Its doc comment gives
+/// the four steps and the three failures (could not create, could not start, could not read).
+fn run_logged_step(command: &mut Command, logs: &Path, step: &str) -> Outcome;
+
+/// `target/xtask-check` in the workspace root (implemented in the scaffold).
+fn log_folder() -> PathBuf;
+```
+
+`run_steps` (FS-011) already takes the folder as `logs: &Path` and passes it on. `run_step` keeps its signature and its capture through pipes, which FS-010's tests use.
 
 **Pitfalls:**
 
@@ -79,4 +91,6 @@ Follow-up from the review of FS-010 (#4). In quiet mode a step's output is captu
 2026-12-23 · Opus 5.5 (orchestrator) · Detailed: the files' paths, the folder as a parameter for the tests, and implementer.md as the place for the note. After FS-011 (new dependency); Ready once the shared scaffold is merged.
 
 2026-12-24 · Opus 5.5 (orchestrator) · From the scaffold's round-1 review (#24): the files are read back as bytes, a file that cannot be read back fails the step, a step whose log file cannot be created gets the FAILED line of a step that did not run (the owner's decision, FS-011), and criterion 4 names the step that hung and the stale files. Possible follow-up after this task: point FS-010's quiet tests at run_logged_step and remove run_step's quiet arm, which then serves only those tests.
+
+2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as 2216b65 (#24), with FS-011's. Ready once FS-011 is Done.
 <!-- SECTION:NOTES:END -->
