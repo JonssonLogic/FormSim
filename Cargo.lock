@@ -224,6 +224,12 @@ version = "0.0.0"
 [[package]]
 name = "formsim-contact"
 version = "0.0.0"
+dependencies = [
+ "formsim-core",
+ "formsim-geom",
+ "rayon",
+ "thiserror",
+]
 
 [[package]]
 name = "formsim-core"
