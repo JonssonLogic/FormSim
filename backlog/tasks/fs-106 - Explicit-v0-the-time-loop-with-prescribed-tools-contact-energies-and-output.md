@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:07Z'
-updated_date: '2026-12-24T23:02:45Z'
+updated_date: '2026-12-24T23:45:18Z'
 labels:
   - tier-a
   - lane-explicit
@@ -129,4 +129,6 @@ The pieces of the loop (the central-difference updates of steps 2, 4, 8 and 9, t
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-260 (#28, merged as d08a148) and its review: explicit.md now states the case tr = 0 (s = V t up to T = S/V, then S; s' = V before T and 0 from T on). In f64, V·(S/V) is not always exactly S: with S = 7 mm and V = 1500 mm/s it is 8.9e-16 mm over. The stroke must give exactly s = S and s' = 0 at t = T and after, for any tr; test it with such cases.
 
 2026-12-25 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-106-explicit-loop. Agent: implementer-a. The verifier starts at the claim (numerics): verify/FS-106-explicit-loop.
+
+2026-12-25 · Opus 5.5 (orchestrator) · The verifier's reference values are pull request #33 (tools/refcalc/fs_106_explicit_loop.py, 52 second-way checks; 29 task values agree, 4 differ, all in AC #4). Finding 1, for the owner: in the verifier's reference, a correct linearised BT plate with AC #4's w-only start reaches a balance error of 1.52e-3, above the criterion's 1e-3 first at step 25; the start excites rotation-against-shear modes (6 to 6.7e6 rad/s). With Kirchhoff rotation rates at the start the maximum is 2.85e-4, and with factor 0.1 it is 3.74e-4 (the full table is in #33). A tolerance or criterion change needs an ADR and the owner's decision. Finding 2: the criterion's ω ≈ 5.6e5 is the thin-plate value; the 8×8 BT plate has ω1 = 4.98e5, so (ω1Δt)²/4 is 1.35e-4 at factor 0.2 and 2.74e-3 at 0.9 (the explanation only). Finding 3: AC #6's stop at factor 0.9 relies on round-off seeding the deviatoric mode (it grew about 1.83 per step after the dilatation settled into a period-2 cycle); explicit.md's 1.46 per step holds only in the linear phase. The implementer was told not to change the tolerance, the setup or the implementation to pass AC #4, and to report its measured maximum.
 <!-- SECTION:NOTES:END -->
