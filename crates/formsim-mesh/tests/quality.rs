@@ -53,7 +53,6 @@ fn report_of(corners: [[f64; 3]; 4]) -> QualityReport {
 /// convex element, min JI = −max |JI|. min JI / |max JI| would give the last one −1.7. The
 /// clockwise element's corner angles are 90°: the angles are unsigned.
 #[test]
-#[ignore = "FS-103"]
 fn clockwise_non_convex_flat_and_nan_corners_are_invalid() {
     let clockwise = [
         [3.0, 0.0, 0.0],
@@ -117,7 +116,6 @@ fn clockwise_non_convex_flat_and_nan_corners_are_invalid() {
 /// along the diagonal outside the element folds over. The distorted element's metrics do not
 /// depend on the corner it starts at; at k = 3 its smallest angle is at corner 4.
 #[test]
-#[ignore = "FS-103"]
 fn every_corner_counts() {
     for k in 0..4 {
         let report = report_of(renumbered(NON_CONVEX, k));
@@ -163,7 +161,6 @@ fn every_corner_counts() {
 /// Criterion 8: the Jacobians are taken about the given normal: about −Z the square is
 /// clockwise.
 #[test]
-#[ignore = "FS-103"]
 fn the_jacobians_are_taken_about_the_normal() {
     let mesh = separate_elements(&[square(0.0)]);
     let report = quality(&mesh, -Vec3::z(), 1.0).expect("a mesh with elements");
@@ -177,7 +174,6 @@ fn the_jacobians_are_taken_about_the_normal() {
 /// element gives 8.069301159393782° (computed by the orchestrator), so one pair alone, or
 /// their mean, fails one of them.
 #[test]
-#[ignore = "FS-103"]
 fn the_warpage_is_the_larger_angle_of_the_two_triangle_pairs() {
     let expected = 8.069301159393782;
     let lift_3 = [
@@ -217,7 +213,6 @@ fn the_warpage_is_the_larger_angle_of_the_two_triangle_pairs() {
 /// δ = 1e-9 has the warpage atan(δ√(2 + δ²)) = 8.102846845413957e-8°. There the cosine of the
 /// angle between the normals rounds to 1, so `acos` gives 0.
 #[test]
-#[ignore = "FS-103"]
 fn a_small_warpage_keeps_its_digits() {
     let delta = 1e-9;
     let lifted = [
@@ -264,7 +259,6 @@ fn reference_metrics(corners: [[f64; 3]; 4]) -> (f64, f64, f64, f64, f64) {
 /// with the values of mesh.md's definitions; the squares tie at 90°, 1 and 1, so the other
 /// extremes name element 0.
 #[test]
-#[ignore = "FS-103"]
 fn a_distorted_element_is_reported_where_it_is() {
     let h = 0.8;
     let mesh = separate_elements(&[square(0.0), DISTORTED, square(4.0)]);
@@ -305,7 +299,6 @@ fn a_distorted_element_is_reported_where_it_is() {
 /// cos θ rounds to 1, so `acos` of the normalised dot product gives 0 (mesh.md, "Quality
 /// metrics"; geometry.md, "Normals").
 #[test]
-#[ignore = "FS-103"]
 fn a_small_corner_angle_keeps_its_digits() {
     let delta = 1e-9;
     let sliver = [
@@ -335,7 +328,6 @@ fn a_small_corner_angle_keeps_its_digits() {
 /// - An element with a NaN coordinate has NaN in every metric, and a second such element
 ///   after it does not take its place.
 #[test]
-#[ignore = "FS-103"]
 fn a_nan_metric_is_the_worst_value() {
     let collapsed = [
         [2.0, 0.0, 0.0],
@@ -399,7 +391,6 @@ fn a_nan_metric_is_the_worst_value() {
 
 /// Criterion 10: a mesh without elements has no quality report.
 #[test]
-#[ignore = "FS-103"]
 fn a_mesh_without_elements_has_no_report() {
     let empty = QuadMesh {
         nodes: Vec::new(),
