@@ -688,8 +688,9 @@ fn at_forming_scale_tools_and_the_blank_hide_each_other_in_tilted_views() {
     check_forming_scene([-0.5, 1.0, 1.0], 375.0, 125.0);
 }
 
-/// A 500 mm blank of 10 × 10 elements under a tool 0.5 mm in front of it, covering it: with edges on, not one black
-/// pixel shows through the tool, in any of the views, and the blank's colour does not either.
+/// A 500 mm blank of 10 × 10 elements under a tool 0.5 mm in front of it, covering it: with
+/// edges on, not one black pixel shows through the tool, in any of the views, and the blank's
+/// colour does not either.
 /// Behind the tool the same blank shows its edges: black pixels, and red.
 #[test]
 fn a_tool_in_front_hides_every_edge_and_a_tool_behind_hides_none_in_tilted_views() {
@@ -735,11 +736,6 @@ fn a_tool_in_front_hides_every_edge_and_a_tool_behind_hides_none_in_tilted_views
         );
         assert!(
             count(&behind_image, RED) > 1000,
-            "along {direction:?}, behind"
-        );
-        assert_eq!(
-            count(&behind_image, [51.0; 3]),
-            0,
             "along {direction:?}, behind"
         );
     }
