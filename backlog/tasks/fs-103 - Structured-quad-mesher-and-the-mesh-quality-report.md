@@ -1,11 +1,11 @@
 ---
 id: FS-103
 title: Structured quad mesher and the mesh quality report
-status: In Progress
+status: Review
 assignee:
   - '@implementer-c'
 created_date: '2026-12-13T18:08:00Z'
-updated_date: '2026-12-24T21:23:32Z'
+updated_date: '2026-12-24T21:35:47Z'
 labels:
   - tier-c
   - lane-geometry
@@ -121,4 +121,6 @@ pub fn quality(mesh: &QuadMesh, normal: Vec3, h: f64) -> Option<QualityReport>;
 2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as 95a720e (#21), approved in round 3. The interface above is the scaffold's: InvalidSize names its size with the Size enum, the Jacobian ratio is min JI / max |JI| (mesh.md changed with it), and a NaN metric is the worst value in the extremes. The owner decided on 2026-12-24 that a mesh that does not fit in memory is reported, not left to abort: FS-264 (M2) does it with try_reserve.
 
 2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-103-structured-mesher. Agent: implementer-c.
+
+2026-12-24 · Haiku 5.5 (implementer-c) · `Rectangle::divisions/mesh`, `Circle::divisions/mesh` (structured.rs: grid helper, ring and outer-element construction), `QuadMesh::boundary_nodes` (sorted edges, once-owned edges), `quality()` with `element_metrics` and the NaN/tie fold (quality.rs); tests un-ignored, plus `outer_ring_is_exactly_on_the_circle_points` (circle.rs) and `boundary_ignores_unnamed_nodes` (rectangle.rs); one CHANGELOG line · all 25 scaffold acceptance tests pass, the 2 added pass; `cargo xtask check` green (5 steps) · follow-up: FS-264 (M2) still owes the allocation-failure path (`try_reserve`) for meshes under 2³² nodes, which this task does not cover; the element-ID conversion in quality.rs uses `expect` (unreachable for a mesh within u32 IDs) · open questions: none · `cargo test -p formsim-mesh`, `cargo xtask check -q`
 <!-- SECTION:NOTES:END -->
