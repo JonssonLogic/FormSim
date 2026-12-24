@@ -186,8 +186,9 @@ pub struct Penetration {
 ///
 /// A node with a coordinate that is NaN or infinite is skipped, and not listed: the check
 /// tests each position first. With an infinite radius the query would find a point for a
-/// node at infinity, with the gap −∞. The positions are the mesher's, so this does not
-/// happen in a run; the explicit loop reports such a node in its first pass.
+/// node at infinity, where every triangle is at the same infinite distance, and the gap would
+/// be infinite or NaN. The positions are the mesher's, so this does not happen in a run; the
+/// explicit loop reports such a node in its first pass.
 ///
 /// # Panics
 ///
