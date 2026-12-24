@@ -1,8 +1,11 @@
 //! The errors of `formsim-core`.
 
 /// An error of `formsim-core`. Each message names the cause and the fix.
+///
+/// Not `#[non_exhaustive]` (the owner's decision of 2026-12-23): the facade's match over the
+/// variants stays exhaustive, so a new variant cannot reach a user without a message ID
+/// (FS-111).
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
-#[non_exhaustive]
 pub enum CoreError {
     /// An index does not fit in a u32 ID; `kind` names the ID type, or is `"slot"` for a slot
     /// of an [`Adjacency`](crate::par::Adjacency).

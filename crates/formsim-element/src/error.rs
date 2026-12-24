@@ -8,8 +8,11 @@ use formsim_material::MaterialError;
 ///
 /// The mesh pass names the element; the time loop adds the step when it reports the error
 /// (shell.md, "Element validity").
+///
+/// Not `#[non_exhaustive]` (the owner's decision of 2026-12-23): the facade's match over the
+/// variants stays exhaustive, so a new variant cannot reach a user without a message ID
+/// (FS-111).
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
-#[non_exhaustive]
 pub enum ElementError {
     /// NIP, the number of integration points through the thickness, lies outside 3 to 9.
     #[error(

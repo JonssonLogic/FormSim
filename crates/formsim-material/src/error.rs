@@ -11,8 +11,11 @@ use crate::PointState;
 ///
 /// The material does not know the element or the integration point: the element adds both
 /// when it reports an update's error (material.md, "Pitfalls").
+///
+/// Not `#[non_exhaustive]` (the owner's decision of 2026-12-23): the facade's match over the
+/// variants stays exhaustive, so a new variant cannot reach a user without a message ID
+/// (FS-111).
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
-#[non_exhaustive]
 pub enum MaterialError {
     /// E or ν breaks E > 0 and 0 <= ν < 0.5, both finite.
     #[error(

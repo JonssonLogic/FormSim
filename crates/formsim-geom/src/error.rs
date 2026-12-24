@@ -6,8 +6,11 @@ use crate::VertexId;
 
 /// An error of a tool's geometry: a file that cannot be read, or a mesh that contact cannot
 /// use. Each message names the cause and the fix.
+///
+/// Not `#[non_exhaustive]` (the owner's decision of 2026-12-23): the facade's match over the
+/// variants stays exhaustive, so a new variant cannot reach a user without a message ID
+/// (FS-111).
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
 pub enum GeomError {
     /// An ASCII STL file breaks the format (geometry.md, "STL import").
     #[error(
