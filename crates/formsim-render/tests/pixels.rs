@@ -688,12 +688,12 @@ fn at_forming_scale_tools_and_the_blank_hide_each_other_in_tilted_views() {
     check_forming_scene([-0.5, 1.0, 1.0], 375.0, 125.0);
 }
 
-/// A 10 mm blank under a tool 0.5 mm in front of it, covering it: with edges on, not one black
+/// A 500 mm blank of 10 × 10 elements under a tool 0.5 mm in front of it, covering it: with edges on, not one black
 /// pixel shows through the tool, in any of the views, and the blank's colour does not either.
 /// Behind the tool the same blank shows its edges: black pixels, and red.
 #[test]
 fn a_tool_in_front_hides_every_edge_and_a_tool_behind_hides_none_in_tilted_views() {
-    let shell = grid(10, 10, 1.0, Some(Values::PerElement(vec![1.0; 100])));
+    let shell = grid(10, 10, 50.0, Some(Values::PerElement(vec![1.0; 100])));
     let count = |image: &Image, colour: [f32; 3]| {
         (0..image.height)
             .flat_map(|y| (0..image.width).map(move |x| (x, y)))
@@ -709,7 +709,7 @@ fn a_tool_in_front_hides_every_edge_and_a_tool_behind_hides_none_in_tilted_views
     ] {
         // The tool is in front when it is on the side of the eye.
         let in_front = if direction[2] < 0.0 { 0.5 } else { -0.5 };
-        let cover = |z: f32| square_tool(-5.0, -5.0, 15.0, 15.0, z);
+        let cover = |z: f32| square_tool(-50.0, -50.0, 550.0, 550.0, z);
         let (min, max) = bounds(&shell, &[cover(in_front)]);
         let camera = Camera::fit(min, max, direction, 1.0);
         let draw = |z: f32| {
