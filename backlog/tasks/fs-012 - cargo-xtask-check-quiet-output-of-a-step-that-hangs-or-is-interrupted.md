@@ -1,10 +1,11 @@
 ---
 id: FS-012
 title: 'cargo xtask check --quiet: output of a step that hangs or is interrupted'
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-c'
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-24T22:34:33Z'
+updated_date: '2026-12-24T22:37:24Z'
 labels:
   - lane-process
   - tier-c
@@ -95,4 +96,6 @@ fn log_folder() -> PathBuf;
 2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as 2216b65 (#24), with FS-011's. Ready once FS-011 is Done.
 
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-011 (#30, merged as 4383d6e) and its review: run_steps ignores logs for now (`let _ = logs;`); replace that and call run_logged_step in quiet mode inside run_steps, at the spot its doc comment names. run_step reports a failed wait or read as "could not start", which now ends the FAILED line with "it did not run"; run_logged_step should report a failed wait itself, with the step's own failure line, since the step did start.
+
+2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-012-quiet-logs. Agent: implementer-c.
 <!-- SECTION:NOTES:END -->
