@@ -234,8 +234,9 @@ details are in ADR-0005.
   per-item status, and the caller checks it after the pass and reports the failure with the
   lowest element or node number, so the report is deterministic too.
 - **Error enums** of the workspace's crates are not `#[non_exhaustive]` (the owner's decision
-  of 2026-12-23): the facade maps every variant to a message ID with an exhaustive match
-  (FS-111), so a new variant fails to compile until it has an ID.
+  of 2026-12-23). One match per enum lists every variant, with no wildcard arm, and gives each
+  its message ID: in the facade (FS-111), and in the app for formsim-render's `RenderError`
+  (FS-113). A new variant then stops that match from compiling until it has an ID.
 - **User-facing errors** come out of `formsim-api` as diagnostics: a message ID from the
   string table, the cause, and the fix (R-UX-01). The app shows them as dialogs; the command
   line prints them and exits with a non-zero status.
