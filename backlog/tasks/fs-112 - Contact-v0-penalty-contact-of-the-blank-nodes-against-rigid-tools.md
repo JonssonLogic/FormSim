@@ -1,11 +1,11 @@
 ---
 id: FS-112
 title: 'Contact v0: penalty contact of the blank nodes against rigid tools'
-status: Review
+status: Done
 assignee:
   - '@implementer-b'
 created_date: '2026-12-13T18:08:19Z'
-updated_date: '2026-12-24T21:35:03Z'
+updated_date: '2026-12-24T22:58:33Z'
 labels:
   - tier-b
   - lane-explicit
@@ -93,26 +93,26 @@ pub enum ContactError {
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A node of mass 1e-8 t at a gap of -0.001 mm above a tool face (t0 = 1 mm), with the following step Δt = 3e-7 s, gets the force 11.1111111111111 N·n, with n the face normal pointing from the tool toward the blank (k = 0.1 m/Δt² = 11111.1111111111 N/mm, explicit.md#reference-values), within 1e-13 relative; the tool's total in `tool_forces`, the force the tool exerts on the blank, is the same vector
-- [ ] #2 A node at g > 0, at g = 0 exactly, or farther than t0 from the tool gets no force
-- [ ] #3 Crossing: a node with (x - p)·n < 0 within the radius returns ContactError::Crossing naming the node and the tool; with several crossing nodes the lowest node ID, in pools of 1 and 16 threads
-- [ ] #4 Open boundary: a node near a boundary edge, or a vertex on one, of an open tool surface gets no force even where its gap would be negative; a node at the same depth over an interior edge of that surface does
-- [ ] #5 Edge normal: a node near the convex edge between two faces at 90° gets its force along the edge's pseudo-normal (the bisector of the two face normals), not along either face normal
-- [ ] #6 Tool frame: a tool translated by d gives the same forces as the nodes translated by -d, within 1e-12 relative
-- [ ] #7 Several tools: a node pinched between two parallel tools gets the sum of both forces, added in tool order, and each tool's total is the ordered sum over the nodes
-- [ ] #8 Initial penetrations: with an infinite radius, nodes at g < -0.01 t0 against a feature not on an open boundary are listed in ascending order, including a node deep inside a closed tool; a node at g = -0.009 t0 is not listed
-- [ ] #9 Determinism: a pass of 10 000 random nodes (SplitMix64 seed 1) against a tessellated sphere and a plane gives bit-identical node forces and tool totals in pools of 1, 2, 3, 7 and 16 threads
-- [ ] #10 cargo xtask check passes
+- [x] #1 A node of mass 1e-8 t at a gap of -0.001 mm above a tool face (t0 = 1 mm), with the following step Δt = 3e-7 s, gets the force 11.1111111111111 N·n, with n the face normal pointing from the tool toward the blank (k = 0.1 m/Δt² = 11111.1111111111 N/mm, explicit.md#reference-values), within 1e-13 relative; the tool's total in `tool_forces`, the force the tool exerts on the blank, is the same vector
+- [x] #2 A node at g > 0, at g = 0 exactly, or farther than t0 from the tool gets no force
+- [x] #3 Crossing: a node with (x - p)·n < 0 within the radius returns ContactError::Crossing naming the node and the tool; with several crossing nodes the lowest node ID, in pools of 1 and 16 threads
+- [x] #4 Open boundary: a node near a boundary edge, or a vertex on one, of an open tool surface gets no force even where its gap would be negative; a node at the same depth over an interior edge of that surface does
+- [x] #5 Edge normal: a node near the convex edge between two faces at 90° gets its force along the edge's pseudo-normal (the bisector of the two face normals), not along either face normal
+- [x] #6 Tool frame: a tool translated by d gives the same forces as the nodes translated by -d, within 1e-12 relative
+- [x] #7 Several tools: a node pinched between two parallel tools gets the sum of both forces, added in tool order, and each tool's total is the ordered sum over the nodes
+- [x] #8 Initial penetrations: with an infinite radius, nodes at g < -0.01 t0 against a feature not on an open boundary are listed in ascending order, including a node deep inside a closed tool; a node at g = -0.009 t0 is not listed
+- [x] #9 Determinism: a pass of 10 000 random nodes (SplitMix64 seed 1) against a tessellated sphere and a plane gives bit-identical node forces and tool totals in pools of 1, 2, 3, 7 and 16 threads
+- [x] #10 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
-- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -128,3 +128,9 @@ From FS-107's scaffold (#12): Bvh::closest must get the mesh the hierarchy was b
 
 2026-12-24 · Sonnet 5.5 · `contact_pass` and `initial_penetrations` in `crates/formsim-contact/src/penalty.rs`, plus `benches/pass.rs` with its `[[bench]]` entry and criterion as a dev-dependency (Cargo.lock updated) · all 29 scaffold tests pass (18 pass, 10 initial, 1 determinism); `cargo xtask check` green · design: a node's work is one `node_forces` call over `par_chunks_mut(n_tools)` zipped with the node totals, and the error is the lowest-node result of an associative `reduce`, so no allocation and no thread dependence; tool totals are `ordered_sum_n` per tool; the no-tools case is handled apart; `initial_penetrations` uses `flat_map_iter` and `collect`, which keeps node order; `node_forces` carries `#[allow(clippy::too_many_arguments)]` (8 arguments, private) · follow-up for FS-235: the baseline above, and the tool totals read `per_tool` with stride n_tools, which a profile may want transposed · none · `cargo test -p formsim-contact`; `cargo bench -p formsim-contact --bench pass`
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as aa3a6f7 (#25), with the verifier's reference values as e0dc914 (#31). M1's penalty contact pass and the initial-penetration check, deterministic for any thread count, after two review rounds.
+<!-- SECTION:FINAL_SUMMARY:END -->

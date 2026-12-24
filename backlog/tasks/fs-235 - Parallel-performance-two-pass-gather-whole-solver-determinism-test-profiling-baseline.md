@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:09:02Z'
-updated_date: '2026-12-23T07:16:00Z'
+updated_date: '2026-12-24T22:58:28Z'
 labels:
   - tier-a
   - lane-explicit
@@ -59,4 +59,6 @@ The solver's parallel performance in `formsim-explicit` and the crates it calls:
 2026-12-19 · Opus 5.5 (orchestrator) · From FS-107's review: add a test with a counting global allocator for Bvh::closest's promise that the query allocates nothing. FS-107's baseline: about 0.71 µs per query at radius t0 on a 19 800-triangle sphere, 1.09 µs at an infinite radius, 10.6 ms to build (benches/closest.rs).
 
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-105 (#20, merged as 6b70d15; reference values #19, 2b68d15): the element pass runs check_nodes every step, and its failure scan is sequential: about 2 % of a 100 × 100 step. Baseline: 1.42 ms elastic and 7.47 ms plastic per step of 10 000 elements with NIP 7 on 16 logical CPUs (cargo bench -p formsim-element --bench step).
+
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-112 (#25, merged as aa3a6f7): the contact pass's benchmark baseline, cargo bench -p formsim-contact --bench pass: 10 000 nodes against a 19 800-triangle sphere (radius 100 mm, t0 = 1 mm, nodes 100 to 102 mm from the centre) takes 2.28 ms on 16 threads (2.16 to 2.43 ms) and 17.7 ms with RAYON_NUM_THREADS=1, on the owner's i7-11850H. The tool totals read the node-major per_tool array with stride n_tools, which a profile may want transposed.
 <!-- SECTION:NOTES:END -->

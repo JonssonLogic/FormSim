@@ -4,7 +4,7 @@ title: Explicit theory for M2
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:53Z'
-updated_date: '2026-12-13T18:10:02Z'
+updated_date: '2026-12-24T22:58:28Z'
 labels:
   - tier-a
   - lane-explicit
@@ -48,3 +48,9 @@ The M2 sections of `docs/theory/explicit.md`, written before FS-224 and FS-231 s
 - [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
 - [ ] #4 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-112's verifier (#31, merged as e0dc914) and its review, two wording points in explicit.md, "Contact in M1": (1) "Why 0.1 m/Δt²" says "1.90² + 0.1 = 3.69"; that squares the table's 1.895532 (1.895532² + 0.1 = 3.693), while 1.90² + 0.1 = 3.71. All stay below 4, and so does 1.895532² + 0.2 = 3.79 for a node between two tools. (2) Step 1 says that a node between t0 and 2t0 away can have g < 0 and go unseen; that holds for features whose face normals differ by up to 2 acos(1/4) = 151.04°. At a ridge with normals φ apart, a node can go unseen up to t0/(2 cos(φ/2)), 2.88 t0 at 160°. Neither changes an M1 value.
+<!-- SECTION:NOTES:END -->
