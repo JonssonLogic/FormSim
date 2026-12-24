@@ -14,7 +14,7 @@ struct Uniforms {
     axis: vec4<f32>,
     // The fringe's range: x = min, y = max (not used here).
     range: vec4<f32>,
-    // x: 1 for an sRGB target, 0 otherwise.
+    // x: 1 for an sRGB target, 0 otherwise (y and z: only the shell uses them).
     flags: vec4<u32>,
 }
 

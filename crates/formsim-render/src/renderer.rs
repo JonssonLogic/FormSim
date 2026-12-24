@@ -30,15 +30,16 @@ pub struct RenderOptions {
 ///   an attribute with flat interpolation (`@interpolate(flat)`): interpolating four equal
 ///   values need not return the value bit for bit, and a field at min = max would then speckle
 ///   red;
-/// - with [`RenderOptions::edges`], each quad's four edges as black lines, which must not be
-///   hidden by their own faces (WebGPU allows a depth bias only on triangles: offset the faces
-///   away from the camera, or move the lines toward it), yet are hidden by a tool in front, even
-///   a tool 0.5 mm in front of a 500 mm blank, as in contact;
+/// - with [`RenderOptions::edges`], each quad's four edges in black, drawn by the faces' own
+///   fragments: a fragment within one pixel of its quad's edge is black. The edges have the
+///   faces' depth, so a tool in front hides them, even a tool 0.5 mm in front of a 500 mm blank,
+///   as in contact, and no depth bias is needed (lines over faces would need one, and a bias
+///   moves the blank behind a tool that is 0.5 mm behind it in a tilted view);
 /// - the tools, grey, shaded as [`ToolMesh`] says.
 ///
 /// Everything is depth-tested against everything else, in a depth buffer of format
-/// `Depth32Float`: one of 16 bits cannot tell a tool 0.5 mm from the blank at forming scale, and
-/// the faces' depth bias must stay well below that distance too. Nothing is culled.
+/// `Depth32Float`: one of 16 bits cannot tell a tool 0.5 mm from the blank at forming scale.
+/// Nothing is culled, and nothing is biased.
 ///
 /// A scene or a frame too large for the device does not panic: [`set_shell`](Self::set_shell),
 /// [`set_tools`](Self::set_tools) and [`prepare`](Self::prepare) return a [`RenderError`] when
@@ -47,18 +48,18 @@ pub struct RenderOptions {
 // (the tools), included with include_str!. The vertex and uniform data are plain arrays, which
 // bytemuck::cast_slice takes without bytemuck's `derive` feature.
 pub struct Renderer {
-    /// Whether the target's format is sRGB, so that the shaders write linear values.
+    /// Whether the target's format is sRGB: it sets the clear colour (linear values for an sRGB
+    /// target); the shaders read the same fact from the uniforms' flags.
     target_srgb: bool,
     /// The uniforms: the view-projection, the camera's axis b (for the tools' shading), the
-    /// range, and the kinds of target and of values.
+    /// range, and the flags: the kinds of target and of values, and whether the edges are drawn.
     uniforms: wgpu::Buffer,
     /// What `uniforms` holds, as words: the shell's kind of values changes it in `set_shell`.
     uniform_words: [u32; UNIFORM_WORDS],
     bind_group: wgpu::BindGroup,
-    /// Triangles, pushed away from the camera by a small depth bias.
+    /// The faces, at their true depth, with the edges drawn in them by the fragment shader
+    /// (no depth bias).
     face_pipeline: wgpu::RenderPipeline,
-    /// Lines, at their true depth.
-    edge_pipeline: wgpu::RenderPipeline,
     tool_pipeline: wgpu::RenderPipeline,
     shell: Option<ShellBuffers>,
     tools: Option<ToolBuffers>,
@@ -70,12 +71,13 @@ pub struct Renderer {
 
 /// The uniforms in 32-bit words: the view-projection (16, column-major), the camera's axis b
 /// (4, the last unused), the range (4: min, max, and two unused) and the flags (4: sRGB target,
-/// kind of values, and two unused). The same struct is in both shaders.
+/// kind of values, edges, and one unused). The same struct is in both shaders.
 const UNIFORM_WORDS: usize = 28;
 const WORD_AXIS: usize = 16;
 const WORD_RANGE: usize = 20;
 const WORD_SRGB: usize = 24;
 const WORD_VALUES: usize = 25;
+const WORD_EDGES: usize = 26;
 
 /// The kinds of values, in the shader's flags.
 const VALUES_NONE: u32 = 0;
@@ -91,25 +93,14 @@ const TOOL_VERTEX_BYTES: u64 = 24;
 /// forming scale.
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
-/// The faces' depth bias, away from the camera: a constant of 4 steps of the depth buffer (about
-/// 2.4·10⁻⁷ of the depth range at the scales used: 0.03 mm at 1100 mm, forming scale) and twice
-/// the depth's slope over a pixel, which covers the difference between a line's depth and a
-/// triangle's at a pixel next to it.
-const FACE_BIAS: wgpu::DepthBiasState = wgpu::DepthBiasState {
-    constant: 4,
-    slope_scale: 2.0,
-    clamp: 0.0,
-};
-
 /// The shell on the device: four vertices per quad, each [x, y, z, value], so that values per
-/// node and per element share one layout (per element through the flat attribute); the faces'
-/// triangles; the edges' lines.
+/// node and per element share one layout (per element through the flat attribute), and so that
+/// the vertex shader finds a corner's quad coordinates from its index modulo 4; and the faces'
+/// triangles.
 struct ShellBuffers {
     vertices: wgpu::Buffer,
     faces: wgpu::Buffer,
     face_indices: u32,
-    edges: wgpu::Buffer,
-    edge_indices: u32,
 }
 
 /// All tools in one vertex buffer: three vertices per triangle, each with the triangle's normal.
@@ -125,15 +116,19 @@ struct Depth {
 }
 
 /// The clear colour, the background's linear values for an sRGB target and its sRGB values
-/// otherwise; and whether the edges are drawn.
+/// otherwise.
 struct Frame {
     clear: wgpu::Color,
-    edges: bool,
 }
 
 /// Runs `f`, which creates or submits resources, in an out-of-memory error scope: a failed
 /// allocation is [`RenderError::OutOfMemory`], not wgpu's default handler's panic. (A scope is
 /// thread-local in wgpu 30; on native the future of `pop` is ready at once.)
+///
+/// `f` may create or submit, but must not use what it creates: a resource whose allocation
+/// failed is invalid, and using it (`create_view` on such a texture, say) is a validation error,
+/// which this scope does not catch and wgpu's default handler turns into a panic. Use the
+/// resource after the scope has returned `Ok`.
 pub(crate) fn with_memory_scope<T>(
     device: &wgpu::Device,
     f: impl FnOnce() -> T,
@@ -157,6 +152,20 @@ pub(crate) fn check_buffer_sizes(device: &wgpu::Device, sizes: &[u64]) -> Result
     } else {
         Ok(())
     }
+}
+
+/// `count` as the u32 that a draw call takes, or [`RenderError::TooLarge`] when it does not fit:
+/// the buffer of `count` items of `item_bytes` has `bytes` above `limit`, the smaller of the
+/// device's `max_buffer_size` and the bytes of the largest count that fits, so that the error
+/// never says that a size within its limit is too large.
+fn checked_count(device: &wgpu::Device, count: usize, item_bytes: u64) -> Result<u32, RenderError> {
+    u32::try_from(count).map_err(|_| RenderError::TooLarge {
+        bytes: bytes_of(count, item_bytes),
+        limit: device
+            .limits()
+            .max_buffer_size
+            .min(u64::from(u32::MAX).saturating_mul(item_bytes)),
+    })
 }
 
 /// A vector with room for `count` items, or [`RenderError::OutOfMemory`].
@@ -375,15 +384,6 @@ impl Renderer {
             "fs_main",
             wgpu::PrimitiveTopology::TriangleList,
             wgpu::CompareFunction::Less,
-            FACE_BIAS,
-        );
-        let edge_pipeline = pipeline(
-            "formsim-render edges",
-            &shell_module,
-            &shell_buffer,
-            "fs_edge",
-            wgpu::PrimitiveTopology::LineList,
-            wgpu::CompareFunction::LessEqual,
             no_bias,
         );
         let tool_pipeline = pipeline(
@@ -404,7 +404,6 @@ impl Renderer {
             uniform_words,
             bind_group,
             face_pipeline,
-            edge_pipeline,
             tool_pipeline,
             shell: None,
             tools: None,
@@ -483,17 +482,14 @@ impl Renderer {
         }
         // The sizes, before anything is created or reserved.
         let vertex_bytes = bytes_of(4 * quads, SHELL_VERTEX_BYTES);
-        let sizes = [vertex_bytes, bytes_of(6 * quads, 4), bytes_of(8 * quads, 4)];
-        check_buffer_sizes(device, &sizes)?;
-        let limit = device.limits().max_buffer_size;
-        let vertex_count = u32::try_from(4 * quads).map_err(|_| RenderError::TooLarge {
-            bytes: vertex_bytes,
-            limit,
-        })?;
+        let index_bytes = bytes_of(6 * quads, 4);
+        check_buffer_sizes(device, &[vertex_bytes, index_bytes])?;
+        // The largest count of a draw call, and of a vertex index, is the faces' 6 indices per
+        // quad: it must fit a u32, which `draw_indexed` takes (4 vertices per quad then fit too).
+        let face_indices = checked_count(device, 6 * quads, 4)?;
         // The data: four vertices per quad.
         let mut vertices: Vec<[f32; 4]> = reserved(4 * quads)?;
         let mut faces: Vec<u32> = reserved(6 * quads)?;
-        let mut edges: Vec<u32> = reserved(8 * quads)?;
         for (k, quad) in mesh.quads.iter().enumerate() {
             for &node in quad {
                 let p = mesh.positions[node as usize];
@@ -506,9 +502,8 @@ impl Renderer {
             }
             let a = 4 * k as u32;
             faces.extend_from_slice(&[a, a + 1, a + 2, a, a + 2, a + 3]);
-            edges.extend_from_slice(&[a, a + 1, a + 1, a + 2, a + 2, a + 3, a + 3, a]);
         }
-        debug_assert_eq!(vertices.len(), vertex_count as usize);
+        debug_assert_eq!(faces.len(), face_indices as usize);
         let buffers = create_buffers(
             device,
             queue,
@@ -523,22 +518,15 @@ impl Renderer {
                     wgpu::BufferUsages::INDEX,
                     bytemuck::cast_slice(&faces),
                 ),
-                (
-                    "formsim-render shell edges",
-                    wgpu::BufferUsages::INDEX,
-                    bytemuck::cast_slice(&edges),
-                ),
             ],
         )?;
-        let [vertices_buffer, faces_buffer, edges_buffer]: [wgpu::Buffer; 3] = buffers
+        let [vertices_buffer, faces_buffer]: [wgpu::Buffer; 2] = buffers
             .try_into()
-            .unwrap_or_else(|_| unreachable!("three buffers were created"));
+            .unwrap_or_else(|_| unreachable!("two buffers were created"));
         self.shell = Some(ShellBuffers {
             vertices: vertices_buffer,
             faces: faces_buffer,
-            face_indices: faces.len() as u32,
-            edges: edges_buffer,
-            edge_indices: edges.len() as u32,
+            face_indices,
         });
         self.uniform_words[WORD_VALUES] = kind;
         self.write_uniforms(queue);
@@ -582,10 +570,7 @@ impl Renderer {
         }
         let bytes = bytes_of(3 * triangles, TOOL_VERTEX_BYTES);
         check_buffer_sizes(device, &[bytes])?;
-        let count = u32::try_from(3 * triangles).map_err(|_| RenderError::TooLarge {
-            bytes,
-            limit: device.limits().max_buffer_size,
-        })?;
+        let count = checked_count(device, 3 * triangles, TOOL_VERTEX_BYTES)?;
         let mut vertices: Vec<[f32; 6]> = reserved(3 * triangles)?;
         for tool in tools {
             for triangle in &tool.triangles {
@@ -659,24 +644,25 @@ impl Renderer {
             });
         }
         if self.depth.as_ref().map(|d| d.size) != Some(size) {
-            let view = with_memory_scope(device, || {
-                device
-                    .create_texture(&wgpu::TextureDescriptor {
-                        label: Some("formsim-render depth"),
-                        size: wgpu::Extent3d {
-                            width,
-                            height,
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: wgpu::TextureDimension::D2,
-                        format: DEPTH_FORMAT,
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                        view_formats: &[],
-                    })
-                    .create_view(&wgpu::TextureViewDescriptor::default())
+            // The view only after the scope: a texture whose allocation failed is invalid, and
+            // a view of it is a validation error, which wgpu's default handler panics on.
+            let texture = with_memory_scope(device, || {
+                device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("formsim-render depth"),
+                    size: wgpu::Extent3d {
+                        width,
+                        height,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: DEPTH_FORMAT,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                })
             })?;
+            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
             self.depth = Some(Depth { view, size });
         }
         // The uniforms.
@@ -694,6 +680,7 @@ impl Renderer {
         words[WORD_AXIS + 3] = 0;
         words[WORD_RANGE] = options.range.0.to_bits();
         words[WORD_RANGE + 1] = options.range.1.to_bits();
+        words[WORD_EDGES] = u32::from(options.edges);
         self.write_uniforms(queue);
         // The clear colour: linear values for an sRGB target, which encodes them back.
         let [r, g, b, a] = options.background;
@@ -711,7 +698,6 @@ impl Renderer {
                 b: channel(b),
                 a: f64::from(a),
             },
-            edges: options.edges,
         });
         Ok(())
     }
@@ -759,11 +745,6 @@ impl Renderer {
             pass.set_pipeline(&self.face_pipeline);
             pass.set_index_buffer(shell.faces.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..shell.face_indices, 0, 0..1);
-            if frame.edges {
-                pass.set_pipeline(&self.edge_pipeline);
-                pass.set_index_buffer(shell.edges.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..shell.edge_indices, 0, 0..1);
-            }
         }
         if let Some(tools) = &self.tools {
             pass.set_pipeline(&self.tool_pipeline);

@@ -341,8 +341,8 @@ fn a_point_outside_the_near_and_far_planes_projects_to_none() {
 }
 
 /// A point to the camera's right is on the right of the image, and one above it above the
-/// centre, at yaw 0 and pitch 0 where right is +Y and up is +Z: the sign of each axis, with
-/// both a non-zero yaw and a non-zero pitch in the next case.
+/// centre, at yaw 0 and pitch 0 where right is +Y and up is +Z: the sign of each axis. Then
+/// with a yaw of 90° right is −X, and with a pitch the up vector tilts: u = (0, −sin p, cos p).
 #[test]
 fn right_and_up_follow_the_cameras_axes() {
     let size = (200, 200);
@@ -364,4 +364,20 @@ fn right_and_up_follow_the_cameras_axes() {
     };
     let [x, y] = c.project([-1.0, 0.0, 0.0], size).expect("in view");
     assert!(x > 100.0 + 5.0 && (y - 100.0).abs() < 1e-3, "({x}, {y})");
+    // With a pitch of 0.4 the eye is above the horizon, and the up vector tilts away from it:
+    // at yaw 0, u = (−sin p, 0, cos p); at yaw 90°, u = (0, −sin p, cos p). Either lands
+    // straight above the centre.
+    let (s, k) = 0.4_f32.sin_cos();
+    for (yaw, up) in [(0.0, [-s, 0.0, k]), (FRAC_PI_2, [0.0, -s, k])] {
+        let c = Camera {
+            yaw,
+            pitch: 0.4,
+            ..c
+        };
+        let [x, y] = c.project(up, size).expect("in view");
+        assert!(
+            y < 100.0 - 5.0 && (x - 100.0).abs() < 1e-2,
+            "yaw {yaw}: ({x}, {y})"
+        );
+    }
 }

@@ -50,7 +50,7 @@ impl Image {
 /// handler, which panics; an allocation of the computer's memory that fails would abort.
 ///
 /// Not `#[non_exhaustive]` (owner decision, 2026-12-23): the app's match over it, which gives
-/// each variant its message ID (FS-111), stays exhaustive, so a new variant cannot reach a user
+/// each variant its message ID (FS-113), stays exhaustive, so a new variant cannot reach a user
 /// without one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RenderError {
@@ -166,7 +166,8 @@ impl std::error::Error for RenderError {}
 ///   [`Renderer::set_tools`](crate::Renderer::set_tools) say: each checked before the buffer
 ///   is created;
 /// - [`RenderError::OutOfMemory`] when an allocation on the device fails, caught by an
-///   out-of-memory error scope around the creation of the resources and the submission of the
+///   out-of-memory error scope around the creation of the texture and the readback buffer (the
+///   renderer's own creation in `Renderer::new` is not covered) and the submission of the
 ///   frame, or when the image's pixels cannot be reserved (`Vec::try_reserve_exact`);
 /// - [`RenderError::NoAdapter`]; [`RenderError::NoDevice`], also for an adapter that cannot
 ///   give the limits above; and [`RenderError::Readback`].
@@ -418,6 +419,15 @@ mod tests {
         assert_eq!(
             (image.width, image.height, image.pixels.len()),
             (64, 16, 4096)
+        );
+        // At 17 pixels a row of 68 bytes pads to 256: 17 rows need 4352 bytes, where the
+        // unpadded 4 · 17 · 17 = 1156 would pass the limit.
+        assert_eq!(
+            render((17, 17)),
+            Err(RenderError::TooLarge {
+                bytes: 4352,
+                limit: 4096
+            })
         );
     }
 

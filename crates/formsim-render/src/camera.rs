@@ -169,7 +169,7 @@ impl Camera {
         ])
     }
 
-    /// The scaffold's suggestion for the one transformation that [`project`](Self::project)
+    /// The one transformation that [`project`](Self::project)
     /// and the renderer's uniforms share: the view-projection matrix for a viewport of the
     /// given aspect ratio (width/height), column-major as WGSL's `mat4x4<f32>`:
     /// `m[column][row]`. It is P·V, where

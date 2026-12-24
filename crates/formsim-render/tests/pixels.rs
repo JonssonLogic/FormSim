@@ -673,3 +673,101 @@ fn a_tool_face_has_the_same_grey_whichever_way_it_is_wound() {
         assert_colour(&image, i, j, tool_grey(1.0), 2.0, "a horizontal face");
     }
 }
+
+/// AC #7 at forming scale in tilted views (review round 1): the tool 0.5 mm in front of the
+/// blank is grey over it, the blank is red over the tool 0.5 mm behind it, and the edges are
+/// hidden by the tool in front and shown over the tool behind, with edges on and off. A depth
+/// bias with a slope term, or lines drawn over the faces, fail here.
+#[test]
+fn at_forming_scale_tools_and_the_blank_hide_each_other_in_tilted_views() {
+    // From above, with the tool at x < 250 in front; from below, the tool at x > 250.
+    check_forming_scene([0.3, 0.0, -1.0], 125.0, 375.0);
+    check_forming_scene([0.3, 0.2, -1.0], 125.0, 375.0);
+    check_forming_scene([1.0, 1.0, -1.0], 125.0, 375.0);
+    check_forming_scene([1.0, 1.0, 1.0], 375.0, 125.0);
+    check_forming_scene([-0.5, 1.0, 1.0], 375.0, 125.0);
+}
+
+/// A 10 mm blank under a tool 0.5 mm in front of it, covering it: with edges on, not one black
+/// pixel shows through the tool, in any of the views, and the blank's colour does not either.
+/// Behind the tool the same blank shows its edges: black pixels, and red.
+#[test]
+fn a_tool_in_front_hides_every_edge_and_a_tool_behind_hides_none_in_tilted_views() {
+    let shell = grid(10, 10, 1.0, Some(Values::PerElement(vec![1.0; 100])));
+    let count = |image: &Image, colour: [f32; 3]| {
+        (0..image.height)
+            .flat_map(|y| (0..image.width).map(move |x| (x, y)))
+            .filter(|&(x, y)| colour_is(image, x, y, colour, 2.0))
+            .count()
+    };
+    for direction in [
+        [0.0, 0.0, -1.0],
+        [0.0, 1.0, -1.0],
+        [0.3, 0.0, -1.0],
+        [1.0, 1.0, -1.0],
+        [1.0, 1.0, 1.0],
+    ] {
+        // The tool is in front when it is on the side of the eye.
+        let in_front = if direction[2] < 0.0 { 0.5 } else { -0.5 };
+        let cover = |z: f32| square_tool(-5.0, -5.0, 15.0, 15.0, z);
+        let (min, max) = bounds(&shell, &[cover(in_front)]);
+        let camera = Camera::fit(min, max, direction, 1.0);
+        let draw = |z: f32| {
+            let tools = [cover(z)];
+            render_to_image(&shell, &tools, &camera, &options((0.0, 1.0), true), SIZE)
+                .unwrap_or_else(|e| panic!("render_to_image: {e}"))
+        };
+        let in_front_image = draw(in_front);
+        assert_eq!(
+            count(&in_front_image, BLACK),
+            0,
+            "along {direction:?}, in front"
+        );
+        assert_eq!(
+            count(&in_front_image, RED),
+            0,
+            "along {direction:?}, in front"
+        );
+        let behind_image = draw(-in_front);
+        assert!(
+            count(&behind_image, BLACK) > 100,
+            "along {direction:?}, behind"
+        );
+        assert!(
+            count(&behind_image, RED) > 1000,
+            "along {direction:?}, behind"
+        );
+        assert_eq!(
+            count(&behind_image, [51.0; 3]),
+            0,
+            "along {direction:?}, behind"
+        );
+    }
+}
+
+/// The tools' shade follows the camera's axis, not a fixed light: a horizontal tool seen along
+/// (1, 0, −1), 45° from its normal, is 255·(0.2 + 0.7·cos 45°) = 177.2, within 2 levels. A
+/// light along +Z gives 229.5.
+#[test]
+fn a_tool_face_is_grey_by_its_angle_to_the_camera_in_an_oblique_view() {
+    let tools = [square_tool(-1.0, -1.0, 1.0, 1.0, 0.0)];
+    let (min, max) = bounds(&ShellMesh::default(), &tools);
+    let camera = Camera::fit(min, max, [1.0, 0.0, -1.0], 1.0);
+    let image = render_to_image(
+        &ShellMesh::default(),
+        &tools,
+        &camera,
+        &options((0.0, 1.0), false),
+        SIZE,
+    )
+    .unwrap_or_else(|e| panic!("render_to_image: {e}"));
+    let (x, y) = pixel_of(&camera, [0.0, 0.0, 0.0], SIZE);
+    assert_colour(
+        &image,
+        x,
+        y,
+        tool_grey(std::f32::consts::FRAC_1_SQRT_2),
+        2.0,
+        "a horizontal face seen at 45°",
+    );
+}
