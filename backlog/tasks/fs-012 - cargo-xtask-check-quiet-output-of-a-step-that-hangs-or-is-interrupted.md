@@ -1,10 +1,10 @@
 ---
 id: FS-012
 title: 'cargo xtask check --quiet: output of a step that hangs or is interrupted'
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-24T22:34:18Z'
+updated_date: '2026-12-24T22:34:33Z'
 labels:
   - lane-process
   - tier-c

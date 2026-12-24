@@ -23,7 +23,9 @@ No task is blocked.
 
 ## Ready queue
 
-No task is ready.
+| Task | Title | Tier | Lane |
+|---|---|---|---|
+| FS-012 | cargo xtask check --quiet: output of a step that hangs or is interrupted | C | process |
 
 ## Milestone progress
 
