@@ -4,7 +4,7 @@ title: 'App v0: a results viewer with the thinning fringe and animation'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-23T07:11:53Z'
+updated_date: '2026-12-24T07:40:15Z'
 labels:
   - tier-b
   - lane-results
@@ -51,7 +51,8 @@ The first version of `formsim-app`, the eframe desktop app, as a results viewer:
 - [ ] #4 A missing file, a file that is not a results file and a file of an unknown version each give a dialog with a message ID, cause and fix from the string table; a truncated file opens with its complete states and a note that the run did not finish
 - [ ] #5 Every string the app shows comes from the string table, its app section or, for diagnostics, the API section: a test checks that every ID in the app section is used by formsim-app, and the app's sources contain no user-facing string literal (checked in review)
 - [ ] #6 The app starts and shows a results file passed on the command line (checked by the owner in the M1 demo, FS-110)
-- [ ] #7 cargo xtask check passes
+- [ ] #7 A state with a node position or a value that is not finite (NaN or infinite) is not drawn: the app shows a dialog with a message ID, the cause (the run diverged, or the results file is damaged) and the fix (run the simulation again, and report it as a bug if it happens again), from the string table; a test has a state with a NaN value and one with an infinite position (the owner's decision of 2026-12-24)
+- [ ] #8 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
@@ -69,4 +70,6 @@ The first version of `formsim-app`, the eframe desktop app, as a results viewer:
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-102 (#18, merged as ad9c8d4; ADR-0010 accepted): compute derived variables with StateView::mesh (the state's own epoch). Show a note that the run did not finish when Results::end() is FileEnd::Cut, that the file is damaged when it is FileEnd::Damaged (its run may have finished), and that the file was changed after FormSim closed it when it is Closed with ignored_bytes() > 0. The content errors of Results::open(path) name no file: add the path to the message.
+
+2026-12-24 · Opus 5.5 (orchestrator) · Owner decision: the viewer refuses a state whose positions or values are not finite (criterion 7), rather than colouring such values: they mean a bug or a damaged file, since the solver stops on a non-finite acceleration. The renderer keeps its documented rule for NaN, which the app then never reaches. FS-109's review has more points for this task; they are added when FS-109's scaffold merges.
 <!-- SECTION:NOTES:END -->
