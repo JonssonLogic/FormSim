@@ -7,6 +7,87 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-24 · Preparation session (Opus 5.5), from 2026-12-23
+
+The Preparation session for the rest of M1. Every scaffold M1 needs now is merged; FS-108's and
+FS-113's wait for FS-111, as their descriptions say.
+
+- **Started:**
+  - scaffolds: FS-103 and FS-112 (the orchestrator), FS-109 (a fork of the orchestrator), and
+    one shared scaffold for FS-011 and FS-012 (an agent);
+  - reviewers: FS-103 rounds 1 to 3, FS-112 rounds 1 and 2, FS-109 rounds 1 to 3, and
+    FS-011/FS-012 rounds 1 to 3.
+- **Merged:**
+  - #21, FS-103's scaffold (95a720e), after three rounds. Round 1 found that the Jacobian
+    ratio of an inverted element read as valid, and that a NaN metric vanished from the
+    extremes.
+  - #22, FS-112's scaffold (93595a5), after two rounds. Round 1 found four test gaps: a
+    timing-dependent test that caught an unordered search in only 29 of 40 runs, a gap
+    computed from the distance, the empty inputs and panics, and infinite nodes in the
+    initial check.
+  - #24, FS-011's and FS-012's scaffold (2216b65), after three rounds. Round 1 found six test
+    gaps, among them a hang test that left its helper running when it failed.
+  - #23, FS-109's scaffold (bd42de1), after three rounds. Round 1 found that a failed GPU
+    allocation, or a buffer above the device's limit, would panic where the scaffold promised
+    errors (wgpu 30's default error handler panics), and four promised behaviours without a
+    test, among them the depth bias at forming scale.
+  - Each merge was followed by its `FS-NNN: Ready` board commit. Where an approving verdict
+    left Should fix points (#21, #23, #24), the orchestrator fixed them itself and the
+    reviewer checked the new head.
+- **Ready:** FS-103, FS-112, FS-109, FS-011, FS-260 and FS-263.
+- **Decided by the owner:**
+  - FS-013 merged into FS-011: both change the same lines (2026-12-23).
+  - The error enums of the internal crates are not `#[non_exhaustive]`, so that FS-111's
+    match over them is exhaustive (2026-12-23, FS-263).
+  - A mesh that does not fit in memory is reported, with `try_reserve` and an error with the
+    cause and the fix, not left to abort; no fixed limit (FS-264, M2). The solver's setup
+    follows in a task filed when FS-106 is Done.
+  - A step of `cargo xtask check` that did not run ends its FAILED line with "it did not run:
+    see the reason above".
+  - The viewer refuses a state whose positions or values are not finite, with a dialog
+    (FS-113's criterion 7).
+- **Decided by the orchestrator:**
+  - FS-103: `InvalidSize` names its size with a `Size` enum; the Jacobian ratio is
+    min JI / max |JI|, so that an inverted element gives 0 or less (mesh.md changed with it);
+    a NaN metric is the worst value in the extremes.
+  - FS-112: `ContactForces` replaces `ContactScratch` and the output slices (clippy's limit of
+    7 arguments); `ToolSurface` pairs a mesh with its hierarchy; `ContactError::NotFinite`;
+    asserts on t0 and the translations; the initial check skips nodes that are not finite;
+    the Crossing message names two tools closer than the blank's thickness and the element
+    size, not the speed, since the penalty gives way by 10 p Δt²/(ρ t0) whatever the speed.
+  - FS-109: a GPU allocation that fails, or a buffer above the device's limit, is an error,
+    not a panic, following the owner's decision for FS-264: `RenderError` gains `TooLarge`
+    and `OutOfMemory`, and `set_shell`, `set_tools` and `prepare` return a `Result`.
+    `render_to_image` requests WebGPU's default limits whatever the adapter offers.
+  - FS-260 and FS-263 became Ready without scaffolds: a theory follow-up and a mechanical
+    change.
+  - `run_steps` takes the log folder, `logs: &Path`, so that FS-011's tests can run through
+    it after FS-012.
+- **Filed:** FS-263 (error enums), FS-264 (memory), FS-265 (WARP's lock with wgpu 31);
+  notes on FS-016 (the scaffold's `dead_code` form), FS-106 (the contact types,
+  `initial_penetrations` first, and the two kinds of initial gap), FS-011, FS-012 and FS-113
+  (the renderer's errors, the target format, the viewport guards, export, zoom limits and
+  animation).
+- **Problems:**
+  - WARP, wgpu 30's software adapter, crashes the process with an access violation when
+    several of its devices draw at once. `render_to_image` runs one call at a time behind a
+    process-wide lock, and FS-109's tests that make their own devices hold one too. FS-265
+    tries without it when eframe moves to wgpu 31.
+  - orchestrator.md's `cfg_attr(not(test), expect(dead_code, …))` fails clippy for an item
+    that no unit test uses: the test build also compiles it. FS-016 now asks for both forms.
+  - A test that depends on thread timing can pass a wrong implementation some of the time:
+    FS-112's lowest-crossing test caught an unordered search in 29 of 40 runs, until most of
+    its nodes crossed after the one it names. This session ran each such mutation 40 times.
+  - The session reached the usage limit while FS-109's fork finished round 1; the fork had
+    pushed its fixes and posted its reply, and the owner resumed the session after the reset.
+  - A Bash `cd` into a worktree again moved the session's working directory.
+- **For the owner:** nothing new; the three papers in STATUS.md still wait.
+- **Next:**
+  1. A Work session for the Ready tasks: FS-112, FS-109 and FS-011 (tier B), and FS-103,
+     FS-260 and FS-263 (tier C). FS-012 follows FS-011; FS-106 follows FS-103 and FS-112;
+     FS-111 follows FS-106.
+  2. A Preparation session for FS-108's and FS-113's scaffolds once FS-111 is merged.
+
 ## 2026-12-23 · Work session (Opus 5.5)
 
 A new session that finished the work the previous one paused with. Its agents were gone, so
