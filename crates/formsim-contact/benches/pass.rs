@@ -3,8 +3,9 @@
 //!
 //! The tool is a tessellated sphere of 19 800 triangles and radius 100 mm. The blank has
 //! 10 000 nodes at random directions, between 100 and 102 mm from the centre (t0 = 1 mm), so
-//! that about a quarter of them are in contact, none has crossed the surface, and the others
-//! are close enough to be queried or far enough to be found at once. The benchmark runs in
+//! that about a quarter of them get a force, none has crossed the surface, about a quarter
+//! are within t0 of it without a force, and about half are beyond t0, where the query finds
+//! nothing. The benchmark runs in
 //! rayon's global pool: set `RAYON_NUM_THREADS` for another thread count.
 
 use std::f64::consts::PI;

@@ -8,18 +8,19 @@ use rayon::prelude::*;
 use crate::{ContactError, ContactTool};
 
 /// The results of the contact pass, and its working memory. They are sized once, for a mesh
-/// and a tool count, so that the pass allocates nothing in the time loop.
+/// and a tool count, so that the pass allocates nothing per node in the time loop: only the
+/// chunk sums of [`ordered_sum_n`](formsim_core::par::ordered_sum_n), one per 1024 nodes and
+/// tool.
 ///
 /// After a pass that returned `Ok`, it holds each node's force from each tool
 /// ([`force`](Self::force)), each node's total ([`node_forces`](Self::node_forces)) and each
 /// tool's total ([`tool_forces`](Self::tool_forces)), in N. Before the first pass, every force
 /// is zero.
-// The private fields are a suggestion of the scaffold: the implementer of FS-112 may change
-// them, for example to add a status per node for the error report.
 #[derive(Clone, Debug)]
 pub struct ContactForces {
     n_tools: usize,
-    /// The force of tool T on node a at a·n_tools + T.
+    /// The force of tool T on node a at a·n_tools + T: node-major, so that
+    /// `par_chunks_mut(n_tools)` gives each node its own slice.
     per_tool: Vec<Vec3>,
     /// Each node's total.
     nodes: Vec<Vec3>,
@@ -168,10 +169,7 @@ pub fn contact_pass(
         t0.is_finite() && t0 > 0.0,
         "contact_pass: the thickness t0 must be finite and positive, not {t0}"
     );
-    assert!(
-        tools.iter().all(|tool| is_finite(tool.translation)),
-        "contact_pass: every tool's translation must be finite"
-    );
+    check_translations("contact_pass", tools);
 
     let n_tools = tools.len();
     let failure = if n_tools == 0 {
@@ -192,7 +190,8 @@ pub fn contact_pass(
             .zip(forces.nodes.par_iter_mut())
             .enumerate()
             .map(|(a, (per_tool, total))| {
-                node_forces(nodes[a], masses[a], a, t0, dt_next, tools, per_tool, total).err()
+                let k = 0.1 * masses[a] / (dt_next * dt_next);
+                node_forces(nodes[a], a, k, t0, tools, per_tool, total).err()
             })
             .reduce(|| None, lowest_node)
     };
@@ -209,6 +208,21 @@ pub fn contact_pass(
         *tool_total = Vec3::new(x, y, z);
     }
     Ok(())
+}
+
+/// Panics, with a message that starts with `who:`, if a tool's translation is not finite; it
+/// names the first such tool and its translation.
+fn check_translations(who: &str, tools: &[ContactTool<'_>]) {
+    if let Some((t, tool)) = tools
+        .iter()
+        .enumerate()
+        .find(|(_, tool)| !is_finite(tool.translation))
+    {
+        panic!(
+            "{who}: the translation of tool {t} must be finite, not {:?}",
+            tool.translation
+        );
+    }
 }
 
 /// Whether all three components are finite.
@@ -259,13 +273,11 @@ fn query(tool: &ContactTool<'_>, x: Vec3, radius: f64) -> Option<(Vec3, f64)> {
 
 /// One node against all tools: writes its per-tool forces and its total, or returns its
 /// failure.
-#[allow(clippy::too_many_arguments)]
 fn node_forces(
     x: Vec3,
-    mass: f64,
     a: usize,
+    k: f64,
     t0: f64,
-    dt_next: f64,
     tools: &[ContactTool<'_>],
     per_tool: &mut [Vec3],
     total: &mut Vec3,
@@ -273,7 +285,6 @@ fn node_forces(
     if let Some(error) = check_finite(a, x) {
         return Err(error);
     }
-    let k = 0.1 * mass / (dt_next * dt_next);
     let mut sum = Vec3::zeros();
     for (t, (tool, slot)) in tools.iter().zip(per_tool.iter_mut()).enumerate() {
         *slot = Vec3::zeros();
@@ -343,10 +354,7 @@ pub fn initial_penetrations(
         t0.is_finite() && t0 > 0.0,
         "initial_penetrations: the thickness t0 must be finite and positive, not {t0}"
     );
-    assert!(
-        tools.iter().all(|tool| is_finite(tool.translation)),
-        "initial_penetrations: every tool's translation must be finite"
-    );
+    check_translations("initial_penetrations", tools);
 
     let threshold = -0.01 * t0;
     nodes
