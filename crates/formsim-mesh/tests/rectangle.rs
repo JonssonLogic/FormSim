@@ -18,7 +18,6 @@ fn rectangle(x0: f64, y0: f64, width: f64, height: f64) -> Rectangle {
 
 /// Criterion 1: nx = max(1, round(W/h)), rounding half away from zero.
 #[test]
-#[ignore = "FS-103"]
 fn divisions_round_half_away_from_zero() {
     assert_eq!(rectangle(0.0, 0.0, 10.0, 4.0).divisions(3.0), Ok((3, 1)));
     // W/h = H/h = 2.5, a tie: half away from zero gives 3; half to even would give 2.
@@ -36,7 +35,6 @@ fn divisions_round_half_away_from_zero() {
 /// computing x0 + (W·i)/nx, x0 + i·(W/nx), the sum of W/nx, or the blend
 /// (x0(nx − i) + (x0 + W) i)/nx instead gives other bits at i = 1 or 2.
 #[test]
-#[ignore = "FS-103"]
 fn nodes_and_elements_follow_the_numbering_bit_for_bit() {
     let z0 = 1.75;
     for (shape, h, nx, ny) in [
@@ -77,7 +75,6 @@ fn nodes_and_elements_follow_the_numbering_bit_for_bit() {
 /// - W 0.9 with h 0.3 gives nx = 3: there adding W/nx three times, or 3·(W/nx), gives
 ///   0.8999999999999999.
 #[test]
-#[ignore = "FS-103"]
 fn the_last_node_lies_exactly_at_x0_plus_w() {
     let tenth = 0.1_f64;
     assert_ne!(
@@ -105,12 +102,26 @@ fn the_last_node_lies_exactly_at_x0_plus_w() {
     }
 }
 
+/// Criterion 2 at nx = 49, where 1/49 is inexact and 49·(1/49) = 0.9999999999999999. A
+/// hoisted reciprocal, x0 + W·(i·(1/nx)), puts the last node 1 ulp short of x0 + W. W 4.9 with
+/// h 0.1 gives nx = 49 and ny = 1; nodes 49 and 99 are the right-hand corners.
+#[test]
+fn the_last_node_is_exact_at_49_divisions() {
+    let premise = 49.0_f64 * (1.0 / 49.0);
+    assert_ne!(premise.to_bits(), 1.0_f64.to_bits(), "the premise");
+    let shape = rectangle(0.0, 0.0, 4.9, 0.1);
+    assert_eq!(shape.divisions(0.1), Ok((49, 1)));
+    let mesh = shape.mesh(0.0, 0.1).expect("a valid rectangle");
+    for id in [49, 99] {
+        assert_bits(mesh.nodes[id].x, 4.9, &format!("node {id}"));
+    }
+}
+
 /// Criterion 7: every element of a rectangle has angles of 90° and Jacobian ratio 1 within
 /// 1e-12, and the aspect ratio max(W/nx, H/ny)/min(W/nx, H/ny) within 1e-12 relative
 /// (mesh.md, "Reference values"); its size ratio is the mean of the two sides over h, its
 /// warpage 0, and no element is invalid.
 #[test]
-#[ignore = "FS-103"]
 fn quality_of_a_rectangle() {
     for (shape, h, nx, ny) in [
         (rectangle(-7.25, 3.5, 10.0, 4.0), 3.0, 3, 1),
@@ -143,7 +154,6 @@ fn quality_of_a_rectangle() {
 /// Criterion 7: in a 2 × 1 rectangle of unit squares the two elements tie in every metric,
 /// so every minimum and maximum names element 0, the lowest ID.
 #[test]
-#[ignore = "FS-103"]
 fn ties_go_to_the_lowest_element() {
     let mesh = rectangle(0.0, 0.0, 2.0, 1.0)
         .mesh(0.0, 1.0)
@@ -165,7 +175,6 @@ fn ties_go_to_the_lowest_element() {
 /// Criterion 9: the 2(nx + ny) perimeter nodes, ascending; interior nodes are not on the
 /// boundary.
 #[test]
-#[ignore = "FS-103"]
 fn boundary_nodes_are_the_perimeter_ascending() {
     for (shape, h, nx, ny) in [
         (rectangle(0.0, 0.0, 4.0, 3.0), 1.0, 4, 3),
@@ -190,7 +199,6 @@ fn boundary_nodes_are_the_perimeter_ascending() {
 /// InvalidSize naming it, from `divisions` and from `mesh`, checked in the order width,
 /// height, h.
 #[test]
-#[ignore = "FS-103"]
 fn invalid_sizes_are_named() {
     let check = |result: Result<(usize, usize), MeshError>, size: Size, value: f64| match result {
         Err(MeshError::InvalidSize {
@@ -254,7 +262,6 @@ fn invalid_sizes_are_named() {
 /// Criterion 10: more than 2³² nodes give TooManyNodes with the count, computed before any
 /// allocation; exactly 2³² nodes, the number of u32 IDs, are allowed.
 #[test]
-#[ignore = "FS-103"]
 fn too_many_nodes_are_refused_before_allocating() {
     // (65535 + 1)² = 2³² nodes: the most that u32 IDs can number.
     assert_eq!(
@@ -282,5 +289,26 @@ fn too_many_nodes_are_refused_before_allocating() {
     assert_eq!(
         rectangle(0.0, 0.0, 1e300, 1.0).divisions(1e-300),
         Err(MeshError::TooManyNodes { nodes: u64::MAX })
+    );
+}
+
+/// The boundary is the nodes of the edges that one element owns (docs in `boundary_nodes`): a
+/// node that no element names is not on it, and the owned edges of a single element give its
+/// own four nodes.
+#[test]
+fn boundary_ignores_unnamed_nodes() {
+    let mut mesh = rectangle(0.0, 0.0, 2.0, 1.0)
+        .mesh(0.0, 1.0)
+        .expect("a valid rectangle");
+    let all: Vec<_> = (0..6).map(node).collect();
+    assert_eq!(mesh.boundary_nodes(), all, "the 2 × 1 grid");
+    mesh.nodes.push(Vec3::new(9.0, 9.0, 0.0));
+    assert_eq!(mesh.boundary_nodes(), all, "a node no element names");
+    // Only element 0 is left: its edges are all owned by it, and nodes 2, 5 and 6 are unnamed.
+    mesh.elements.truncate(1);
+    assert_eq!(
+        mesh.boundary_nodes(),
+        vec![node(0), node(1), node(3), node(4)],
+        "one element"
     );
 }

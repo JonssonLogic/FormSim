@@ -6,8 +6,8 @@ mod common;
 use std::f64::consts::PI;
 
 use common::{
-    assert_abs, assert_rel, corner_jacobians, edges, min_node_distance, node, planar_area,
-    ring_node_id, ring_node_position, square_node,
+    assert_abs, assert_bits, assert_rel, corner_jacobians, edges, min_node_distance, node,
+    planar_area, ring_node_id, ring_node_position, square_node,
 };
 use formsim_core::math::{Vec2, Vec3};
 use formsim_mesh::{Circle, MeshError, Size, quality};
@@ -38,7 +38,6 @@ const CASES: [(f64, f64, usize, usize, usize, usize, f64); 3] = [
 /// 14² + 4·13·5 = 456 nodes and 13² + 260 = 429 elements (computed by the orchestrator and
 /// the reviewer from mesh.md's formulas).
 #[test]
-#[ignore = "FS-103"]
 fn counts_match_the_reference_values() {
     let rounding_up = (10.0, 1.0, 13, 5, 456, 429);
     let table =
@@ -56,7 +55,6 @@ fn counts_match_the_reference_values() {
 /// 1 and (R − s)/h = 0.25 to 0, so N = max(2, 1) = 2 and M = max(1, 0) = 1: 17 nodes and 12
 /// elements.
 #[test]
-#[ignore = "FS-103"]
 fn n_is_at_least_2_and_m_at_least_1() {
     let shape = circle(1.0);
     assert_eq!(shape.divisions(2.0), Ok((2, 1)));
@@ -68,7 +66,6 @@ fn n_is_at_least_2_and_m_at_least_1() {
 /// disc, positive corner Jacobians about +Z, the rim on the circle, and the IDs and
 /// positions of mesh.md's ring nodes and outer elements.
 #[test]
-#[ignore = "FS-103"]
 fn structure_of_the_o_grid() {
     let centre = Vec2::new(CENTRE[0], CENTRE[1]);
     for (radius, h, n, m_max, ..) in CASES {
@@ -174,7 +171,6 @@ fn structure_of_the_o_grid() {
 /// Criterion 5: the mesh is a polygon inscribed in the circle, so its area is
 /// 2N R² sin(π/(2N)); area/(πR²) matches mesh.md's table.
 #[test]
-#[ignore = "FS-103"]
 fn area_is_the_inscribed_polygon() {
     for (radius, h, n, _, _, _, ratio) in CASES {
         let mesh = circle(radius).mesh(Z0, h).expect("a valid circle");
@@ -194,7 +190,6 @@ fn area_is_the_inscribed_polygon() {
 /// maximum angle 135°, maximum aspect ratio, minimum Jacobian ratio and the size/h range)
 /// within 1e-9 relative, the table's ten digits; the warpage is 0 and no element is invalid.
 #[test]
-#[ignore = "FS-103"]
 fn quality_matches_the_reference_values() {
     // R, h, min angle, max aspect ratio, min Jacobian ratio, min size/h, max size/h.
     let table = [
@@ -263,7 +258,6 @@ fn quality_matches_the_reference_values() {
 
 /// Criterion 9: the boundary is the outer ring's 4N nodes, ascending.
 #[test]
-#[ignore = "FS-103"]
 fn boundary_nodes_are_the_outer_ring() {
     for (radius, h, n, m_max, ..) in CASES {
         let mesh = circle(radius).mesh(Z0, h).expect("a valid circle");
@@ -277,7 +271,6 @@ fn boundary_nodes_are_the_outer_ring() {
 /// Criterion 10: a radius or h that is zero, negative, NaN or infinite gives InvalidSize
 /// naming it, from `divisions` and from `mesh`, the radius checked first.
 #[test]
-#[ignore = "FS-103"]
 fn invalid_sizes_are_named() {
     let check = |result: Result<(usize, usize), MeshError>, size: Size, value: f64| match result {
         Err(MeshError::InvalidSize {
@@ -312,7 +305,6 @@ fn invalid_sizes_are_named() {
 /// With h 1e-10, N = 12853981634 and M = 5·10⁹ give about 4.2·10²⁰ nodes, more than u64
 /// holds: counted in f64, the count saturates at u64::MAX instead of overflowing.
 #[test]
-#[ignore = "FS-103"]
 fn too_many_nodes_are_refused_before_allocating() {
     let shape = circle(1.0);
     for (h, nodes) in [(1e-6, 4_223_046_589_201), (1e-10, u64::MAX)] {
@@ -324,4 +316,61 @@ fn too_many_nodes_are_refused_before_allocating() {
             "h {h}"
         );
     }
+}
+
+/// mesh.md, "Circle": for m = M the blend (1 − t)·Sp + t·Cp has t = 1, so the outer ring lies
+/// exactly on the circle points Cp, bit for bit, and not only within round-off.
+///
+/// The expected points write φ = −π/4 + (p·π)/(2N) with the operations in that order, as
+/// mesh.md writes it. That fixes the bits of φ for this test. Another order of the same
+/// operations, such as hoisting π/(2N), can change the last bit and still be correct; this
+/// comparison would then fail an implementation that is right to round-off. So it pins
+/// mesh.md's formula, not a constraint of the specification. What it does catch: a blend t
+/// computed as m·(1/M), checked by `outer_ring_is_exact_at_49_radial_divisions`.
+fn check_outer_ring_on_circle_points(radius: f64, h: f64, n: usize, m_max: usize) {
+    let mesh = circle(radius).mesh(Z0, h).expect("a valid circle");
+    assert_eq!(
+        circle(radius).divisions(h),
+        Ok((n, m_max)),
+        "R {radius}, h {h}"
+    );
+    for p in 0..4 * n {
+        let phi = -PI / 4.0 + p as f64 * PI / (2.0 * n as f64);
+        let x = mesh.nodes[ring_node_id(n, m_max, p)];
+        let what = format!("R {radius}, h {h}: outer ring node {p}");
+        assert_bits(x.x, CENTRE[0] + radius * phi.cos(), &format!("{what}: x"));
+        assert_bits(x.y, CENTRE[1] + radius * phi.sin(), &format!("{what}: y"));
+    }
+}
+
+#[test]
+fn outer_ring_is_exactly_on_the_circle_points() {
+    for (radius, h, n, m_max, ..) in CASES {
+        check_outer_ring_on_circle_points(radius, h, n, m_max);
+    }
+}
+
+/// Criterion 4 at M = 49, where 1/49 is inexact and 49·(1/49) = 0.9999999999999999. A
+/// hoisted reciprocal, t = m·(1/M), would put every outer-ring node 1 ulp off Cp. R 98, h 1
+/// gives N = 126 (125.97 rounds to 126) and M = 49 (the quotient is 49 exactly), so 127² +
+/// 4·126·49 = 40825 nodes.
+#[test]
+fn outer_ring_is_exact_at_49_radial_divisions() {
+    let premise = 49.0_f64 * (1.0 / 49.0);
+    assert_ne!(premise.to_bits(), 1.0_f64.to_bits(), "the premise");
+    check_outer_ring_on_circle_points(98.0, 1.0, 126, 49);
+    let mesh = circle(98.0).mesh(Z0, 1.0).expect("a valid circle");
+    assert_eq!(mesh.nodes.len(), 40825);
+}
+
+/// Criterion 3, the rounding of M (mesh.md, "Pitfalls": "not `ceil`"). (R − s)/h = 6/2.5 = 2.4
+/// rounds to 2, where ceil gives 3. N is 6 too: (2s + πR/2)/(2h) = 6.17 rounds to 6. The
+/// counts are 7² + 4·6·2 = 97 nodes and 6² + 4·6·2 = 84 elements.
+#[test]
+fn m_rounds_rather_than_takes_the_ceiling() {
+    let shape = circle(12.0);
+    assert_eq!(shape.divisions(2.5), Ok((6, 2)));
+    let mesh = shape.mesh(Z0, 2.5).expect("a valid circle");
+    assert_eq!(mesh.nodes.len(), 97);
+    assert_eq!(mesh.elements.len(), 84);
 }

@@ -1,10 +1,64 @@
 //! Structured all-quad meshes of a rectangle and a circle (mesh.md, "Rectangle" and
 //! "Circle").
 
+use std::f64::consts::PI;
+
 use formsim_core::id::NodeId;
 use formsim_core::math::{Vec2, Vec3};
 
-use crate::MeshError;
+use crate::{MeshError, Size};
+
+/// The most nodes a mesh may have: the 2³² values of a u32 ID.
+const MAX_NODES: f64 = 4_294_967_296.0;
+
+/// A size must be finite and greater than zero; the error names it.
+fn check_size(value: f64, size: Size) -> Result<(), MeshError> {
+    if value.is_finite() && value > 0.0 {
+        Ok(())
+    } else {
+        Err(MeshError::InvalidSize { size, value })
+    }
+}
+
+/// Refuses a node count above 2³², which the u32 IDs cannot number. `nodes` is computed in f64
+/// before anything is allocated. The count goes into `TooManyNodes` with `as u64`, which
+/// saturates: exact below 2⁵³, and u64::MAX for a count that is infinite or 2⁶⁴ or more.
+fn check_node_count(nodes: f64) -> Result<(), MeshError> {
+    if nodes > MAX_NODES {
+        Err(MeshError::TooManyNodes {
+            nodes: nodes as u64,
+        })
+    } else {
+        Ok(())
+    }
+}
+
+/// The ID of the node at `index`. Only called for meshes that [`check_node_count`] has
+/// accepted, so every index is below 2³².
+fn node_id(index: usize) -> NodeId {
+    NodeId::try_from_index(index).expect("check_node_count keeps every node index below 2^32")
+}
+
+/// The tensor-product grid of the nodes at the coordinates `xs` × `ys`, in the plane z = z0,
+/// with the elements and numbering of mesh.md, "Rectangle". `xs` and `ys` have nx + 1 and
+/// ny + 1 entries, nx, ny >= 1.
+fn grid(xs: &[f64], ys: &[f64], z0: f64) -> QuadMesh {
+    let (nx, ny) = (xs.len() - 1, ys.len() - 1);
+    let mut nodes = Vec::with_capacity(xs.len() * ys.len());
+    for &y in ys {
+        for &x in xs {
+            nodes.push(Vec3::new(x, y, z0));
+        }
+    }
+    let mut elements = Vec::with_capacity(nx * ny);
+    for j in 0..ny {
+        for i in 0..nx {
+            let id = |i: usize, j: usize| node_id(j * (nx + 1) + i);
+            elements.push([id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)]);
+        }
+    }
+    QuadMesh { nodes, elements }
+}
 
 /// An all-quad mesh.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,7 +82,25 @@ impl QuadMesh {
     /// Nodes that no element names are not on the boundary. A mesh without elements has no
     /// boundary nodes.
     pub fn boundary_nodes(&self) -> Vec<NodeId> {
-        todo!("FS-103: the nodes of the edges of one element only, ascending")
+        let mut edges: Vec<(u32, u32)> = self
+            .elements
+            .iter()
+            .flat_map(|element| {
+                (0..4).map(move |k| {
+                    let (a, b) = (element[k].0, element[(k + 1) % 4].0);
+                    (a.min(b), a.max(b))
+                })
+            })
+            .collect();
+        edges.sort_unstable();
+        let mut nodes: Vec<u32> = edges
+            .chunk_by(|a, b| a == b)
+            .filter(|run| run.len() == 1)
+            .flat_map(|run| [run[0].0, run[0].1])
+            .collect();
+        nodes.sort_unstable();
+        nodes.dedup();
+        nodes.into_iter().map(NodeId::new).collect()
     }
 }
 
@@ -62,7 +134,13 @@ impl Rectangle {
     ///    number of u32 IDs. The count is computed in f64, from nx and ny as f64, before they
     ///    are converted to `usize`, so that it cannot overflow; W/h may itself be infinite.
     pub fn divisions(&self, h: f64) -> Result<(usize, usize), MeshError> {
-        todo!("FS-103: mesh.md, Rectangle: (nx, ny) at h = {h}, with the checks above")
+        check_size(self.width, Size::Width)?;
+        check_size(self.height, Size::Height)?;
+        check_size(h, Size::ElementSize)?;
+        let nx = (self.width / h).round().max(1.0);
+        let ny = (self.height / h).round().max(1.0);
+        check_node_count((nx + 1.0) * (ny + 1.0))?;
+        Ok((nx as usize, ny as usize))
     }
 
     /// The mesh of mesh.md, "Rectangle", in the plane z = z0, with (nx, ny) from
@@ -84,7 +162,14 @@ impl Rectangle {
     ///
     /// Those of [`divisions`](Self::divisions), found before anything is allocated.
     pub fn mesh(&self, z0: f64, h: f64) -> Result<QuadMesh, MeshError> {
-        todo!("FS-103: mesh.md, Rectangle: the mesh at z0 = {z0}, h = {h}")
+        let (nx, ny) = self.divisions(h)?;
+        let xs: Vec<f64> = (0..=nx)
+            .map(|i| self.corner.x + self.width * (i as f64 / nx as f64))
+            .collect();
+        let ys: Vec<f64> = (0..=ny)
+            .map(|j| self.corner.y + self.height * (j as f64 / ny as f64))
+            .collect();
+        Ok(grid(&xs, &ys, z0))
     }
 }
 
@@ -123,7 +208,14 @@ impl Circle {
     ///    are converted to `usize`, so that it cannot overflow; (2s + πR/2)/(2h) and
     ///    (R − s)/h may themselves be infinite.
     pub fn divisions(&self, h: f64) -> Result<(usize, usize), MeshError> {
-        todo!("FS-103: mesh.md, Circle: (N, M) at h = {h}, with the checks above")
+        check_size(self.radius, Size::Radius)?;
+        check_size(h, Size::ElementSize)?;
+        let r = self.radius;
+        let s = r / 2.0;
+        let n = ((2.0 * s + PI * r / 2.0) / (2.0 * h)).round().max(2.0);
+        let m = ((r - s) / h).round().max(1.0);
+        check_node_count((n + 1.0) * (n + 1.0) + 4.0 * n * m)?;
+        Ok((n as usize, m as usize))
     }
 
     /// The O-grid of mesh.md, "Circle", in the plane z = z0, with (N, M) from
@@ -155,6 +247,65 @@ impl Circle {
     ///
     /// Those of [`divisions`](Self::divisions), found before anything is allocated.
     pub fn mesh(&self, z0: f64, h: f64) -> Result<QuadMesh, MeshError> {
-        todo!("FS-103: mesh.md, Circle: the O-grid at z0 = {z0}, h = {h}")
+        let (n, big_m) = self.divisions(h)?;
+        let (r, centre) = (self.radius, self.centre);
+        let s = r / 2.0;
+        let nf = n as f64;
+        let four_n = 4 * n;
+        // The square's grid lines: c + (−s + 2s·(k/N)) along each axis, the quotient first.
+        let offset = |k: usize| -s + 2.0 * s * (k as f64 / nf);
+        let xs: Vec<f64> = (0..=n).map(|i| centre.x + offset(i)).collect();
+        let ys: Vec<f64> = (0..=n).map(|j| centre.y + offset(j)).collect();
+        // The inner square, with the IDs of the rectangle's numbering.
+        let mut mesh = grid(&xs, &ys, z0);
+        // The rings add 4NM nodes and 4NM elements: reserve them now, so that the mesh is
+        // allocated once.
+        mesh.nodes.reserve_exact(four_n * big_m);
+        mesh.elements.reserve_exact(four_n * big_m);
+
+        // Ring position p = bN + k: its square point (i, j), counterclockwise from the corner
+        // at −45°, the k-th node along side b (mesh.md, "Circle").
+        let square_point = |p: usize| -> (usize, usize) {
+            let (b, k) = (p / n, p % n);
+            match b {
+                0 => (n, k),
+                1 => (n - k, n),
+                2 => (0, n - k),
+                _ => (k, 0),
+            }
+        };
+        // The ID of ring node (ring, p), where ring 0 is the square's boundary.
+        let ring_id = |ring: usize, p: usize| -> usize {
+            if ring == 0 {
+                let (i, j) = square_point(p);
+                j * (n + 1) + i
+            } else {
+                (n + 1) * (n + 1) + (ring - 1) * four_n + p
+            }
+        };
+
+        for ring in 1..=big_m {
+            let t = ring as f64 / big_m as f64;
+            for p in 0..four_n {
+                let (i, j) = square_point(p);
+                let sp = Vec2::new(xs[i], ys[j]);
+                let phi = -PI / 4.0 + p as f64 * PI / (2.0 * nf);
+                let cp = centre + r * Vec2::new(phi.cos(), phi.sin());
+                let x = (1.0 - t) * sp + t * cp;
+                mesh.nodes.push(Vec3::new(x.x, x.y, z0));
+            }
+        }
+        for ring in 0..big_m {
+            for p in 0..four_n {
+                let q = (p + 1) % four_n;
+                mesh.elements.push([
+                    node_id(ring_id(ring, p)),
+                    node_id(ring_id(ring + 1, p)),
+                    node_id(ring_id(ring + 1, q)),
+                    node_id(ring_id(ring, q)),
+                ]);
+            }
+        }
+        Ok(mesh)
     }
 }
