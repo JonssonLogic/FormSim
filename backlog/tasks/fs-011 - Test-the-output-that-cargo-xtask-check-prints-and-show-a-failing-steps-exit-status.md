@@ -3,11 +3,11 @@ id: FS-011
 title: >-
   Test the output that cargo xtask check prints, and show a failing step's exit
   status
-status: Review
+status: Done
 assignee:
   - '@implementer-b'
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-24T22:04:41Z'
+updated_date: '2026-12-24T22:34:25Z'
 labels:
   - tier-b
   - lane-process
@@ -68,23 +68,23 @@ fn run_steps(
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 run_steps in stream mode, with fake steps that pass, fail with exit code 3 and cannot start: out holds exactly the headers, the -- lines and the final empty line, with the seconds masked; err holds could not start <program>: <error> for the step that could not start; the result is the error that names the failed steps
-- [ ] #2 run_steps in quiet mode, with the same fake steps: a passing step writes only its -- <step>: ok (<t> s) line, even when it printed output; a failing step writes its standard output, then its standard error, then its FAILED line; the reason a step could not start goes on out; err stays empty
-- [ ] #3 When every step passes, run_steps writes xtask check: all <n> steps passed last and returns Ok(()), in both modes
-- [ ] #4 The FAILED line of a step that ran gives its exit status, -- <step>: FAILED (<t> s, <status>); <fix>, with <status> the step's ExitStatus as Display writes it, in both modes (FS-013); a step that could not start gives -- <step>: FAILED (<t> s); it did not run: see the reason above, in both modes (the owner's decision of 2026-12-24)
-- [ ] #5 Every step runs after a failure, in the given order, and the error names the failed steps in that order: xtask check failed in: <a>, <b>
-- [ ] #6 run calls run_steps, so cargo xtask check and cargo xtask check -q print what they printed before, apart from the exit status and the line of a step that did not run; the pull request shows the output of both on a run with a failing step (for example a file left unformatted on purpose)
-- [ ] #7 The test quiet_step_that_fails_shows_stdout_then_stderr uses the form of workflow.md's Windows notes (>&2 echo err-text& echo out-text& exit 1); FS-010's other tests pass unchanged
-- [ ] #8 cargo xtask check passes
+- [x] #1 run_steps in stream mode, with fake steps that pass, fail with exit code 3 and cannot start: out holds exactly the headers, the -- lines and the final empty line, with the seconds masked; err holds could not start <program>: <error> for the step that could not start; the result is the error that names the failed steps
+- [x] #2 run_steps in quiet mode, with the same fake steps: a passing step writes only its -- <step>: ok (<t> s) line, even when it printed output; a failing step writes its standard output, then its standard error, then its FAILED line; the reason a step could not start goes on out; err stays empty
+- [x] #3 When every step passes, run_steps writes xtask check: all <n> steps passed last and returns Ok(()), in both modes
+- [x] #4 The FAILED line of a step that ran gives its exit status, -- <step>: FAILED (<t> s, <status>); <fix>, with <status> the step's ExitStatus as Display writes it, in both modes (FS-013); a step that could not start gives -- <step>: FAILED (<t> s); it did not run: see the reason above, in both modes (the owner's decision of 2026-12-24)
+- [x] #5 Every step runs after a failure, in the given order, and the error names the failed steps in that order: xtask check failed in: <a>, <b>
+- [x] #6 run calls run_steps, so cargo xtask check and cargo xtask check -q print what they printed before, apart from the exit status and the line of a step that did not run; the pull request shows the output of both on a run with a failing step (for example a file left unformatted on purpose)
+- [x] #7 The test quiet_step_that_fails_shows_stdout_then_stderr uses the form of workflow.md's Windows notes (>&2 echo err-text& echo out-text& exit 1); FS-010's other tests pass unchanged
+- [x] #8 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -102,3 +102,9 @@ fn run_steps(
 
 2026-12-24 · Sonnet 5.5 · `run_steps` (loop, flushes, exit status and "it did not run" lines, `could not write the output` on a failed write), `step_command` and `run`'s call to them in `xtask/src/check.rs`; `main.rs` prints the error with `writeln!` · all 9 FS-011 tests pass, `cargo xtask check` green; FS-012's 9 tests stay ignored, `run_logged_step` is still `todo!()` and `logs` is unused (`let _ = logs;`) · next: FS-012 replaces `let _ = logs;` and calls `run_logged_step` in quiet mode inside `run_steps`; the doc comment on `run_steps` names the spot · none · `cargo test -p xtask`; `cargo xtask check -q`
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as 4383d6e (#30). run_steps with tests of its output in both modes, the exit status on the FAILED line, and write errors reported instead of panics, after two review rounds.
+<!-- SECTION:FINAL_SUMMARY:END -->

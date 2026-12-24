@@ -4,7 +4,7 @@ title: 'cargo xtask check --quiet: output of a step that hangs or is interrupted
 status: To Do
 assignee: []
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-24T08:08:17Z'
+updated_date: '2026-12-24T22:34:18Z'
 labels:
   - lane-process
   - tier-c
@@ -93,4 +93,6 @@ fn log_folder() -> PathBuf;
 2026-12-24 · Opus 5.5 (orchestrator) · From the scaffold's round-1 review (#24): the files are read back as bytes, a file that cannot be read back fails the step, a step whose log file cannot be created gets the FAILED line of a step that did not run (the owner's decision, FS-011), and criterion 4 names the step that hung and the stale files. Possible follow-up after this task: point FS-010's quiet tests at run_logged_step and remove run_step's quiet arm, which then serves only those tests.
 
 2026-12-24 · Opus 5.5 (orchestrator) · Scaffold merged as 2216b65 (#24), with FS-011's. Ready once FS-011 is Done.
+
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-011 (#30, merged as 4383d6e) and its review: run_steps ignores logs for now (`let _ = logs;`); replace that and call run_logged_step in quiet mode inside run_steps, at the spot its doc comment names. run_step reports a failed wait or read as "could not start", which now ends the FAILED line with "it did not run"; run_logged_step should report a failed wait itself, with the step's own failure line, since the step did start.
 <!-- SECTION:NOTES:END -->
