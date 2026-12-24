@@ -80,11 +80,11 @@ pub fn run(args: &[String]) -> Result {
 }
 
 /// Runs `steps` in order, every one even after a failure, and writes xtask's own lines to
-/// `out` and `err`. `command` builds each step's process (FS-011). In quiet mode each step's
-/// output also goes to its two log files in `logs` as it arrives (FS-012).
+/// `out` and `err`. `command` builds each step's process. In quiet mode each step's output
+/// also goes to its two log files in `logs` as it arrives (FS-012).
 ///
-/// `run` becomes [`parse_args`], then
-/// `run_steps(STEPS, mode, step_command, &log_folder(), &mut io::stdout(), &mut io::stderr())`.
+/// `run` calls it after [`parse_args`], with [`STEPS`], [`step_command`], [`log_folder`] and
+/// standard output and standard error.
 ///
 /// For each step, in order:
 ///
@@ -119,14 +119,17 @@ pub fn run(args: &[String]) -> Result {
 ///   `Err("xtask check failed in: <names>")`, with the failed steps' names in the order they
 ///   ran, separated by `, `.
 ///
+/// Last, `out` and then `err` are flushed once more, so that a line still held by a buffering
+/// writer is written before the result is returned.
+///
 /// A write or flush on `out` or `err` that fails ends the run at once, with
 /// `Err("could not write the output: <error>")`: no further step starts, and nothing more is
 /// written.
 ///
 /// `logs` is the folder of quiet mode's log files: [`log_folder`] in `run`, and a folder of
 /// their own in the tests (FS-012's pitfalls say why). Stream mode leaves it alone: it creates
-/// no folder and writes no file. FS-011 does not use `logs` (`let _ = logs;`); FS-012 passes it
-/// to [`run_logged_step`].
+/// no folder and writes no file. Until FS-012, `run_steps` ignores `logs` (`let _ = logs;`);
+/// FS-012 passes it to [`run_logged_step`].
 fn run_steps(
     steps: &[Step],
     mode: Mode,
@@ -176,6 +179,11 @@ fn run_steps(
     }
     if failed.is_empty() {
         writeln!(out, "xtask check: all {} steps passed", steps.len()).map_err(write_error)?;
+    }
+    // The last lines may sit in a buffering writer: flush them, so that a failure shows here.
+    out.flush().map_err(write_error)?;
+    err.flush().map_err(write_error)?;
+    if failed.is_empty() {
         Ok(())
     } else {
         Err(format!("xtask check failed in: {}", failed.join(", ")))
@@ -201,7 +209,7 @@ fn step_command(step: &Step) -> Command {
 
 /// The folder of quiet mode's log files (FS-012): `target/xtask-check` in the workspace root.
 /// It does not follow `CARGO_TARGET_DIR`, so each worktree has its own files. `run` passes it to
-/// [`run_steps`] from FS-011 on, though only FS-012 writes the files.
+/// [`run_steps`], though only FS-012 writes the files.
 fn log_folder() -> PathBuf {
     workspace_root().join("target").join("xtask-check")
 }
@@ -224,7 +232,7 @@ struct Outcome {
     passed: bool,
     /// The step's exit status, or `None` when it did not run: its program could not be started,
     /// or (FS-012) its log files could not be created. [`run_steps`] writes it on the FAILED
-    /// line (FS-011); without it, the line says that the step did not run.
+    /// line; without it, the line says that the step did not run.
     status: Option<ExitStatus>,
     /// In [`Mode::Quiet`], the step's standard output followed by its standard error. Instead,
     /// the reason when the step did not run or its output could not be read back:
@@ -1004,6 +1012,125 @@ mod tests {
                 );
                 assert!(!ran.exists(), "{mode:?}, {broken} broken: the step ran");
             }
+        }
+    }
+
+    /// A writer that takes `lines` complete lines and fails every write after them. Its flushes
+    /// succeed.
+    struct FullAfter {
+        lines: usize,
+        taken: usize,
+    }
+
+    impl Write for FullAfter {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.taken >= self.lines {
+                return Err(io::Error::other("the disk is full"));
+            }
+            self.taken += bytes.iter().filter(|&&byte| byte == b'\n').count();
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A writer that takes every write and `flushes` flushes, then fails every flush.
+    struct FlushFailsAfter {
+        flushes: usize,
+    }
+
+    impl Write for FlushFailsAfter {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            if self.flushes == 0 {
+                return Err(io::Error::other("the reader went away"));
+            }
+            self.flushes -= 1;
+            Ok(())
+        }
+    }
+
+    const WRITE_ERROR: &str = "could not write the output: the disk is full";
+
+    #[test]
+    fn a_write_that_fails_after_any_number_of_lines_fails_the_run() {
+        let folder = TestFolder::new("full-writer");
+        let logs = folder.join("logs");
+        let steps = [
+            fake("one", &["exit 0"], "fix-one"),
+            fake("two", &["exit 0"], "fix-two"),
+        ];
+        for mode in [Mode::Stream, Mode::Quiet] {
+            // The lines a run that passes writes on `out`: every shorter prefix must fail.
+            let all = run_fake(&steps, mode, &logs).out.matches('\n').count();
+            assert!(all >= 3, "{mode:?}: {all} lines");
+            for lines in 0..all {
+                let mut out = FullAfter { lines, taken: 0 };
+                let result =
+                    run_steps(&steps, mode, fake_command, &logs, &mut out, &mut io::sink());
+                assert_eq!(
+                    result,
+                    Err(WRITE_ERROR.to_string()),
+                    "{mode:?}, out full after {lines} of {all} lines"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_write_on_err_that_fails_fails_the_run_in_stream_mode() {
+        // In stream mode the reason a step could not start goes on `err`.
+        let folder = TestFolder::new("full-err");
+        let mut err = FullAfter { lines: 0, taken: 0 };
+        let result = run_steps(
+            &[MISSING],
+            Mode::Stream,
+            fake_command,
+            &folder.join("logs"),
+            &mut io::sink(),
+            &mut err,
+        );
+        assert_eq!(result, Err(WRITE_ERROR.to_string()));
+    }
+
+    #[test]
+    fn a_flush_that_fails_after_the_last_line_fails_the_run() {
+        // One step: the flush before it succeeds, and the flush after the last line fails.
+        let folder = TestFolder::new("last-flush");
+        let logs = folder.join("logs");
+        let steps = [fake("one", &["exit 0"], "fix-one")];
+        for mode in [Mode::Stream, Mode::Quiet] {
+            let result = run_steps(
+                &steps,
+                mode,
+                fake_command,
+                &logs,
+                &mut FlushFailsAfter { flushes: 1 },
+                &mut io::sink(),
+            );
+            assert_eq!(
+                result,
+                Err("could not write the output: the reader went away".to_string()),
+                "{mode:?}, out"
+            );
+            let result = run_steps(
+                &steps,
+                mode,
+                fake_command,
+                &logs,
+                &mut io::sink(),
+                &mut FlushFailsAfter { flushes: 1 },
+            );
+            assert_eq!(
+                result,
+                Err("could not write the output: the reader went away".to_string()),
+                "{mode:?}, err"
+            );
         }
     }
 
