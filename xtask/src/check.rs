@@ -1,8 +1,9 @@
 //! `cargo xtask check`: the gate every change must pass, locally and in CI.
 
+use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus};
+use std::process::{Command, ExitStatus, Stdio};
 use std::time::Instant;
 
 use crate::Result;
@@ -93,7 +94,7 @@ pub fn run(args: &[String]) -> Result {
 ///    terminal directly, past `out` and `err`, so without the flush a header could appear after
 ///    the step's output.
 /// 3. The step runs: in [`Mode::Stream`] with [`run_step`]; in [`Mode::Quiet`] with
-///    [`run_step`] until FS-012, then with [`run_logged_step`], given `logs` and the step's name.
+///    [`run_logged_step`], given `logs` and the step's name.
 /// 4. The step's lines, where `<t>` is the time from just before `command(step)` to the step's
 ///    end, in seconds, `as_secs_f32` written with `{:.1}`:
 ///    - a step that passed: `-- <name>: ok (<t> s)\n` on `out`;
@@ -128,8 +129,7 @@ pub fn run(args: &[String]) -> Result {
 ///
 /// `logs` is the folder of quiet mode's log files: [`log_folder`] in `run`, and a folder of
 /// their own in the tests (FS-012's pitfalls say why). Stream mode leaves it alone: it creates
-/// no folder and writes no file. Until FS-012, `run_steps` ignores `logs` (`let _ = logs;`);
-/// FS-012 passes it to [`run_logged_step`].
+/// no folder and writes no file.
 fn run_steps(
     steps: &[Step],
     mode: Mode,
@@ -138,8 +138,6 @@ fn run_steps(
     out: &mut impl Write,
     err: &mut impl Write,
 ) -> Result {
-    // FS-012 passes `logs` to `run_logged_step`.
-    let _ = logs;
     let mut failed = Vec::new();
     for step in steps {
         if mode == Mode::Stream {
@@ -148,7 +146,10 @@ fn run_steps(
         out.flush().map_err(write_error)?;
         err.flush().map_err(write_error)?;
         let start = Instant::now();
-        let outcome = run_step(&mut command(step), mode);
+        let outcome = match mode {
+            Mode::Stream => run_step(&mut command(step), mode),
+            Mode::Quiet => run_logged_step(&mut command(step), logs, step.name),
+        };
         let seconds = start.elapsed().as_secs_f32();
         if outcome.passed {
             writeln!(out, "-- {}: ok ({seconds:.1} s)", step.name).map_err(write_error)?;
@@ -209,7 +210,7 @@ fn step_command(step: &Step) -> Command {
 
 /// The folder of quiet mode's log files (FS-012): `target/xtask-check` in the workspace root.
 /// It does not follow `CARGO_TARGET_DIR`, so each worktree has its own files. `run` passes it to
-/// [`run_steps`], though only FS-012 writes the files.
+/// [`run_steps`], which passes it to [`run_logged_step`] in quiet mode.
 fn log_folder() -> PathBuf {
     workspace_root().join("target").join("xtask-check")
 }
@@ -327,6 +328,8 @@ fn run_step(command: &mut Command, mode: Mode) -> Outcome {
 ///   `None`, so the step's FAILED line says that it did not run. `command` does not start.
 /// - The program cannot start: `could not start <program>: <error>\n` and `None`, as in
 ///   [`run_step`]. Its two files stay, empty.
+/// - The wait for the exited program fails: `could not wait for <program>: <error>\n` and `None`,
+///   as its status is not known.
 /// - A file cannot be read back: `could not read <path>: <error>\n`, for the first such file
 ///   only, the standard-output file before the standard-error file. The step ran, so `status`
 ///   is its exit status, and `passed` is false even when it exited with 0: its FAILED line gives
@@ -335,10 +338,71 @@ fn run_step(command: &mut Command, mode: Mode) -> Outcome {
 ///
 /// FS-010's tests still call [`run_step`] with [`Mode::Quiet`], so its capture through pipes
 /// stays as it is.
-#[expect(dead_code, reason = "scaffold for FS-012")]
 fn run_logged_step(command: &mut Command, logs: &Path, step: &str) -> Outcome {
-    let _ = command;
-    todo!("FS-012: the output of {step} in {}", logs.display())
+    let failed = |output: String| Outcome {
+        passed: false,
+        status: None,
+        output,
+    };
+    if let Err(e) = fs::create_dir_all(logs) {
+        return failed(format!("could not create {}: {e}\n", logs.display()));
+    }
+    let stdout_path = logs.join(format!("{step}-stdout.txt"));
+    let stderr_path = logs.join(format!("{step}-stderr.txt"));
+    let stdout_file = match File::create(&stdout_path) {
+        Ok(file) => file,
+        Err(e) => return failed(format!("could not create {}: {e}\n", stdout_path.display())),
+    };
+    let stderr_file = match File::create(&stderr_path) {
+        Ok(file) => file,
+        Err(e) => return failed(format!("could not create {}: {e}\n", stderr_path.display())),
+    };
+    command
+        .stdin(Stdio::null())
+        .stdout(stdout_file)
+        .stderr(stderr_file);
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(e) => {
+            return failed(format!(
+                "could not start {}: {e}\n",
+                command.get_program().display()
+            ));
+        }
+    };
+    // Drop the parent's copies of the files, so that only the child holds them.
+    command.stdout(Stdio::null()).stderr(Stdio::null());
+    // The step started, so a failed wait is not "did not run"; its status is unknown.
+    let status = match child.wait() {
+        Ok(status) => status,
+        Err(e) => {
+            return failed(format!(
+                "could not wait for {}: {e}\n",
+                command.get_program().display()
+            ));
+        }
+    };
+    // Read back by path, after the child has exited; a file that cannot be read fails the step.
+    let read_back = |path: &Path| {
+        fs::read(path).map_err(|e| Outcome {
+            passed: false,
+            status: Some(status),
+            output: format!("could not read {}: {e}\n", path.display()),
+        })
+    };
+    let stdout = match read_back(&stdout_path) {
+        Ok(bytes) => bytes,
+        Err(outcome) => return outcome,
+    };
+    let stderr = match read_back(&stderr_path) {
+        Ok(bytes) => bytes,
+        Err(outcome) => return outcome,
+    };
+    Outcome {
+        passed: status.success(),
+        status: Some(status),
+        output: joined_output(&stdout, &stderr),
+    }
 }
 
 /// The captured standard output followed by the standard error, each decoded with
@@ -1194,7 +1258,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-012"]
     fn quiet_mode_writes_each_steps_output_to_its_two_files_creating_the_folder() {
         let folder = TestFolder::new("log-files");
         // Neither folder exists yet.
@@ -1304,7 +1367,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-012"]
     fn quiet_mode_writes_a_steps_output_to_its_files_while_the_step_runs() {
         let folder = TestFolder::new("hang");
         let logs = folder.join("logs");
@@ -1396,7 +1458,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-012"]
     fn a_quiet_step_gets_no_standard_input() {
         // xtask's own standard input is a pipe that holds a line. `Command::output` never
         // passed it on, so a step that inherited it would copy the line into its log file.
@@ -1427,7 +1488,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-012"]
     fn each_file_is_created_empty_when_its_step_starts() {
         let folder = TestFolder::new("stale-files");
         let logs = folder.join("logs");
@@ -1464,7 +1524,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-012"]
     fn a_file_that_cannot_be_created_fails_its_step_and_the_later_steps_run() {
         // Each of the two steps, if it ran, would leave a file in the test's folder.
         const FIRST: &str = if cfg!(windows) {
@@ -1521,7 +1580,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-012"]
     fn a_log_folder_that_cannot_be_created_fails_each_quiet_step_with_the_reason() {
         let folder = TestFolder::new("blocked-folder");
         let file = folder.join("file");
@@ -1549,7 +1607,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-012"]
     fn stream_mode_writes_no_log_files() {
         let folder = TestFolder::new("stream-no-files");
         let logs = folder.join("logs");
@@ -1567,7 +1624,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-012"]
     fn output_read_back_from_the_files_is_decoded_as_before() {
         // Neither part ends with a newline, and the second step writes no standard error.
         const BOTH: &str = if cfg!(windows) {
@@ -1612,7 +1668,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-012"]
     fn a_file_that_cannot_be_read_back_fails_its_step_with_its_exit_status_and_fix() {
         // Each step runs in the log folder, deletes log files of its own and exits with 0. The
         // first deletes both of its files, so only the standard-output file is named.
