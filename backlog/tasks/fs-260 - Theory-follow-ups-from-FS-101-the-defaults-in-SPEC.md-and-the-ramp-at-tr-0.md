@@ -1,10 +1,11 @@
 ---
 id: FS-260
 title: 'Theory follow-ups from FS-101: the defaults in SPEC.md, and the ramp at tr = 0'
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-c'
 created_date: '2026-12-23T06:57:17Z'
-updated_date: '2026-12-23T22:52:36Z'
+updated_date: '2026-12-24T21:35:59Z'
 labels:
   - tier-c
   - lane-explicit
@@ -61,4 +62,6 @@ Follow-up from the review of FS-101 (#16), now that ADR-0009 is accepted and SPE
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23 · Opus 5.5 (orchestrator) · Detailed with the changes to make. Ready without a scaffold: documentation only.
+
+2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-260-theory-defaults. Agent: implementer-c.
 <!-- SECTION:NOTES:END -->
