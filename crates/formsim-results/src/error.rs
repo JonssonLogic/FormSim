@@ -12,8 +12,11 @@ use crate::container::{ContentKind, HEADER_LEN, MAGIC};
 /// The I/O errors are shared ([`Arc`]), so that the writer can return its first error from
 /// every later call and from [`finish`](crate::ResultsWriter::finish) (ARCHITECTURE.md,
 /// "Error handling").
+///
+/// Not `#[non_exhaustive]` (the owner's decision of 2026-12-23): the facade's match over the
+/// variants stays exhaustive, so a new variant cannot reach a user without a message ID
+/// (FS-111).
 #[derive(Clone, Debug, thiserror::Error)]
-#[non_exhaustive]
 pub enum ResultsError {
     /// The file to write exists already. FormSim never overwrites results or states.
     #[error(
