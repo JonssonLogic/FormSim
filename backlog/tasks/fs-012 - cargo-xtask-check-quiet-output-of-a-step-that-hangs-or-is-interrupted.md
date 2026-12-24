@@ -1,11 +1,11 @@
 ---
 id: FS-012
 title: 'cargo xtask check --quiet: output of a step that hangs or is interrupted'
-status: Review
+status: Done
 assignee:
   - '@implementer-c'
 created_date: '2026-12-12T06:42:33Z'
-updated_date: '2026-12-24T22:46:42Z'
+updated_date: '2026-12-24T23:18:02Z'
 labels:
   - lane-process
   - tier-c
@@ -68,20 +68,20 @@ fn log_folder() -> PathBuf;
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 In quiet mode, each step's standard output and standard error go to target/xtask-check/<step>-stdout.txt and <step>-stderr.txt in the workspace root while the step runs, so after a hang or Ctrl+C they hold its output up to that moment: a test reads a step's first line from its file while the step is still running
-- [ ] #2 The folder is created when missing, and each file is created empty when its step starts; a file that cannot be created fails that step with the reason, and the later steps still run
-- [ ] #3 What quiet mode prints for passing and failing steps is unchanged, byte for byte: FS-010's and FS-011's tests still pass; stream mode writes no files
-- [ ] #4 implementer.md's paragraph on cargo xtask check -q tells agents to read target/xtask-check/<step>-stdout.txt and <step>-stderr.txt after a timeout or an interruption, that the step that hung is the one after the last -- line, and that the files of the steps that did not run may still hold an earlier run's output
-- [ ] #5 cargo xtask check passes
+- [x] #1 In quiet mode, each step's standard output and standard error go to target/xtask-check/<step>-stdout.txt and <step>-stderr.txt in the workspace root while the step runs, so after a hang or Ctrl+C they hold its output up to that moment: a test reads a step's first line from its file while the step is still running
+- [x] #2 The folder is created when missing, and each file is created empty when its step starts; a file that cannot be created fails that step with the reason, and the later steps still run
+- [x] #3 What quiet mode prints for passing and failing steps is unchanged, byte for byte: FS-010's and FS-011's tests still pass; stream mode writes no files
+- [x] #4 implementer.md's paragraph on cargo xtask check -q tells agents to read target/xtask-check/<step>-stdout.txt and <step>-stderr.txt after a timeout or an interruption, that the step that hung is the one after the last -- line, and that the files of the steps that did not run may still hold an earlier run's output
+- [x] #5 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -101,3 +101,9 @@ fn log_folder() -> PathBuf;
 
 2026-12-24 · Haiku 5.5 (implementer-c) · `run_logged_step` in xtask/src/check.rs writes the two log files per step, `run_steps` calls it in quiet mode, and the nine FS-012 tests are unignored · all 9 FS-012 tests pass, the 66 xtask tests pass, cargo xtask check green; `implementer.md` step 5 documents the files · follow-ups: (a) FS-010's quiet tests can call `run_logged_step` and `run_step`'s quiet arm can then go (the orchestrator's note of 2026-12-24; FS-268 already covers the closed-pipe and quiet-test cleanup); (b) the failed-`wait` case: see open questions · open question: `run_logged_step` reports a failed `child.wait()` as `could not wait for <program>: <error>` with no status, so its FAILED line says "it did not run". The orchestrator's note of 2026-12-24 asked for the step's own failure line there, but the FAILED line format has no form without a status. Decide whether to keep this, or add a status-less FAILED line (a new format, which the scaffold's docs do not define) · commands: `cargo test -p xtask`, `cargo xtask check -q`, and to see the files after a run: `ls target/xtask-check`
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as 63fa01f (#32). Quiet mode writes each step's output to target/xtask-check/<step>-stdout.txt and -stderr.txt as it arrives, and implementer.md tells agents to read them after a timeout, after two review rounds.
+<!-- SECTION:FINAL_SUMMARY:END -->
