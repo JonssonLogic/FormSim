@@ -14,11 +14,19 @@ pub enum ContactError {
     /// A node's mid-surface has passed through a tool surface: (x − p)·n < 0 within the query
     /// radius t0, at a feature that is not on the surface's open boundary (explicit.md,
     /// "Contact in M1", step 3). Penalty contact cannot push the node back.
+    ///
+    /// The fixes the message names, likeliest first: two tools that come closer to each
+    /// other than the blank's thickness squeeze the blank through one of them. Otherwise the
+    /// contact pressure has overcome the penalty, which gives way by about
+    /// 10 p Δt²/(ρ t0) under a pressure p, whatever the tool's speed; smaller elements give a
+    /// smaller time step, and so stiffer contact. Tool normals that point away from the blank
+    /// are found at t = 0, by [`initial_penetrations`](crate::initial_penetrations).
     #[error(
         "node {} has passed through the surface of tool {}: its distance from the surface \
          along the surface's normal is {distance:e} mm, and penalty contact cannot push it \
-         back; check that the tool's normals point toward the blank, and if they do, lower the \
-         tool's speed",
+         back; check that no two tools come closer to each other than the blank's thickness, \
+         also at the ends of their strokes, and if none does, make the blank's elements \
+         smaller, which makes the contact stiffer",
         .node.0,
         .tool.0
     )]
@@ -61,8 +69,9 @@ mod tests {
             error.to_string(),
             "node 17 has passed through the surface of tool 1: its distance from the surface \
              along the surface's normal is -2.5e-1 mm, and penalty contact cannot push it \
-             back; check that the tool's normals point toward the blank, and if they do, lower \
-             the tool's speed"
+             back; check that no two tools come closer to each other than the blank's \
+             thickness, also at the ends of their strokes, and if none does, make the blank's \
+             elements smaller, which makes the contact stiffer"
         );
     }
 

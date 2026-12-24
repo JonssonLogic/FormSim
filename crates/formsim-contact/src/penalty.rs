@@ -12,9 +12,8 @@ use crate::{ContactError, ContactTool};
 /// ([`force`](Self::force)), each node's total ([`node_forces`](Self::node_forces)) and each
 /// tool's total ([`tool_forces`](Self::tool_forces)), in N. Before the first pass, every force
 /// is zero.
-///
-/// The private fields are a suggestion. The implementer may change them, for example to add
-/// a status per node for the error report.
+// The private fields are a suggestion of the scaffold: the implementer of FS-112 may change
+// them, for example to add a status per node for the error report.
 #[derive(Clone, Debug)]
 pub struct ContactForces {
     n_tools: usize,
@@ -86,7 +85,8 @@ impl ContactForces {
 ///    surface: [`ContactError::Crossing`]. d = 0 is not a crossing.
 /// 4. **Gap:** g = d − t0/2.
 /// 5. **Force:** if g < 0, the force of T on the node is fa,T = −k g n, with
-///    k = 0.1 ma/Δt² computed as `0.1 * mass / (dt_next * dt_next)`. Otherwise it is zero.
+///    k = 0.1 ma/Δt² computed as `0.1 * mass / (dt_next * dt_next)` and the force as
+///    `n * (-k * g)`. Otherwise it is the zero vector.
 ///
 /// A node farther than t0 from a tool has no contact with it, on either side of the surface:
 /// a node behind the surface by more than t0 goes unseen. The time step keeps nodes from
@@ -94,20 +94,26 @@ impl ContactForces {
 ///
 /// The pass overwrites `forces` with:
 ///
-/// - **per tool:** each fa,T, the zero vector where node a has no contact with T;
+/// - **per tool:** each fa,T, and the zero vector (+0.0 in each component) where node a has
+///   no contact with T;
 /// - **per node:** the node's total, the zero vector (+0.0 in each component) plus fa,0,
 ///   fa,1, …, added in tool order;
 /// - **per tool total:** the force of tool T on the blank, Σa fa,T, computed with
 ///   [`ordered_sum_n`](formsim_core::par::ordered_sum_n) over the nodes in node order.
+///
+/// With no tools, every node total is the zero vector, +0.0 in each component, there are no
+/// tool totals, and [`ContactError::NotFinite`] is still checked. With no nodes, each tool
+/// total is the zero vector, +0.0 in each component.
 ///
 /// Each node reads only its own position and mass, and writes only its own entries; the tool
 /// totals are ordered sums. So every result is bit-identical for any number of threads
 /// (ADR-0005). The pass runs in the caller's rayon pool. It allocates nothing apart from the
 /// chunk sums of `ordered_sum_n`. Hot code: the explicit loop calls it in every time step.
 ///
-/// `t0` and `dt_next` must be finite and positive, each mass finite and positive, and each
-/// translation finite. The pass does not check them: the caller validates the project's
-/// values once, before the first step.
+/// `dt_next` must be finite and positive, and each mass finite and positive. The pass does
+/// not check them: they come from the element's lumped masses and time step (FS-105), and a
+/// NaN in them makes the positions NaN, which the next pass reports as
+/// [`ContactError::NotFinite`].
 ///
 /// # Errors
 ///
@@ -123,8 +129,16 @@ impl ContactForces {
 ///
 /// # Panics
 ///
-/// Before the loop, if `masses` does not have one entry per node, or `forces` was made for
-/// another number of nodes or tools.
+/// Before the loop, with a message that starts with `contact_pass:`, if:
+///
+/// - `masses` does not have one entry per node;
+/// - `forces` was made for another number of nodes or tools;
+/// - `t0` is not finite and positive;
+/// - a tool's translation is not finite.
+///
+/// These are bugs in the caller. The caller computes the translations anew in each step
+/// (FS-106), and a translation or a `t0` that is not finite would make every query find
+/// nothing: the run would go on without contact and without an error.
 pub fn contact_pass(
     nodes: &[Vec3],
     masses: &[f64],
@@ -170,8 +184,15 @@ pub struct Penetration {
 /// node penetrates. The function may run in parallel; the list does not depend on the number
 /// of threads.
 ///
-/// The positions are the mesher's and finite, and `t0` is finite and positive. A node with a
-/// coordinate that is not finite is not listed, because the query finds nothing for it.
+/// A node with a coordinate that is NaN or infinite is skipped, and not listed: the check
+/// tests each position first. With an infinite radius the query would find a point for a
+/// node at infinity, with the gap −∞. The positions are the mesher's, so this does not
+/// happen in a run; the explicit loop reports such a node in its first pass.
+///
+/// # Panics
+///
+/// With a message that starts with `initial_penetrations:`, if `t0` is not finite and
+/// positive, or a tool's translation is not finite.
 pub fn initial_penetrations(
     nodes: &[Vec3],
     t0: f64,

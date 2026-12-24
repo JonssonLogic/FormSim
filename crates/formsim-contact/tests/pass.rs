@@ -80,10 +80,11 @@ fn open_and_distant_nodes_get_no_force() {
     let forces = run(&nodes, &masses(nodes.len()), &tools).expect("no crossing");
     for (a, force) in forces.node_forces().iter().enumerate() {
         assert_eq!(bits(*force), [0; 3], "node {a}: {force:?}");
+        let from_tool = forces.force(node(a), tool_id(0));
         assert_eq!(
-            forces.force(node(a), tool_id(0)),
-            Vec3::zeros(),
-            "node {a} from tool 0"
+            bits(from_tool),
+            [0; 3],
+            "node {a} from tool 0: {from_tool:?}"
         );
     }
     assert_eq!(bits(forces.tool_forces()[0]), [0; 3], "the tool's total");
@@ -129,13 +130,16 @@ fn a_node_behind_the_surface_is_a_crossing() {
 }
 
 /// Criterion 3: with several crossing nodes, the lowest is named, in pools of 1, 2, 3, 7 and
-/// 16 threads. A node that crosses two tools names the first in tool order.
+/// 16 threads. Node 1234 crosses, and so does every node from 1500 on, so that a search that
+/// stops at the first crossing any thread finds names another node in almost every run. A
+/// node that crosses two tools names the first in tool order.
 #[test]
 #[ignore = "FS-112"]
 fn the_lowest_crossing_node_is_named_for_any_thread_count() {
     let surface = plate(-10.0, -10.0, 20.0, 4, 0.0, true);
     let tools = [at_rest(&surface)];
-    // 3000 nodes over the plate, in contact or open, but nodes 1234 and 2900 behind it.
+    // 3000 nodes over the plate, in contact or open, but node 1234 and nodes 1500 to 2999
+    // behind it.
     let mut rng = SplitMix64::new(3);
     let mut nodes: Vec<Vec3> = (0..3000)
         .map(|_| {
@@ -146,7 +150,9 @@ fn the_lowest_crossing_node_is_named_for_any_thread_count() {
             )
         })
         .collect();
-    nodes[2900].z = -0.2;
+    for node in &mut nodes[1500..] {
+        node.z = -0.2;
+    }
     nodes[1234].z = -0.3;
     let expected = ContactError::Crossing {
         node: node(1234),
@@ -247,18 +253,30 @@ fn the_open_boundary_gives_no_contact() {
 
 /// Criterion 5: a node near the convex edge between two faces at 90° gets its force along the
 /// edge's pseudo-normal (1, 0, 1)/√2, the bisector of the face normals, not along either face
-/// normal. Over a face, away from the edge, the face normal holds.
+/// normal. The gap is measured along that normal, not as the distance: the node
+/// (0.3, 5, 0.1) is √0.1 from the edge, but has the same d = 0.2√2 as (0.2, 5, 0.2) on the
+/// bisector. Over a face, away from the edge, the face normal holds.
 #[test]
 #[ignore = "FS-112"]
 fn a_node_at_a_convex_edge_gets_the_edge_normal() {
     let surface = roof();
     let tools = [at_rest(&surface)];
-    let nodes = [Vec3::new(0.2, 5.0, 0.2), Vec3::new(-3.0, 5.0, 0.3)];
-    let forces = run(&nodes, &masses(2), &tools).expect("no crossing");
-    // At the edge, p = (0, 5, 0): d = 0.2√2 and g = 0.2√2 − 0.5.
+    let nodes = [
+        Vec3::new(0.2, 5.0, 0.2),
+        Vec3::new(-3.0, 5.0, 0.3),
+        Vec3::new(0.3, 5.0, 0.1),
+    ];
+    let forces = run(&nodes, &masses(3), &tools).expect("no crossing");
+    // At the edge, p = (0, 5, 0): d = 0.2√2 and g = 0.2√2 − 0.5, for nodes 0 and 2.
     let n = Vec3::new(1.0, 0.0, 1.0) / 2.0_f64.sqrt();
     let g = 0.2 * 2.0_f64.sqrt() - 0.5;
     assert_vec_rel(forces.node_forces()[0], n * (-K * g), 1e-12, "at the edge");
+    assert_vec_rel(
+        forces.node_forces()[2],
+        n * (-K * g),
+        1e-12,
+        "at the edge, off the bisector",
+    );
     assert_vec_rel(
         forces.node_forces()[1],
         Vec3::new(0.0, 0.0, K * 0.2),
@@ -344,7 +362,7 @@ fn a_pinched_node_gets_both_forces() {
 /// Criterion 7: a node's total is the zero vector plus its tools' forces in tool order, and a
 /// tool's total is `ordered_sum_n` over the nodes in node order, bit for bit. Each tool's part
 /// is what that tool alone gives. 3000 nodes (three chunks of the ordered sum) between three
-/// plates, about 400 of them touching all three; the test checks that it is not vacuous: the
+/// plates, about 375 of them touching all three; the test checks that it is not vacuous: the
 /// reverse tool order and a plain sum over the nodes change some bits.
 #[test]
 #[ignore = "FS-112"]
@@ -446,5 +464,123 @@ fn a_second_pass_overwrites_the_first() {
         bits(forces.force(node(1), tool_id(0))),
         [0; 3],
         "node 1 has left tool 0"
+    );
+}
+
+/// A pass without tools gives every node the total +0.0, bit for bit, and no tool totals. A
+/// node whose position is not finite is still an error. (Rayon's `par_chunks_mut` panics for
+/// a chunk size of 0, so a pass that splits the per-tool forces by the tool count needs a
+/// case of its own here.)
+#[test]
+#[ignore = "FS-112"]
+fn a_pass_without_tools_gives_zero_forces() {
+    let nodes = [Vec3::new(3.0, 1.0, 0.3), Vec3::new(-2.0, 4.0, -1.0)];
+    let forces = run(&nodes, &masses(2), &[]).expect("no tools, no crossing");
+    for (a, &force) in forces.node_forces().iter().enumerate() {
+        assert_eq!(bits(force), [0; 3], "node {a}: {force:?}");
+    }
+    assert!(forces.tool_forces().is_empty(), "no tool totals");
+    let nan = Vec3::new(f64::NAN, 1.0, 0.3);
+    assert_eq!(
+        run(&[nodes[0], nan], &masses(2), &[]).err(),
+        Some(ContactError::NotFinite { node: node(1) })
+    );
+}
+
+/// A pass without nodes gives each tool the total +0.0, bit for bit.
+#[test]
+#[ignore = "FS-112"]
+fn a_pass_without_nodes_gives_zero_tool_totals() {
+    let below = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
+    let above = plate(-10.0, -10.0, 20.0, 2, 0.9, false);
+    let forces = run(&[], &[], &[at_rest(&below), at_rest(&above)]).expect("no nodes");
+    assert!(forces.node_forces().is_empty(), "no node totals");
+    assert_eq!(forces.tool_forces().len(), 2);
+    for (t, &total) in forces.tool_forces().iter().enumerate() {
+        assert_eq!(bits(total), [0; 3], "tool {t}: {total:?}");
+    }
+}
+
+/// Two nodes over the plate, for the tests of the panics.
+fn two_nodes() -> [Vec3; 2] {
+    [Vec3::new(3.0, 1.0, 0.3), Vec3::new(-3.0, 1.0, 0.3)]
+}
+
+/// The pass panics before the loop when `masses` has another length than `nodes`: rayon's
+/// `zip` would otherwise stop at the shorter slice without a word.
+#[test]
+#[ignore = "FS-112"]
+#[should_panic(expected = "contact_pass:")]
+fn masses_of_another_length_panic() {
+    let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
+    let _ = run(&two_nodes(), &masses(3), &[at_rest(&surface)]);
+}
+
+/// The pass panics before the loop when `forces` was made for another number of nodes.
+#[test]
+#[ignore = "FS-112"]
+#[should_panic(expected = "contact_pass:")]
+fn forces_for_another_node_count_panic() {
+    let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
+    let mut forces = ContactForces::new(3, 1);
+    let _ = contact_pass(
+        &two_nodes(),
+        &masses(2),
+        T0,
+        DT,
+        &[at_rest(&surface)],
+        &mut forces,
+    );
+}
+
+/// The pass panics before the loop when `forces` was made for another number of tools.
+#[test]
+#[ignore = "FS-112"]
+#[should_panic(expected = "contact_pass:")]
+fn forces_for_another_tool_count_panic() {
+    let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
+    let mut forces = ContactForces::new(2, 2);
+    let _ = contact_pass(
+        &two_nodes(),
+        &masses(2),
+        T0,
+        DT,
+        &[at_rest(&surface)],
+        &mut forces,
+    );
+}
+
+/// The pass panics before the loop when a tool's translation is not finite: every query
+/// would find nothing, and the run would go on without contact and without an error.
+#[test]
+#[ignore = "FS-112"]
+#[should_panic(expected = "contact_pass:")]
+fn a_translation_that_is_not_finite_panics() {
+    let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
+    let tools = [
+        at_rest(&surface),
+        ContactTool {
+            surface: &surface,
+            translation: Vec3::new(0.0, f64::NAN, 0.0),
+        },
+    ];
+    let _ = run(&two_nodes(), &masses(2), &tools);
+}
+
+/// The pass panics before the loop when `t0` is not positive: the query radius 0 would find
+/// nothing.
+#[test]
+#[ignore = "FS-112"]
+#[should_panic(expected = "contact_pass:")]
+fn a_thickness_of_zero_panics() {
+    let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
+    let mut forces = ContactForces::new(2, 1);
+    let _ = contact_pass(
+        &two_nodes(),
+        &masses(2),
+        0.0,
+        DT,
+        &[at_rest(&surface)],
+        &mut forces,
     );
 }
