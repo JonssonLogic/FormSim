@@ -1,10 +1,10 @@
 ---
 id: FS-106
 title: 'Explicit v0: the time loop with prescribed tools, contact, energies and output'
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-13T18:08:07Z'
-updated_date: '2026-12-24T22:12:22Z'
+updated_date: '2026-12-24T22:58:59Z'
 labels:
   - tier-a
   - lane-explicit

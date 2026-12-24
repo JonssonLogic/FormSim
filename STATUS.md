@@ -22,7 +22,9 @@ No task is blocked.
 
 ## Ready queue
 
-No task is ready.
+| Task | Title | Tier | Lane |
+|---|---|---|---|
+| FS-106 | Explicit v0: the time loop with prescribed tools, contact, energies and output | A | explicit |
 
 ## Milestone progress
 
