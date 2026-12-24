@@ -108,11 +108,23 @@ second. Both the velocity and the acceleration are continuous, and the accelerat
 at the start and at the end of each ramp. The pieces join exactly: s(tr) = V tr/2 and
 s(T − tr) = S − V tr/2.
 
+**The case tr = 0** (no ramps, which ADR-0009 allows) has T = S/V and is evaluated with its own
+formula, not with the ramp formulas and a small tr: those are 0/0 at tr = 0. Their limit as
+tr → 0 is a stroke at constant speed:
+
+```text
+0 ≤ t ≤ T = S/V:       s(t) = V t
+t ≥ T:                 s(t) = S
+```
+
+The velocity jumps to V at t = 0 and to 0 at T: s′(t) = V for 0 ≤ t < T and 0 for t ≥ T.
+
 - **Evaluate s(t) directly** at each step; never integrate the tool's velocity, which would
   drift.
 - **Speeds** of 2 to 5 m/s (2000 to 5000 mm/s) are usual for forming with explicit
   dynamics: fast enough to keep the run short, slow enough that inertia stays small. The
-  project sets S, V and tr; their defaults go into SPEC.md with the project schema (FS-101).
+  project sets S, V and tr; the defaults are V = 2000 mm/s and tr = 1 ms
+  ([SPEC.md, Defaults](../../SPEC.md#defaults)).
 
 ## Contact in M1
 
