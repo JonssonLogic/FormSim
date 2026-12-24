@@ -8,5 +8,14 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+bytemuck.workspace = true
+wgpu.workspace = true
+
+[dev-dependencies]
+# FS-109 moves pollster to [dependencies] when render_to_image uses it; until then cargo would
+# warn that it is unused.
+pollster.workspace = true
+
 [lints]
 workspace = true
