@@ -320,16 +320,57 @@ fn too_many_nodes_are_refused_before_allocating() {
 
 /// mesh.md, "Circle": for m = M the blend (1 − t)·Sp + t·Cp has t = 1, so the outer ring lies
 /// exactly on the circle points Cp, bit for bit, and not only within round-off.
+///
+/// The expected points write φ = −π/4 + (p·π)/(2N) with the operations in that order, as
+/// mesh.md writes it. That fixes the bits of φ for this test. Another order of the same
+/// operations, such as hoisting π/(2N), can change the last bit and still be correct; this
+/// comparison would then fail an implementation that is right to round-off. So it pins
+/// mesh.md's formula, not a constraint of the specification. What it does catch: a blend t
+/// computed as m·(1/M), checked by `outer_ring_is_exact_at_49_radial_divisions`.
+fn check_outer_ring_on_circle_points(radius: f64, h: f64, n: usize, m_max: usize) {
+    let mesh = circle(radius).mesh(Z0, h).expect("a valid circle");
+    assert_eq!(
+        circle(radius).divisions(h),
+        Ok((n, m_max)),
+        "R {radius}, h {h}"
+    );
+    for p in 0..4 * n {
+        let phi = -PI / 4.0 + p as f64 * PI / (2.0 * n as f64);
+        let x = mesh.nodes[ring_node_id(n, m_max, p)];
+        let what = format!("R {radius}, h {h}: outer ring node {p}");
+        assert_bits(x.x, CENTRE[0] + radius * phi.cos(), &format!("{what}: x"));
+        assert_bits(x.y, CENTRE[1] + radius * phi.sin(), &format!("{what}: y"));
+    }
+}
+
 #[test]
 fn outer_ring_is_exactly_on_the_circle_points() {
     for (radius, h, n, m_max, ..) in CASES {
-        let mesh = circle(radius).mesh(Z0, h).expect("a valid circle");
-        for p in 0..4 * n {
-            let phi = -PI / 4.0 + p as f64 * PI / (2.0 * n as f64);
-            let x = mesh.nodes[ring_node_id(n, m_max, p)];
-            let what = format!("R {radius}, h {h}: outer ring node {p}");
-            assert_bits(x.x, CENTRE[0] + radius * phi.cos(), &format!("{what}: x"));
-            assert_bits(x.y, CENTRE[1] + radius * phi.sin(), &format!("{what}: y"));
-        }
+        check_outer_ring_on_circle_points(radius, h, n, m_max);
     }
+}
+
+/// Criterion 4 at M = 49, where 1/49 is inexact and 49·(1/49) = 0.9999999999999999. A
+/// hoisted reciprocal, t = m·(1/M), would put every outer-ring node 1 ulp off Cp. R 98, h 1
+/// gives N = 126 (125.97 rounds to 126) and M = 49 (the quotient is 49 exactly), so 127² +
+/// 4·126·49 = 40825 nodes.
+#[test]
+fn outer_ring_is_exact_at_49_radial_divisions() {
+    let premise = 49.0_f64 * (1.0 / 49.0);
+    assert_ne!(premise.to_bits(), 1.0_f64.to_bits(), "the premise");
+    check_outer_ring_on_circle_points(98.0, 1.0, 126, 49);
+    let mesh = circle(98.0).mesh(Z0, 1.0).expect("a valid circle");
+    assert_eq!(mesh.nodes.len(), 40825);
+}
+
+/// Criterion 3, the rounding of M (mesh.md, "Pitfalls": "not `ceil`"). (R − s)/h = 6/2.5 = 2.4
+/// rounds to 2, where ceil gives 3. N is 6 too: (2s + πR/2)/(2h) = 6.17 rounds to 6. The
+/// counts are 7² + 4·6·2 = 97 nodes and 6² + 4·6·2 = 84 elements.
+#[test]
+fn m_rounds_rather_than_takes_the_ceiling() {
+    let shape = circle(12.0);
+    assert_eq!(shape.divisions(2.5), Ok((6, 2)));
+    let mesh = shape.mesh(Z0, 2.5).expect("a valid circle");
+    assert_eq!(mesh.nodes.len(), 97);
+    assert_eq!(mesh.elements.len(), 84);
 }

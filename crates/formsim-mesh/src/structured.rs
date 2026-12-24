@@ -21,7 +21,8 @@ fn check_size(value: f64, size: Size) -> Result<(), MeshError> {
 }
 
 /// Refuses a node count above 2³², which the u32 IDs cannot number. `nodes` is computed in f64
-/// before anything is allocated; an infinite count saturates to u64::MAX.
+/// before anything is allocated. The count goes into `TooManyNodes` with `as u64`, which
+/// saturates: exact below 2⁵³, and u64::MAX for a count that is infinite or 2⁶⁴ or more.
 fn check_node_count(nodes: f64) -> Result<(), MeshError> {
     if nodes > MAX_NODES {
         Err(MeshError::TooManyNodes {
@@ -33,14 +34,14 @@ fn check_node_count(nodes: f64) -> Result<(), MeshError> {
 }
 
 /// The ID of the node at `index`. Only called for meshes that [`check_node_count`] has
-/// accepted, so the index fits a u32.
+/// accepted, so every index is below 2³².
 fn node_id(index: usize) -> NodeId {
-    NodeId::new(index as u32)
+    NodeId::try_from_index(index).expect("check_node_count keeps every node index below 2^32")
 }
 
 /// The tensor-product grid of the nodes at the coordinates `xs` × `ys`, in the plane z = z0,
-/// with the square elements of the rectangle numbering (mesh.md, "Rectangle"). `xs` and `ys`
-/// have nx + 1 and ny + 1 entries, nx, ny >= 1.
+/// with the elements and numbering of mesh.md, "Rectangle". `xs` and `ys` have nx + 1 and
+/// ny + 1 entries, nx, ny >= 1.
 fn grid(xs: &[f64], ys: &[f64], z0: f64) -> QuadMesh {
     let (nx, ny) = (xs.len() - 1, ys.len() - 1);
     let mut nodes = Vec::with_capacity(xs.len() * ys.len());
@@ -257,6 +258,10 @@ impl Circle {
         let ys: Vec<f64> = (0..=n).map(|j| centre.y + offset(j)).collect();
         // The inner square, with the IDs of the rectangle's numbering.
         let mut mesh = grid(&xs, &ys, z0);
+        // The rings add 4NM nodes and 4NM elements: reserve them now, so that the mesh is
+        // allocated once.
+        mesh.nodes.reserve_exact(four_n * big_m);
+        mesh.elements.reserve_exact(four_n * big_m);
 
         // Ring position p = bN + k: its square point (i, j), counterclockwise from the corner
         // at −45°, the k-th node along side b (mesh.md, "Circle").

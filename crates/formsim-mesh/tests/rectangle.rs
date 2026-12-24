@@ -102,6 +102,21 @@ fn the_last_node_lies_exactly_at_x0_plus_w() {
     }
 }
 
+/// Criterion 2 at nx = 49, where 1/49 is inexact and 49·(1/49) = 0.9999999999999999. A
+/// hoisted reciprocal, x0 + W·(i·(1/nx)), puts the last node 1 ulp short of x0 + W. W 4.9 with
+/// h 0.1 gives nx = 49 and ny = 1; nodes 49 and 99 are the right-hand corners.
+#[test]
+fn the_last_node_is_exact_at_49_divisions() {
+    let premise = 49.0_f64 * (1.0 / 49.0);
+    assert_ne!(premise.to_bits(), 1.0_f64.to_bits(), "the premise");
+    let shape = rectangle(0.0, 0.0, 4.9, 0.1);
+    assert_eq!(shape.divisions(0.1), Ok((49, 1)));
+    let mesh = shape.mesh(0.0, 0.1).expect("a valid rectangle");
+    for id in [49, 99] {
+        assert_bits(mesh.nodes[id].x, 4.9, &format!("node {id}"));
+    }
+}
+
 /// Criterion 7: every element of a rectangle has angles of 90° and Jacobian ratio 1 within
 /// 1e-12, and the aspect ratio max(W/nx, H/ny)/min(W/nx, H/ny) within 1e-12 relative
 /// (mesh.md, "Reference values"); its size ratio is the mean of the two sides over h, its
@@ -289,7 +304,7 @@ fn boundary_ignores_unnamed_nodes() {
     assert_eq!(mesh.boundary_nodes(), all, "the 2 × 1 grid");
     mesh.nodes.push(Vec3::new(9.0, 9.0, 0.0));
     assert_eq!(mesh.boundary_nodes(), all, "a node no element names");
-    // Only element 0 is left: its edges are all owned by it, and nodes 2 and 5 are unnamed.
+    // Only element 0 is left: its edges are all owned by it, and nodes 2, 5 and 6 are unnamed.
     mesh.elements.truncate(1);
     assert_eq!(
         mesh.boundary_nodes(),
