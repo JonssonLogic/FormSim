@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-23T07:11:49Z'
+updated_date: '2026-12-24T22:11:07Z'
 labels:
   - tier-b
   - lane-results
@@ -37,3 +38,9 @@ Possibly later, in a new format version: compressed records (for example LZ4, a 
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-263's review (#27): the doc comment of ResultsError (crates/formsim-results/src/error.rs, about lines 12 to 14) cites ARCHITECTURE.md's Error handling for the shared I/O errors, which that section does not say. Fix the citation or add the point to ARCHITECTURE.md.
+<!-- SECTION:NOTES:END -->

@@ -4,7 +4,7 @@ title: 'formsim-api facade v0: open and validate projects, mesh, run, open resul
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:17Z'
-updated_date: '2026-12-23T22:52:49Z'
+updated_date: '2026-12-24T22:11:04Z'
 labels:
   - tier-a
   - lane-api
@@ -97,4 +97,6 @@ From FS-107's scaffold (#12): GeomError names edges and vertices by VertexId, nu
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-105 (#20, merged as 6b70d15; reference values #19, 2b68d15): validate the density, t0 and Δt that reach the element (formsim-model's validate already checks ρ > 0 and t0 > 0), and report an element whose Δte at x0 is not finite and positive.
 
 2026-12-23 · Opus 5.5 (orchestrator) · Owner decision: the error enums of the workspace's crates are not #[non_exhaustive]. FS-263 removes the attribute from CoreError, ElementError, GeomError, MaterialError and ResultsError; MeshError (FS-103), ContactError (FS-112) and RenderError (FS-109) are written without it. Map every variant with an exhaustive match and no wildcard arm, so that a new variant stops formsim-api from compiling until it has a message ID. New dependency: FS-263.
+
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-263 (#27, merged as be7aca5) and its review: the error enums of the internal crates are no longer #[non_exhaustive] (ARCHITECTURE.md, Error handling). Map each of them with a match that has no wildcard arm, including the CoreError, ElementError, MaterialError and ContactError that FS-106's run failures carry, so that criterion 2's test covers them too; enable clippy's wildcard_enum_match_arm and match_wildcard_for_single_variants in formsim-api to enforce it. ADR-0011 should also say whether formsim-api's own error types follow the rule, and how the facade matches formsim-results' FileEnd, which keeps #[non_exhaustive] and so needs a wildcard arm.
 <!-- SECTION:NOTES:END -->

@@ -1,11 +1,11 @@
 ---
 id: FS-263
 title: 'Error enums without #[non_exhaustive]'
-status: Review
+status: Done
 assignee:
   - '@implementer-c'
 created_date: '2026-12-23T22:52:41Z'
-updated_date: '2026-12-24T21:53:00Z'
+updated_date: '2026-12-24T22:11:08Z'
 labels:
   - tier-c
   - lane-core
@@ -40,18 +40,18 @@ The owner's decision of 2026-12-23: the error enums of the workspace's crates ar
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 CoreError, ElementError, GeomError, MaterialError and ResultsError are not #[non_exhaustive]; DType, FileEnd and the reader's view structs still are
-- [ ] #2 ARCHITECTURE.md's Error handling says that the error enums of the workspace's crates are not #[non_exhaustive], and why: the facade maps every variant with an exhaustive match (FS-111)
-- [ ] #3 cargo xtask check passes
+- [x] #1 CoreError, ElementError, GeomError, MaterialError and ResultsError are not #[non_exhaustive]; DType, FileEnd and the reader's view structs still are
+- [x] #2 ARCHITECTURE.md's Error handling says that the error enums of the workspace's crates are not #[non_exhaustive], and why: the facade maps every variant with an exhaustive match (FS-111)
+- [x] #3 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -63,3 +63,9 @@ The owner's decision of 2026-12-23: the error enums of the workspace's crates ar
 
 2026-12-24 · Haiku 5.5 (implementer-c) · Removed `#[non_exhaustive]` from CoreError, ElementError, GeomError, MaterialError and ResultsError, each with a doc paragraph, and added the ARCHITECTURE.md Error handling bullet · all 5 check steps pass; DType, FileEnd and the reader and writer view structs keep the attribute · follow-up: none new; FS-111 is the first match that depends on the change · none · `cargo xtask check`
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as be7aca5 (#27). The five error enums of the internal crates drop #[non_exhaustive]; ARCHITECTURE.md requires a wildcard-free match in the facade and the app.
+<!-- SECTION:FINAL_SUMMARY:END -->

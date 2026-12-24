@@ -4,7 +4,7 @@ title: 'App v0: a results viewer with the thinning fringe and animation'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-24T21:06:57Z'
+updated_date: '2026-12-24T22:11:05Z'
 labels:
   - tier-b
   - lane-results
@@ -80,4 +80,6 @@ The first version of `formsim-app`, the eframe desktop app, as a results viewer:
 - Draw with eframe's one device, which is safe on WARP. Export images through Renderer on that device too, not through render_to_image, whose lock covers only its own devices.
 - Keep zoom within a finite range: zoom can drive the distance to 0 or to infinity after about a thousand wheel steps, and the view then stays blank (here or in FS-401).
 - For animation, set_shell uploads the topology again for every state; a set_state(positions, values) that writes into the existing buffers can come here or in FS-401.
+
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-263 (#27, merged as be7aca5): the app maps RenderError to message IDs with a match that has no wildcard arm (ARCHITECTURE.md, Error handling); enable clippy's wildcard_enum_match_arm and match_wildcard_for_single_variants in the app crate to enforce it.
 <!-- SECTION:NOTES:END -->
