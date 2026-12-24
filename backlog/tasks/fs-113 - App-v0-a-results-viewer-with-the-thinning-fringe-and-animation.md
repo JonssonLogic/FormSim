@@ -4,7 +4,7 @@ title: 'App v0: a results viewer with the thinning fringe and animation'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-24T07:40:15Z'
+updated_date: '2026-12-24T21:06:57Z'
 labels:
   - tier-b
   - lane-results
@@ -72,4 +72,12 @@ The first version of `formsim-app`, the eframe desktop app, as a results viewer:
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-102 (#18, merged as ad9c8d4; ADR-0010 accepted): compute derived variables with StateView::mesh (the state's own epoch). Show a note that the run did not finish when Results::end() is FileEnd::Cut, that the file is damaged when it is FileEnd::Damaged (its run may have finished), and that the file was changed after FormSim closed it when it is Closed with ignored_bytes() > 0. The content errors of Results::open(path) name no file: add the path to the message.
 
 2026-12-24 · Opus 5.5 (orchestrator) · Owner decision: the viewer refuses a state whose positions or values are not finite (criterion 7), rather than colouring such values: they mean a bug or a damaged file, since the solver stops on a non-finite acceleration. The renderer keeps its documented rule for NaN, which the app then never reaches. FS-109's review has more points for this task; they are added when FS-109's scaffold merges.
+
+2026-12-24 · Opus 5.5 (orchestrator) · From FS-109's scaffold (#23, merged as bd42de1) and its review, for this task's scaffold:
+- Renderer::set_shell, set_tools and prepare return Result<(), RenderError>. Show TooLarge, OutOfMemory and InvalidSize as dialogs with message IDs; after an error the previous scene stays, and render panics until a prepare succeeds.
+- egui-wgpu 0.38's register_native_texture requires Rgba8Unorm, so the app gives Renderer::new that format: the renderer's non-sRGB path, which its tests cover.
+- Guard against a viewport with a side of 0, and against an empty scene, whose bounds are infinite, before Camera::fit and prepare: both panic.
+- Draw with eframe's one device, which is safe on WARP. Export images through Renderer on that device too, not through render_to_image, whose lock covers only its own devices.
+- Keep zoom within a finite range: zoom can drive the distance to 0 or to infinity after about a thousand wheel steps, and the view then stays blank (here or in FS-401).
+- For animation, set_shell uploads the topology again for every state; a set_state(positions, values) that writes into the existing buffers can come here or in FS-401.
 <!-- SECTION:NOTES:END -->
