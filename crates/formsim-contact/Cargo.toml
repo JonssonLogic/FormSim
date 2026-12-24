@@ -14,5 +14,12 @@ formsim-geom = { path = "../formsim-geom" }
 rayon.workspace = true
 thiserror.workspace = true
 
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "pass"
+harness = false
+
 [lints]
 workspace = true

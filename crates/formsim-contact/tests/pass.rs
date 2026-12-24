@@ -16,7 +16,6 @@ use formsim_core::testing::{SplitMix64, THREAD_COUNTS};
 /// k = 0.1 m/Δt² = 11111.1111111111 N/mm (explicit.md, "Reference values"). The tool's total
 /// is the same vector. A node of twice the mass at twice the depth gets four times the force.
 #[test]
-#[ignore = "FS-112"]
 fn a_node_in_contact_gets_the_penalty_force() {
     assert_rel(K, 11111.1111111111, 1e-14, "k from explicit.md");
     let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
@@ -66,7 +65,6 @@ fn a_node_in_contact_gets_the_penalty_force() {
 /// than t0 from the tool, on either side of the surface: a node more than t0 behind it goes
 /// unseen. Without contact, every force is the zero vector, +0.0 in each component.
 #[test]
-#[ignore = "FS-112"]
 fn open_and_distant_nodes_get_no_force() {
     let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
     let tools = [at_rest(&surface)];
@@ -95,7 +93,6 @@ fn open_and_distant_nodes_get_no_force() {
 /// since the query's radius is inclusive. A node on the surface, d = 0, is not one: it gets
 /// the force of g = −t0/2.
 #[test]
-#[ignore = "FS-112"]
 fn a_node_behind_the_surface_is_a_crossing() {
     let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
     let tools = [at_rest(&surface)];
@@ -134,7 +131,6 @@ fn a_node_behind_the_surface_is_a_crossing() {
 /// stops at the first crossing any thread finds names another node in almost every run. A
 /// node that crosses two tools names the first in tool order.
 #[test]
-#[ignore = "FS-112"]
 fn the_lowest_crossing_node_is_named_for_any_thread_count() {
     let surface = plate(-10.0, -10.0, 20.0, 4, 0.0, true);
     let tools = [at_rest(&surface)];
@@ -185,7 +181,6 @@ fn the_lowest_crossing_node_is_named_for_any_thread_count() {
 /// A node whose position is not finite is an error, checked before any query. The lowest
 /// failing node is named, whatever its failure.
 #[test]
-#[ignore = "FS-112"]
 fn a_position_that_is_not_finite_is_an_error() {
     let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
     let tools = [at_rest(&surface)];
@@ -223,7 +218,6 @@ fn a_position_that_is_not_finite_is_an_error() {
 /// boundary rule comes first. At the same height over an interior edge, or over the face
 /// near the boundary, a node gets the force of g = −0.2.
 #[test]
-#[ignore = "FS-112"]
 fn the_open_boundary_gives_no_contact() {
     let surface = plate(0.0, 0.0, 10.0, 2, 0.0, true);
     let tools = [at_rest(&surface)];
@@ -257,7 +251,6 @@ fn the_open_boundary_gives_no_contact() {
 /// (0.3, 5, 0.1) is √0.1 from the edge, but has the same d = 0.2√2 as (0.2, 5, 0.2) on the
 /// bisector. Over a face, away from the edge, the face normal holds.
 #[test]
-#[ignore = "FS-112"]
 fn a_node_at_a_convex_edge_gets_the_edge_normal() {
     let surface = roof();
     let tools = [at_rest(&surface)];
@@ -289,7 +282,6 @@ fn a_node_at_a_convex_edge_gets_the_edge_normal() {
 /// 500 nodes around a sphere of radius 10 translated by d = (1.5, −2.25, 3.0), between 10 and
 /// 10.6 from its centre.
 #[test]
-#[ignore = "FS-112"]
 fn a_translated_tool_gives_the_forces_of_translated_nodes() {
     let surface = sphere(Vec3::zeros(), 10.0, 12, 24);
     let d = Vec3::new(1.5, -2.25, 3.0);
@@ -329,7 +321,6 @@ fn a_translated_tool_gives_the_forces_of_translated_nodes() {
 /// each tool's total is its own force on the node. Plates at z = 0 (facing +Z) and z = 0.9
 /// (facing −Z): at z = 0.42 the gaps are −0.08 and −0.02.
 #[test]
-#[ignore = "FS-112"]
 fn a_pinched_node_gets_both_forces() {
     let below = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
     let above = plate(-10.0, -10.0, 20.0, 2, 0.9, false);
@@ -365,7 +356,6 @@ fn a_pinched_node_gets_both_forces() {
 /// plates, about 375 of them touching all three; the test checks that it is not vacuous: the
 /// reverse tool order and a plain sum over the nodes change some bits.
 #[test]
-#[ignore = "FS-112"]
 fn the_totals_add_in_tool_order_and_node_order() {
     let plates = [
         plate(-10.0, -10.0, 20.0, 2, 0.0, true),
@@ -427,7 +417,6 @@ fn the_totals_add_in_tool_order_and_node_order() {
 /// The pass overwrites every result: a second pass into the same forces gives what a pass into
 /// fresh forces gives, also where a contact of the first pass has opened.
 #[test]
-#[ignore = "FS-112"]
 fn a_second_pass_overwrites_the_first() {
     let below = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
     let above = plate(-10.0, -10.0, 20.0, 2, 0.9, false);
@@ -472,7 +461,6 @@ fn a_second_pass_overwrites_the_first() {
 /// a chunk size of 0, so a pass that splits the per-tool forces by the tool count needs a
 /// case of its own here.)
 #[test]
-#[ignore = "FS-112"]
 fn a_pass_without_tools_gives_zero_forces() {
     let nodes = [Vec3::new(3.0, 1.0, 0.3), Vec3::new(-2.0, 4.0, -1.0)];
     let forces = run(&nodes, &masses(2), &[]).expect("no tools, no crossing");
@@ -489,7 +477,6 @@ fn a_pass_without_tools_gives_zero_forces() {
 
 /// A pass without nodes gives each tool the total +0.0, bit for bit.
 #[test]
-#[ignore = "FS-112"]
 fn a_pass_without_nodes_gives_zero_tool_totals() {
     let below = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
     let above = plate(-10.0, -10.0, 20.0, 2, 0.9, false);
@@ -509,7 +496,6 @@ fn two_nodes() -> [Vec3; 2] {
 /// The pass panics before the loop when `masses` has another length than `nodes`: rayon's
 /// `zip` would otherwise stop at the shorter slice without a word.
 #[test]
-#[ignore = "FS-112"]
 #[should_panic(expected = "contact_pass:")]
 fn masses_of_another_length_panic() {
     let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
@@ -518,7 +504,6 @@ fn masses_of_another_length_panic() {
 
 /// The pass panics before the loop when `forces` was made for another number of nodes.
 #[test]
-#[ignore = "FS-112"]
 #[should_panic(expected = "contact_pass:")]
 fn forces_for_another_node_count_panic() {
     let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
@@ -535,7 +520,6 @@ fn forces_for_another_node_count_panic() {
 
 /// The pass panics before the loop when `forces` was made for another number of tools.
 #[test]
-#[ignore = "FS-112"]
 #[should_panic(expected = "contact_pass:")]
 fn forces_for_another_tool_count_panic() {
     let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
@@ -553,7 +537,6 @@ fn forces_for_another_tool_count_panic() {
 /// The pass panics before the loop when a tool's translation is not finite: every query
 /// would find nothing, and the run would go on without contact and without an error.
 #[test]
-#[ignore = "FS-112"]
 #[should_panic(expected = "contact_pass:")]
 fn a_translation_that_is_not_finite_panics() {
     let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
@@ -570,7 +553,6 @@ fn a_translation_that_is_not_finite_panics() {
 /// The pass panics before the loop when `t0` is not positive: the query radius 0 would find
 /// nothing.
 #[test]
-#[ignore = "FS-112"]
 #[should_panic(expected = "contact_pass:")]
 fn a_thickness_of_zero_panics() {
     let surface = plate(-10.0, -10.0, 20.0, 2, 0.0, true);
