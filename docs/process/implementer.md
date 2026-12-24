@@ -86,10 +86,12 @@ It runs fmt, clippy with `-D warnings`, the tests, the docs and cargo-deny, and 
 With `-q`, a passing step prints one line and a failing step its output in full; run it
 without `-q` when you need all the output.
 With `-q`, each step's output is also written to `target/xtask-check/<step>-stdout.txt` and
-`target/xtask-check/<step>-stderr.txt` in the workspace root as it arrives. If a run times out
-or is interrupted, read those two files: the step that hung is the one after the last `--` line
-of the output, and its files hold its output up to that moment. The files of the steps that did
-not run may still hold an earlier run's output.
+`target/xtask-check/<step>-stderr.txt` in the workspace root as it arrives. The steps run in the
+order fmt, clippy, test, doc, deny, and `<step>` is that name. If a run times out or is
+interrupted, read those files before you run the check again: a new run overwrites them. The
+step that hung is the one after the last `--` line of the output, and its files hold its output
+up to that moment; with no `--` line, fmt hung. The files of the steps that did not run may still
+hold an earlier run's output.
 `cargo fmt --all` fixes formatting. Use the superpowers:verification-before-completion skill:
 claim only what you have seen pass.
 
