@@ -1,11 +1,11 @@
 ---
 id: FS-260
 title: 'Theory follow-ups from FS-101: the defaults in SPEC.md, and the ramp at tr = 0'
-status: In Progress
+status: Review
 assignee:
   - '@implementer-c'
 created_date: '2026-12-23T06:57:17Z'
-updated_date: '2026-12-24T21:35:59Z'
+updated_date: '2026-12-24T21:53:32Z'
 labels:
   - tier-c
   - lane-explicit
@@ -64,4 +64,6 @@ Follow-up from the review of FS-101 (#16), now that ADR-0009 is accepted and SPE
 2026-12-23 · Opus 5.5 (orchestrator) · Detailed with the changes to make. Ready without a scaffold: documentation only.
 
 2026-12-24 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-260-theory-defaults. Agent: implementer-c.
+
+2026-12-24 · Haiku 5.5 · Changed the stroke section of docs/theory/explicit.md (defaults V = 2000 mm/s, tr = 1 ms, pointer to SPEC.md#defaults; new paragraph for tr = 0 with its own formula) and the hourglass coefficients in docs/theory/shell.md (0.05 each, range 0 < r ≤ 0.1, pointer to SPEC.md#defaults); no code changed · all four criteria met; `cargo xtask check -q` passes · follow-up: FS-106 implements the tr = 0 case (the task's note on FS-106); no new task suggested · none · `cargo xtask check -q`; `cargo xtask deny-scan --file target/FS-260-pr-body.md`
 <!-- SECTION:NOTES:END -->
