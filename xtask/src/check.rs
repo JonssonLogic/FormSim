@@ -103,8 +103,8 @@ pub fn run(args: &[String]) -> Result {
 ///      `<status>` is [`Outcome::status`] as `Display` writes it: `exit code: 3` or
 ///      `exit code: 0xc0000005` on Windows, `exit status: 3` or `signal: 9 (SIGKILL)` on Unix,
 ///      which a text built from `ExitStatus::code` does not match;
-///    - a step without a status, which did not run because its program could not start or
-///      (FS-012) its log files could not be created: first the reason, its
+///    - a step without a status, whose program could not start, whose log files could not be
+///      created, or whose wait failed (the last case did start): first the reason, its
 ///      [`Outcome::output`], where the output of a step that ran would go; then
 ///      `-- <name>: FAILED (<t> s); it did not run: see the reason above\n` on `out`, with no fix
 ///      of its own, as nothing ran (the owner's decision of 2026-12-24).
@@ -221,8 +221,7 @@ enum Mode {
     /// Each step's output streams to the terminal as it runs: the default, and what CI uses.
     Stream,
     /// Each step's output is captured: a passing step shows as one line, and a failing step
-    /// with its output in full. From FS-012 on, the output also goes to the step's two log files
-    /// as it arrives.
+    /// with its output in full. The output also goes to the step's two log files as it arrives.
     Quiet,
 }
 
@@ -231,14 +230,16 @@ enum Mode {
 struct Outcome {
     /// Whether the step passed.
     passed: bool,
-    /// The step's exit status, or `None` when it did not run: its program could not be started,
-    /// or (FS-012) its log files could not be created. [`run_steps`] writes it on the FAILED
-    /// line; without it, the line says that the step did not run.
+    /// The step's exit status, or `None` when its status is unknown or it did not run: its program
+    /// could not be started, its log files could not be created, or the wait for it failed.
+    /// [`run_steps`] writes it on the FAILED line; without it, the line says that the step did not
+    /// run.
     status: Option<ExitStatus>,
     /// In [`Mode::Quiet`], the step's standard output followed by its standard error. Instead,
     /// the reason when the step did not run or its output could not be read back:
-    /// `could not start <program>: <error>` in both modes; in quiet mode from FS-012 on,
-    /// `could not create <path>: <error>` or `could not read <path>: <error>`. Otherwise empty.
+    /// `could not start <program>: <error>` in both modes; in quiet mode also
+    /// `could not create <path>: <error>`, `could not wait for <program>: <error>` or
+    /// `could not read <path>: <error>`. Otherwise empty.
     /// Each non-empty part ends with a newline: one is added where it is missing, and an empty
     /// part adds nothing. The caller of [`run_step`] or [`run_logged_step`] writes `output`
     /// before the FAILED line whenever the step failed, in both modes.
@@ -328,8 +329,9 @@ fn run_step(command: &mut Command, mode: Mode) -> Outcome {
 ///   `None`, so the step's FAILED line says that it did not run. `command` does not start.
 /// - The program cannot start: `could not start <program>: <error>\n` and `None`, as in
 ///   [`run_step`]. Its two files stay, empty.
-/// - The wait for the exited program fails: `could not wait for <program>: <error>\n` and `None`,
-///   as its status is not known.
+/// - The wait for the program fails: `could not wait for <program>: <error>\n` and `None`. Its
+///   status is unknown, so the FAILED line says that the step did not run, although it started.
+///   Its output stays in its two files and is not read back.
 /// - A file cannot be read back: `could not read <path>: <error>\n`, for the first such file
 ///   only, the standard-output file before the standard-error file. The step ran, so `status`
 ///   is its exit status, and `passed` is false even when it exited with 0: its FAILED line gives
@@ -372,7 +374,8 @@ fn run_logged_step(command: &mut Command, logs: &Path, step: &str) -> Outcome {
     };
     // Drop the parent's copies of the files, so that only the child holds them.
     command.stdout(Stdio::null()).stderr(Stdio::null());
-    // The step started, so a failed wait is not "did not run"; its status is unknown.
+    // The step started, but a failed wait leaves its status unknown: `None`, so its FAILED line
+    // says that it did not run until FS-268 gives this case a line of its own.
     let status = match child.wait() {
         Ok(status) => status,
         Err(e) => {
@@ -1571,6 +1574,10 @@ mod tests {
             ran.result,
             Err("xtask check failed in: first, second".to_string())
         );
+        assert!(
+            !logs.join("first-stderr.txt").exists(),
+            "the first step went on to its standard-error file"
+        );
         assert!(!folder.join("first-ran.txt").exists(), "the first step ran");
         assert!(
             !folder.join("second-ran.txt").exists(),
@@ -1692,9 +1699,12 @@ mod tests {
         // The operating system's reason varies, so a `could not read` line is compared up to it.
         let lines: Vec<&str> = ran.out.split_inclusive('\n').collect();
         assert_eq!(lines.len(), 4, "{}", ran.out);
+        // The operating system's reason ends each line, as `io::Error` writes it.
+        let os_reason = Regex::new(r"\(os error \d+\)\n$").expect("a valid pattern");
         for (line, file) in [(lines[0], "gone-stdout.txt"), (lines[2], "lost-stderr.txt")] {
             let start = format!("could not read {}: ", logs.join(file).display());
             assert!(line.starts_with(&start), "{line:?} lacks {start:?}");
+            assert!(os_reason.is_match(line), "{line:?} lacks the reason");
         }
         assert_eq!(
             lines[1],
