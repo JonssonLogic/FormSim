@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:51Z'
-updated_date: '2026-12-13T18:10:01Z'
+updated_date: '2026-12-25T09:29:40Z'
 labels:
   - tier-a
   - lane-explicit
@@ -57,3 +57,9 @@ Contact as ADR-0008 describes it, replacing M1's simplifications (FS-112): the g
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-25 · Opus 5.5 (orchestrator) · From FS-111 (#36, merged as 8505258; ADR-0011 accepted): formsim-api re-exports formsim-explicit's Energies (ADR-0011, point 6), so the contact damping and sliding energies that this task adds to it are a change to the facade's contract, though this task says 'Contracts: none'. When detailing: name the change and give the task the contract label, or first make Energies, QualityReport and Extremes #[non_exhaustive] in their crates (itself a contract change, smaller).
+<!-- SECTION:NOTES:END -->

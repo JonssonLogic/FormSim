@@ -4,7 +4,7 @@ title: The solver refuses a run that does not fit in memory, instead of aborting
 status: To Do
 assignee: []
 created_date: '2026-12-25T02:20:37Z'
-updated_date: '2026-12-25T09:14:35Z'
+updated_date: '2026-12-25T09:29:43Z'
 labels:
   - tier-b
   - lane-explicit
@@ -52,4 +52,6 @@ FS-106's solver allocates its per-node, per-element and per-point arrays infalli
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-25 · Opus 5.5 (orchestrator) · From FS-111's review (#36) and the owner's answer of 2026-12-25: the project schema has no upper bound on output_states, and a huge value runs out of memory in a run. No schema bound: under the owner's rule of 2026-12-24 this task's reservations cover the states and histories too (the writer's buffers and the output schedule), with the same error, cause and fix.
+
+2026-12-25 · Opus 5.5 (orchestrator) · From FS-111 (#36, merged as 8505258; ADR-0011 accepted): the facade's prepare_run also collects the output times (34 GB for output_states = 4294967295, which formsim-model accepts), so this task's fallible reservations reach into crates/formsim-api/src/run.rs too, with a diagnostic from the string table.
 <!-- SECTION:NOTES:END -->

@@ -1,11 +1,11 @@
 ---
 id: FS-111
 title: 'formsim-api facade v0: open and validate projects, mesh, run, open results'
-status: Review
+status: Done
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:17Z'
-updated_date: '2026-12-25T09:13:50Z'
+updated_date: '2026-12-25T09:29:57Z'
 labels:
   - tier-a
   - lane-api
@@ -64,26 +64,26 @@ let results = Results::open(run.forming_results())?;             // memory-mappe
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Project::open and validate() on FS-111's own fixture project (a project file and its STL files, which the tests write into a temporary folder) give no diagnostics; a missing STL file and an STL file that does not parse give one diagnostic each; projects holding as many FS-101 problems as can coexist (one value per field), together covering every FS-101 rule, give one diagnostic per problem, each with a message ID, a cause and a fix, in document order
-- [ ] #2 Every diagnostic that FS-101's problem kinds, FS-107's import errors, FS-103's MeshError, FS-102's ResultsError and FS-106's run failures can produce has a message ID in the API section of the string table, and every ID in that section is used; a test enumerates both
-- [ ] #3 mesh() on the fixture project gives the element and node counts, the quality report and the time-step estimate (the project's time-step factor times the smallest Δte) that FS-103's and FS-105's functions give when called directly, exactly
-- [ ] #4 run() on a small project runs to the end and writes runs/<timestamp>/forming.fsres, which Results::open reads with every state; runs in pools of 1 and 4 threads give byte-identical files
-- [ ] #5 Returning Cancel from the progress callback ends the run after the current step; the results written so far open with Results::open
-- [ ] #6 A solver failure (an inverted element in a test project) comes back as a diagnostic naming the element and the step, and the results written before it stay readable
-- [ ] #7 Two runs of the same project in the same second get two different run folders; no run overwrites another
-- [ ] #8 ADR-0011 (Needs owner: yes) records the API and the options weighed; every public item has a doc comment
-- [ ] #9 cargo xtask check passes
+- [x] #1 Project::open and validate() on FS-111's own fixture project (a project file and its STL files, which the tests write into a temporary folder) give no diagnostics; a missing STL file and an STL file that does not parse give one diagnostic each; projects holding as many FS-101 problems as can coexist (one value per field), together covering every FS-101 rule, give one diagnostic per problem, each with a message ID, a cause and a fix, in document order
+- [x] #2 Every diagnostic that FS-101's problem kinds, FS-107's import errors, FS-103's MeshError, FS-102's ResultsError and FS-106's run failures can produce has a message ID in the API section of the string table, and every ID in that section is used; a test enumerates both
+- [x] #3 mesh() on the fixture project gives the element and node counts, the quality report and the time-step estimate (the project's time-step factor times the smallest Δte) that FS-103's and FS-105's functions give when called directly, exactly
+- [x] #4 run() on a small project runs to the end and writes runs/<timestamp>/forming.fsres, which Results::open reads with every state; runs in pools of 1 and 4 threads give byte-identical files
+- [x] #5 Returning Cancel from the progress callback ends the run after the current step; the results written so far open with Results::open
+- [x] #6 A solver failure (an inverted element in a test project) comes back as a diagnostic naming the element and the step, and the results written before it stay readable
+- [x] #7 Two runs of the same project in the same second get two different run folders; no run overwrites another
+- [x] #8 ADR-0011 (Needs owner: yes) records the API and the options weighed; every public item has a doc comment
+- [x] #9 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
-- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
-- [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+- [x] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -110,4 +110,12 @@ From FS-107's scaffold (#12): GeomError names edges and vertices by VertexId, nu
 2026-12-25 · Opus 5.5 (orchestrator) · Owner decisions on ADR-0011's seven points (in the session; also a comment on #36): point 2, a density above 1e-6 t/mm³ is an error, not a warning; point 3, '..' in an STL path is refused, like absolute paths and backslashes; points 1, 4, 5, 6 and 7 accepted as written. The owner approved ADR-0011 with these answers: merge after an approving review, unless the review changes the API beyond them. Round 1 (head 47cf433): changes requested. Must fix: (1) the project's warnings never reach a run (prepare_run and run complete with empty diagnostics); (2) criterion 3's test cannot catch the largest Δte instead of the smallest, or the default factor instead of the project's (16 equal squares, factor 0.9); (3) criterion 4's test passes when a run ignores its own pool. Ten Should fix points. The implementer takes round 1's points and the owner's decisions in one fix round.
 
 2026-12-25 · Opus 5.5 (orchestrator) · Round 2 (head 721b80e): approve, with three Should fix points in ADR-0011's text: the Approval section to record the owner's second answer, the sentence on a failed run's folder and file, and the STL path options to weigh the empty-path rule. Owner's second answer (in the session; also on #36): the round's API changes accepted (PreparedRun::warnings, the warnings first in Run::diagnostics, Entry #[non_exhaustive], an empty STL path an error, the string table's changes) and option 1 of the three new questions (clients' own messages, warnings in a run, a panic in the progress callback). The implementer fixes the three ADR points; a scoped round 3 checks them before the merge.
+
+2026-12-25 · Opus 5.5 (orchestrator) · Round 3 (head 665faef, the ADR text only): approve. The owner's approval of ADR-0011 is in two answers (in the session, and as comments on #36): a density above 1e-6 t/mm³ and '..' in an STL path are errors, the other points as written; then round 1's API changes and option 1 of the three new questions. Merged as 8505258. Filed FS-274 (formsim-explicit: warnings in the error, one solver start, penetration groups), FS-275 (STL import diagnostics: positions in mm, the import report as warnings) and FS-276 (formsim-api: a non-UTF-8 file's position, material failures in the log); notes on FS-108, FS-113, FS-224 and FS-270. FS-108's and FS-113's scaffolds can now be written.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as 8505258 (#36), with ADR-0011 accepted by the owner. formsim-api v0: projects, validation with message IDs, the mesh preview, runs in their own pool with progress and cancel, results with nodal thinning, and the string table.
+<!-- SECTION:FINAL_SUMMARY:END -->
