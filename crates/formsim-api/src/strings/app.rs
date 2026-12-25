@@ -37,7 +37,7 @@ section! {
     LOAD_THREAD = "app.load.thread",
         "cannot start the thread that opens {file}: {error}",
         fix: "close other programs, then open the file again";
-    VIEW_EMPTY = "app.view.empty", "Open a results file with File → Open";
+    VIEW_EMPTY = "app.view.empty", "Open a results file from the File menu";
     VIEW_NOT_DRAWN = "app.view.not_drawn",
         "This state is not drawn: a position or a value in it is not finite";
     VIEW_FIT = "app.view.fit", "Fit the view";
