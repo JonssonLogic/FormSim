@@ -5,7 +5,7 @@ status: To Do
 assignee:
   - '@orchestrator'
 created_date: '2026-12-12T12:57:20Z'
-updated_date: '2026-12-24T07:18:03Z'
+updated_date: '2026-12-25T00:47:36Z'
 labels:
   - lane-process
 dependencies: []
@@ -48,4 +48,6 @@ Follow-ups from the review of FS-015 (#8, round 1 verdict), and one from FS-014.
 2026-12-22 · Opus 5.5 (orchestrator) · From FS-104's escalation (#13): implementer.md does not say whether a higher tier that takes over a branch rewrites the pull-request body (Plan, Handoff) or only adds a round comment. The tier-A implementer updated the body. Say which in 'Fix rounds'.
 
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-109's scaffold (#23): orchestrator.md's 'Preparation work' prescribes `#[cfg_attr(not(test), expect(dead_code, reason = ...))]` for every private item that nothing calls yet. That form is right only for an item that a unit test uses. For an item that nothing uses in either build, clippy --all-targets also compiles the test build, where the item is dead and the expectation is absent, so `-D warnings` fails; FS-109 used the plain `#[expect(dead_code, reason = ...)]`. Give both forms and when each applies.
+
+2026-12-25 · Opus 5.5 (orchestrator) · Owner decision of 2026-12-25: the orchestrator may delete an agent worktree's target/ folder, without asking, once that agent has finished and its commits are pushed; never source files, never a running agent's folder (the disk filled up on 2026-12-24 with seven worktrees of 3 to 4.5 GB each). CLAUDE.md's 'Ask the owner before … deleting anything except merged task branches' and orchestrator.md should say so.
 <!-- SECTION:NOTES:END -->
