@@ -36,7 +36,7 @@ pub struct Loader {
 
 impl Loader {
     /// Starts opening the results file at `path` with [`Viewer::open`] on a new thread, and
-    /// returns at once: [`spawn`](Self::spawn) with that job.
+    /// returns at once: the private `spawn` with that job.
     pub fn start(path: PathBuf) -> Loader {
         let _ = Viewer::open;
         todo!("FS-113: start opening {}", path.display())
