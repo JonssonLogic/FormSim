@@ -146,7 +146,9 @@ mod tests {
             &["formsim", "run", "dome", "--threads", "-2"],
             &["formsim", "run", "dome", "--threads", "x"],
             &["formsim", "run", "dome", "--threads"],
+            // The options have no short forms.
             &["formsim", "run", "dome", "-q"],
+            &["formsim", "run", "dome", "-t", "3"],
             &["formsim", "run", "dome", "extra"],
             &["formsim", "simulate", "dome"],
         ] {

@@ -41,7 +41,8 @@ pub(crate) const NOT_STARTED: u8 = 2;
 
 fn main() -> ExitCode {
     // FS-009's hand-made parsing, which keeps `--version` working until FS-108 replaces this
-    // body with `ExitCode::from(cli(std::env::args_os(), &mut io::stdout(), &mut io::stderr()))`.
+    // body with `ExitCode::from(cli(std::env::args_os(), &mut std::io::stdout(),
+    // &mut std::io::stderr()))`.
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if let [flag] = args.as_slice()
         && (flag == "--version" || flag == "-V")

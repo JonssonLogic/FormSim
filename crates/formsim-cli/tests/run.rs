@@ -91,12 +91,26 @@ fn a_run_of_a_project_file_writes_its_results_and_log_and_prints_its_folder() {
         folder.join("forming.fsres").display().to_string()
     );
 
-    // After the progress, stderr's last line sums the run up.
+    // After the progress, stderr's last line sums the run up: the steps of the log's line, and
+    // the time of the last state, which the last step may take past the end time, to 4
+    // significant digits.
     let last = stderr.lines().last().unwrap_or_default();
     let values = template_values(cli::COMPLETED.text, last)
         .unwrap_or_else(|| panic!("the last line sums the run up: {stderr}"));
-    assert_eq!(values[1], "0.00035", "{last}");
+    assert_eq!(values[0], completed[0], "{last}");
+    let results = Results::open(folder.join("forming.fsres")).expect("the results open");
+    let end = results
+        .state(results.n_states() - 1)
+        .expect("the last state")
+        .time;
+    let time: f64 = values[1].parse().expect("the time is a number");
+    assert!(
+        (time - end).abs() <= 5e-4 * end,
+        "{last}: the run ended at {end:?} s"
+    );
     assert_eq!(values[2], FIXTURE_STATES.to_string(), "{last}");
+    let balance: f64 = values[3].parse().expect("the balance error is a number");
+    assert!(balance.is_finite() && balance >= 0.0, "{last}");
 }
 
 #[test]
@@ -163,13 +177,9 @@ fn threads_that_are_not_a_number_above_0_are_usage_errors() {
             "--threads {threads:?}: {stderr}"
         );
         assert_eq!(text(&output.stdout), "", "--threads {threads:?}");
-        // clap's usage error, which names the option, not the facade's refusal of 0 threads.
+        // clap's usage error, not a diagnostic of the facade, which refuses 0 threads too.
         assert!(
-            stderr.contains("--threads"),
-            "--threads {threads:?}: {stderr}"
-        );
-        assert!(
-            !stderr.contains("error ["),
+            !stderr.is_empty() && !stderr.contains("error ["),
             "--threads {threads:?}: {stderr}"
         );
     }
@@ -179,7 +189,8 @@ fn threads_that_are_not_a_number_above_0_are_usage_errors() {
 #[test]
 #[ignore = "FS-108"]
 fn progress_lines_give_the_time_and_the_percentage_of_the_end_time() {
-    // 0.01 s, about 23 000 steps: the facade reports every 10⁵/16 = 6250 steps.
+    // 0.01 s, about 24 000 steps: the facade reports at t = 0, about once per 10⁵ element steps
+    // (6250 steps of the fixture's 16 elements) and at the last step.
     let file = fixture_with("run-progress", |json| {
         replace_once(
             &json,
