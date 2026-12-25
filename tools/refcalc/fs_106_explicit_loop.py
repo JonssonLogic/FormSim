@@ -18,7 +18,7 @@ Theory:
 - docs/theory/mesh.md, "Circle": the O-grid of AC #7's dome blank.
 - ADR-0004 (tools only translate), ADR-0005 (mm, t, s, N, MPa; engineering shear strain),
   ADR-0007 (central differences with a lumped mass), ADR-0008 (penalty contact; M1's
-  simplifications).
+  simplifications), ADR-0012 (AC #4 starts with the Kirchhoff rotation rates).
 - SPEC.md, "Defaults": rm = rb = rw = 0.05 where a criterion does not set them.
 Units: mm, t, s, N, MPa; energies in N mm, angular frequencies in rad/s.
 
@@ -30,7 +30,7 @@ Papers:
   writes it (AC #4's plate, AC #6's element).
 - Leissa, A.W. (1969), Vibration of Plates, NASA SP-160, chapter 4: the fundamental frequency
   parameter of the clamped square thin plate, ω a² √(ρt/D) ≈ 35.99. Recomputed here by a Ritz
-  method; a plausibility check of the task's "ω ≈ 5.6e5 rad/s", not a tolerance.
+  method; a plausibility check of the BT plate's ω1, not a tolerance.
 
 Sections and the acceptance criteria they serve:
  1. AC #1: the stroke at the table's six times, to 50 digits, checked by quadrature of s' and by
@@ -44,15 +44,18 @@ Sections and the acceptance criteria they serve:
  3. AC #3: the penalty bounce through the loop in exact rational arithmetic, against the closed
     form of the discrete contact phase (cos θ = 1 - kΔt²/(2m) = 0.95) and the momentum identity
     Wtool = m V v_final; then in f64; the stroke length the test needs.
- 4. AC #4: the clamped 8 x 8 plate: masses, Ekin(0) (against its closed form), c, Δte and Δt;
-    the BT element linearised (bending, transverse shear, hourglass), its stiffness from the
-    strain energy checked against shell.md's nodal-force formulas; the plate's frequencies
-    (against a Ritz solution of the thin plate); 5000 steps of the loop on the linear model:
-    the largest energy deviation and balance error, against the exact step identity
-    Ekin + Wint - Ekin(0) = (Δt²/8) fᵀM⁻¹f and the modal bounds; then, for the orchestrator's
-    decision only, other starts and factors. The amplitude, w ≈ v/ω1 ≈ 2e-4 mm, makes the
-    geometrically nonlinear terms of order (w/t)² ≈ 4e-8 relative, so the linear model stands
-    for the run.
+ 4. AC #4 as ADR-0012 amends it: the clamped 8 x 8 plate: masses, c, Δte and Δt; the BT element
+    linearised (bending, transverse shear, hourglass), its stiffness from the strain energy
+    checked against shell.md's nodal-force formulas; the plate's frequencies (against a Ritz
+    solution of the thin plate). (a) Ekin(0) of the start with the Kirchhoff rotation rates, in
+    50 digits against its closed form and in f64. (b) 5000 steps of the loop on the linear model
+    at the factor 0.2: the largest deviation and balance error with their steps, against the
+    loop's exact modal solution, the step identity Ekin + Wint - Ekin(0) = (Δt²/8) fᵀM⁻¹f and
+    the modal bound. (c) The numbers of the criterion's explanation, with a one-DOF check in
+    exact rationals. (d) Data: the start with v_z only (the criterion before ADR-0012), and other
+    starts and factors. The amplitude, w ≤ 2.6e-4 mm, makes the geometrically nonlinear terms of
+    order (w/t)² ≈ 7e-8 relative, and the loop's Δt moves by 4e-10, so the linear model with a
+    constant step stands for the run.
  5. AC #6: the free square's dilatation mode: ωΔt at the factors 0.79 and 0.9 (checked by the
     eigenvalues of the element's linear membrane and bending stiffness), the growth factor and
     the bounded amplitude; then large amplitudes through the loop with the membrane part of the
@@ -579,7 +582,7 @@ def ac3_bounce():
 
 
 # --------------------------------------------------------------------------------------------
-# 4. AC #4: the clamped elastic plate (R-EXP-01)
+# 4. AC #4: the clamped elastic plate (R-EXP-01, ADR-0012)
 # --------------------------------------------------------------------------------------------
 
 
@@ -679,42 +682,80 @@ def clamped_plate_ritz(n=7):
     return math.sqrt(np.linalg.eigvalsh(Li @ K @ Li.T)[0])
 
 
-def plate_run(K, mvec, v0, dt, nsteps):
-    """explicit.md's loop on the linear model M a = -K u, with the energies of "Energies":
-    Ekin from whole-step velocities, Wint by the trapezoidal rule."""
+def energy_summary(ek0, ek, wint, ebal, ident=None):
+    """AC #4's two measures from the energies per step (entry n - 1 holds step n, the energies
+    at t_n after n steps): the deviation (Ekin + Eint + Ehg - Ekin(0))/Ekin(0) and the balance
+    error |Ebal|/max(Ekin, Eint + Ehg, Wtool) of explicit.md#energies, here with Wtool = 0."""
+    dev = ebal / ek0
+    bal = np.abs(ebal) / np.maximum(ek, wint)
+    i_dev, i_bal = int(np.argmax(np.abs(dev))), int(np.argmax(bal))
+    above = np.nonzero(bal >= 1e-3)[0]
+    out = dict(ek0=ek0, dev=dev, bal=bal, ekr=ek / ek0, wr=wint / ek0,
+               max_dev=float(dev[i_dev]), max_dev_step=i_dev + 1, min_dev=float(np.min(dev)),
+               max_bal=float(bal[i_bal]), max_bal_step=i_bal + 1,
+               first_bal_1e3=int(above[0]) + 1 if len(above) else None,
+               steps_bal_1e3=len(above))
+    if ident is not None:
+        out["max_ident"] = float(np.max(np.abs(ebal - ident))) / ek0
+    return out
+
+
+def plate_run(K, mvec, v0, dt, nsteps, keep_w=False):
+    """explicit.md's loop on the linear model M a = -K u from u0 = 0 with the start velocities v0
+    (translations and rotation rates), with the energies of "Energies": Ekin from whole-step
+    velocities, Wint by the trapezoidal rule. With keep_w, also the deflections w per step."""
     u = np.zeros_like(v0)
     v = v0.copy()
     fint = K @ u
-    a = -fint / mvec
-    ek0 = 0.5 * np.sum(mvec * v * v)
+    a = -fint / mvec  # start, step 4: a0 and ω̇0, zero for the stress-free plate
+    ek0 = 0.5 * np.sum(mvec * v * v)  # Ekin(0) = ½ Σ (m |v0|² + I |ω0|²)
     wint = 0.0
-    out = dict(max_dev=0.0, max_bal=0.0, max_ident=0.0, min_dev=0.0, ek_min=ek0,
-               first_bal_1e3=None, steps_bal_1e3=0, max_bal_step=0)
+    ek, wi, ebal, ident = (np.zeros(nsteps) for _ in range(4))
+    w_hist = np.zeros((nsteps, len(v0) // 3)) if keep_w else None
     for n in range(nsteps):
-        vh = v + dt / 2 * a  # step 2
+        vh = v + dt / 2 * a  # step 2, for v and ω
         du = dt * vh
         u = u + du  # step 4
         fint1 = K @ u  # step 5
         a = -fint1 / mvec  # step 8
         v = vh + dt / 2 * a  # step 9
-        wint += 0.5 * np.dot(fint + fint1, du)  # ΔWint = ½ (fint_n + fint_{n+1})·Δu
+        wint += 0.5 * np.dot(fint + fint1, du)  # ΔWint = ½ Σ (fint_n + fint_{n+1})·Δu (and m·Δθ)
         fint = fint1
-        ek = 0.5 * np.sum(mvec * v * v)
-        ebal = ek + wint - ek0  # Ebal = Ekin + Eint + Ehg - Ekin(0), Eint + Ehg = Wint
-        ident = dt * dt / 8 * np.sum(fint1 * fint1 / mvec)
-        bal = abs(ebal) / max(ek, wint)  # the balance error (Wtool = 0)
-        out["max_dev"] = max(out["max_dev"], ebal / ek0)
-        out["min_dev"] = min(out["min_dev"], ebal / ek0)
-        if bal > out["max_bal"]:
-            out["max_bal"], out["max_bal_step"] = bal, n + 1
-            out["at_max_bal"] = (ek / ek0, wint / ek0, ebal / ek0)
-        if bal > 1e-3:
-            out["steps_bal_1e3"] += 1
-            out["first_bal_1e3"] = out["first_bal_1e3"] or n + 1
-        out["max_ident"] = max(out["max_ident"], abs(ebal - ident) / ek0)
-        out["ek_min"] = min(out["ek_min"], ek)
-    out["ek0"] = ek0
+        ek[n] = 0.5 * np.sum(mvec * v * v)  # Ekin at whole steps
+        wi[n] = wint  # Eint + Ehg = Wint, since Eint = Wint - Ehg
+        ebal[n] = ek[n] + wint - ek0  # Ebal = Ekin + Eint + Ehg - Ekin(0): no tools, no Wext
+        ident[n] = dt * dt / 8 * np.sum(fint1 * fint1 / mvec)
+        if keep_w:
+            w_hist[n] = u[0::3]
+    out = energy_summary(ek0, ek, wi, ebal, ident)
+    out["w"] = w_hist
     return out
+
+
+def plate_modal(omega, qd, dt, nsteps):
+    """The same steps without stepping: the loop's exact solution, mode by mode, as a second way.
+    In the M-orthonormal modes (modal velocities q̇ = ψᵀ M^½ v0), steps 2, 4, 8 and 9 with a
+    constant Δt give x_{n+1} - (2 - h²) x_n + x_{n-1} = 0 with h = ωΔt (explicit.md: the usual
+    central difference). With x0 = 0 and x1 = Δt q̇ (a0 = 0): x_n = Δt q̇ sin(nθ)/sin θ, where
+    cos θ = 1 - h²/2, that is sin(θ/2) = h/2; step 9 then gives v_n = q̇ cos(nθ). A linear
+    force's trapezoidal work telescopes, ΔWint = ½ Δ(uᵀKu), so per mode Ekin_n = ½ q̇² cos²(nθ),
+    Wint_n = ½ q̇² sin²(nθ)/(1 - h²/4) and Ebal_n = ½ q̇² sin²(nθ) (h²/4)/(1 - h²/4), the last
+    without the cancellation of Ekin + Wint - Ekin(0)."""
+    n = np.arange(1, nsteps + 1)
+    h = omega * dt
+    theta = 2 * np.arcsin(h / 2)
+    s2 = np.sin(np.outer(n, theta)) ** 2
+    half = 0.5 * qd ** 2
+    return energy_summary(np.sum(half), (1 - s2) @ half, s2 @ (half / (1 - h * h / 4)),
+                          s2 @ (half * (h * h / 4) / (1 - h * h / 4)))
+
+
+def top_peaks(series, count=3):
+    """The largest local maxima of a series per step, as (step, value), the largest first."""
+    s = np.concatenate(([-np.inf], series, [-np.inf]))
+    idx = np.nonzero((s[1:-1] >= s[:-2]) & (s[1:-1] >= s[2:]))[0]
+    order = idx[np.argsort(-series[idx], kind="stable")][:count]
+    return [(int(i) + 1, float(series[i])) for i in order]
 
 
 def kirchhoff_rates(vz, dvdx, dvdy):
@@ -723,14 +764,24 @@ def kirchhoff_rates(vz, dvdx, dvdy):
     return dvdy, -dvdx
 
 
-def ac4_plate():
-    section("4. AC #4: the clamped elastic 8 x 8 plate (explicit.md#energies, R-EXP-01)")
+def plate_start_mp(x, y):
+    """AC #4's start (ADR-0012) at the point (x, y) in mm, in 50 digits, as the task writes it:
+    v_z = 100 sin(πx/10) sin(πy/10) mm/s, ω_x = 10π sin(πx/10) cos(πy/10) rad/s and
+    ω_y = -10π cos(πx/10) sin(πy/10) rad/s."""
+    return (100 * mp.sin(mp.pi * x / 10) * mp.sin(mp.pi * y / 10),
+            10 * mp.pi * mp.sin(mp.pi * x / 10) * mp.cos(mp.pi * y / 10),
+            -10 * mp.pi * mp.cos(mp.pi * x / 10) * mp.sin(mp.pi * y / 10))
+
+
+def plate_model():
+    """AC #4's clamped 8 x 8 plate, linearised about its flat, stress-free start, with the DOFs
+    (w, θx, θy) per node. On a flat plate the membrane and drilling DOFs decouple from these and
+    start at rest, so they stay at rest. K comes from BendingElement, the lumped masses and rotary
+    inertias from shell.md "Mass and rotary inertia", Δte from "Time step"; the boundary nodes are
+    clamped, so the model keeps the DOFs of the 49 interior nodes."""
     E, nu, rho, t0 = 207000.0, 0.28, 7.85e-9, 1.0
     kappa, rb, rw = 5.0 / 6.0, 0.05, 0.05
     W, nx = 10.0, 8
-    print("  Inputs: 10 x 10 mm, 8 x 8 elements, t 1 mm, NIP 3, E 207000 MPa, ν 0.28, "
-          "ρ 7.85e-9 t/mm³, κ 5/6, rb = rw = 0.05 (SPEC.md), boundary nodes clamped (six DOFs), "
-          "v_z = 100 sin(πx/10) sin(πy/10) mm/s.")
     nodes = np.array([[W * (i / nx), W * (j / nx)] for j in range(nx + 1) for i in range(nx + 1)])
     elems = [[j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1,
               (j + 1) * (nx + 1) + i] for j in range(nx) for i in range(nx)]
@@ -758,6 +809,106 @@ def ac4_plate():
             mvec[3 * n + 2] += alpha * me / 4
         lmax = max(np.linalg.norm(xy[(i + 1) % 4] - xy[i]) for i in range(4))
         dte_min = min(dte_min, (A0 / lmax) / c)  # Δte = Ls/c, Ls = A/max LI
+    free_nodes = [j * (nx + 1) + i for j in range(1, nx) for i in range(1, nx)]
+    free = [3 * n + c_ for n in free_nodes for c_ in range(3)]
+    Kf, mf = K[np.ix_(free, free)], mvec[free]
+    msq = 1 / np.sqrt(mf)
+    w2, psi = np.linalg.eigh(msq[:, None] * Kf * msq[None, :])  # M^-½ K M^-½ ψ = ω² ψ
+    return dict(E=E, nu=nu, rho=rho, t0=t0, W=W, nx=nx, nodes=nodes, elems=elems, K=K, c=c,
+                mvec=mvec, dte_min=dte_min, worst_force=worst_force, free_nodes=free_nodes,
+                free=free, Kf=Kf, mf=mf, msq=msq, psi=psi, omega=np.sqrt(np.maximum(w2, 0)))
+
+
+START_LABELS = {
+    "kirchhoff": "sin sin with Kirchhoff rotation rates (AC #4, ADR-0012)",
+    "w_only": "sin sin, w only (AC #4 before ADR-0012)",
+    "left_hand": "sin sin, left-hand signs (ω_x = -∂v_z/∂y, ω_y = ∂v_z/∂x)",
+    "slopes": "sin sin, the slopes as rates (ω_x = ∂v_z/∂x, ω_y = ∂v_z/∂y)",
+    "sin2_w_only": "sin² sin², w only",
+    "sin2_kirchhoff": "sin² sin² with Kirchhoff rotation rates",
+    "mode1": "the discrete first mode",
+}
+
+
+def plate_starts(pm):
+    """Start velocities of the free DOFs, (v_z, ω_x, ω_y) per interior node in global
+    components (the element frames are the identity): the criterion's start of ADR-0012 as the
+    task writes it, the start before it, and others as data."""
+    xs, ys = pm["nodes"][pm["free_nodes"], 0], pm["nodes"][pm["free_nodes"], 1]
+    k_ = math.pi / 10
+    sx, sy, cx, cy = np.sin(k_ * xs), np.sin(k_ * ys), np.cos(k_ * xs), np.cos(k_ * ys)
+    vz, dvdx, dvdy = 100 * sx * sy, 100 * k_ * cx * sy, 100 * k_ * sx * cy
+    v2 = 100 * sx ** 2 * sy ** 2
+    zero = np.zeros_like(vz)
+    fields = {
+        "kirchhoff": (vz, 10 * math.pi * sx * cy, -10 * math.pi * cx * sy),  # the task's ω_x, ω_y
+        "w_only": (vz, zero, zero),
+        "left_hand": (vz, -dvdy, dvdx),
+        "slopes": (vz, dvdx, dvdy),
+        "sin2_w_only": (v2, zero, zero),
+        "sin2_kirchhoff": (v2, *kirchhoff_rates(v2, 100 * k_ * np.sin(2 * k_ * xs) * sy ** 2,
+                                                100 * k_ * sx ** 2 * np.sin(2 * k_ * ys))),
+    }
+    out = {}
+    for name, (w, ox, oy) in fields.items():
+        v0 = np.zeros(len(pm["free"]))
+        v0[0::3], v0[1::3], v0[2::3] = w, ox, oy
+        out[name] = v0
+    mode1 = pm["msq"] * pm["psi"][:, 0]  # the lowest mode's shape, scaled to the same Ekin(0)
+    out["mode1"] = mode1 * math.sqrt(np.sum(pm["mf"] * out["kirchhoff"] ** 2)
+                                     / np.sum(pm["mf"] * mode1 ** 2))
+    return out
+
+
+def plate_dte_change(pm, w_hist):
+    """The largest relative change of min_e Δte = Ls/c over a run (shell.md#time-step: the area
+    from the diagonals, 2A = |r31 × r42|, and the 3-D edge lengths), from the deflections w of the
+    interior nodes per step: how far the loop's Δt_{n+3/2} = 0.2 min_e Δte(x_{n+1}) would move
+    from the constant Δt of this model."""
+    nodes, elems = pm["nodes"], np.array(pm["elems"])
+    wall = np.zeros(len(nodes))
+    worst = 0.0
+    for wn in w_hist:
+        wall[pm["free_nodes"]] = wn
+        X = np.column_stack([nodes, wall])[elems]
+        A = 0.5 * np.linalg.norm(np.cross(X[:, 2] - X[:, 0], X[:, 3] - X[:, 1]), axis=1)
+        L = np.max([np.linalg.norm(X[:, (i + 1) % 4] - X[:, i], axis=1) for i in range(4)], axis=0)
+        worst = max(worst, abs(np.min(A / L) / pm["c"] / pm["dte_min"] - 1))
+    return worst
+
+
+def one_dof_energy(h, nsteps):
+    """explicit.md's steps 2, 4, 8 and 9 on x'' = -x (unit mass, ω = 1, Δt = h) from x0 = 0 and
+    v0 = 1 in exact rationals, with Ekin at whole steps and the trapezoidal Wint: returns whether
+    Ekin + (1 - h²/4) Wint = Ekin(0) held exactly at every step, and the largest deviation
+    (Ekin + Wint - Ekin(0))/Ekin(0) and balance error |Ebal|/max(Ekin, Wint)."""
+    x, v, a, wint, e0 = Fr(0), Fr(1), Fr(0), Fr(0), Fr(1, 2)
+    exact, top_dev, top_bal = True, Fr(0), Fr(0)
+    for _ in range(nsteps):
+        vh = v + h / 2 * a  # step 2
+        x1 = x + h * vh  # step 4
+        a1 = -x1  # step 8, a = -ω² x
+        v = vh + h / 2 * a1  # step 9
+        wint += (x + x1) / 2 * (x1 - x)  # ΔWint = ½ (f_n + f_{n+1}) Δu with f = ω² x
+        x, a = x1, a1
+        ek = v * v / 2
+        exact = exact and ek + (1 - h * h / 4) * wint == e0
+        top_dev = max(top_dev, abs(ek + wint - e0) / e0)
+        top_bal = max(top_bal, abs(ek + wint - e0) / max(ek, wint))
+    return exact, top_dev, top_bal
+
+
+def ac4_plate():
+    section("4. AC #4: the clamped elastic 8 x 8 plate (explicit.md#energies, R-EXP-01, ADR-0012)")
+    print("  Inputs: 10 x 10 mm, 8 x 8 elements, t 1 mm, NIP 3, E 207000 MPa, ν 0.28, "
+          "ρ 7.85e-9 t/mm³, κ 5/6, rb = rw = 0.05 (SPEC.md), boundary nodes clamped (six DOFs). "
+          "The start (ADR-0012), at the free nodes: v_z = 100 sin(πx/10) sin(πy/10) mm/s, "
+          "ω_x = 10π sin(πx/10) cos(πy/10) rad/s and ω_y = -10π cos(πx/10) sin(πy/10) rad/s; "
+          "the factor 0.2; 5000 steps.")
+    pm = plate_model()
+    E, nu, rho, t0, W, nx = (pm[k] for k in ("E", "nu", "rho", "t0", "W", "nx"))
+    K, c, dte_min, worst_force = pm["K"], pm["c"], pm["dte_min"], pm["worst_force"]
+    free, Kf, mf, psi, omega = (pm[k] for k in ("free", "Kf", "mf", "psi", "omega"))
     check(worst_force < 1e-13, f"shell.md's nodal-force formulas give K q (largest relative "
                                f"difference {worst_force:.2e}): the stiffness is consistent with "
                                "the internal power")
@@ -774,24 +925,6 @@ def ac4_plate():
     show("Δt at the factor 0.9", dt09, "s")
     show("time of 5000 steps at 0.2", 5000 * dt02, "s")
 
-    free_nodes = [j * (nx + 1) + i for j in range(1, nx) for i in range(1, nx)]
-    free = [3 * n + c_ for n in free_nodes for c_ in range(3)]
-    Kf, mf = K[np.ix_(free, free)], mvec[free]
-    vz = np.array([100 * math.sin(math.pi * x / 10) * math.sin(math.pi * y / 10) for x, y in nodes])
-    ek0_all = 0.5 * np.sum(mvec[0::3] * vz ** 2)
-    v0 = np.zeros(len(free))
-    v0[0::3] = vz[free_nodes]
-    ek0 = 0.5 * np.sum(mf * v0 ** 2)
-    show("Ekin(0) = ½ Σ m v² over all nodes", ek0_all, "N mm")
-    show("Ekin(0) over the free nodes", ek0, "N mm")
-    closed = 0.5 * rho * t0 * a_el ** 2 * 100 ** 2 * 4 ** 2  # Σ_{i=1..7} sin²(iπ/8) = 4
-    check(abs(ek0 - closed) <= 1e-15 * closed and abs(ek0_all - closed) <= 1e-14 * closed,
-          f"Ekin(0) = ½ me 100² (Σ_i sin²(iπ/8))² = {closed!r} N mm, which is also "
-          "½ ρ t0 ∫∫ v_z² dA = ½ ρ t0 100² · 25 mm²")
-
-    msq = 1 / np.sqrt(mf)
-    w2, psi = np.linalg.eigh(msq[:, None] * Kf * msq[None, :])
-    omega = np.sqrt(np.maximum(w2, 0))
     print("  Linear BT plate (bending, transverse shear, bending and w-mode hourglass; "
           f"{len(free)} free DOFs):")
     print(f"    lowest ω: {', '.join(f'{w:.10e}' for w in omega[:6])} rad/s")
@@ -814,91 +947,277 @@ def ac4_plate():
     print("    (with 16 x 16 and 32 x 32 elements the same model gives ω a² √(ρt/D) = 32.63 and "
           "32.65: the BT plate converges to about 0.907 of the thin plate, the effect of "
           "transverse shear at a/t = 10)")
-    compare(abs(omega[0] - 5.6e5) < 0.05e6,
-            f"\"ω ≈ 5.6e5 rad/s\" is the thin-plate value ({w_thin:.3e}); the 8 x 8 BT plate has "
-            f"ω1 = {omega[0]:.4e} rad/s")
+    rot = np.sum(psi[1::3] ** 2, axis=0) + np.sum(psi[2::3] ** 2, axis=0)
+    rotary = rot > 0.5  # rot: the rotary share of each mode's kinetic energy (ψ is orthonormal)
+    print(f"    the modes whose kinetic energy is more than half rotary: {np.sum(rotary)} of "
+          f"{len(free)}, from ω = {omega[rotary].min():.4e} rad/s up, and every mode above "
+          f"{omega[~rotary].max():.4e} rad/s; the rotation-against-shear modes are the highest "
+          f"of them, ω_max = {omega[-1]:.4e} rad/s, near √(κG/(αe ρ)) = "
+          f"{math.sqrt(5 / 6 * E / (2 * (1 + nu)) / (a_el ** 2 / 8 * rho)):.4e} rad/s "
+          "(shell.md, Why A/8)")
+    starts = plate_starts(pm)
+    v0 = starts["kirchhoff"]
+    ek0_mp = ac4_ekin0(pm, starts)
+    res = ac4_run(pm, v0, ek0_mp, rotary)
+    ac4_explanation(pm, starts, res, rotary, w_thin)
+    ac4_data(pm, starts)
 
-    v0m = psi.T @ (np.sqrt(mf) * v0)  # modal velocities, M-orthonormal modes
-    frac = v0m ** 2 / np.sum(v0m ** 2)
-    h02 = omega * dt02
-    contrib = frac * (h02 ** 2 / 4) / (1 - h02 ** 2 / 4)
-    print(f"    share of Ekin(0) in mode 1: {frac[0]:.10f}; in the other modes: {1 - frac[0]:.3e}")
-    print("    the modes that bound the deviation most at the factor 0.2 (share_k (h²/4)/(1 - h²/4)):")
+
+def ac4_ekin0(pm, starts):
+    """(a) Ekin(0) of the criterion's start in 50 digits, a closed form, and f64."""
+    print("  (a) Ekin(0) = ½ Σa (ma |va|² + Ia |ωa|²) (explicit.md#energies) of the criterion's "
+          "start, which now holds rotary kinetic energy. An interior node has m = me and "
+          "I = αe me (a quarter of each of its four elements); the clamped boundary nodes start "
+          "at rest.")
+    worst = mp.mpf(0)
+    for x, y in ((M("1.25"), M("2.5")), (M("3.75"), M("6.25")), (M("8.75"), M("5")),
+                 (M("2.2"), M("9.1"))):
+        _, wx, wy = plate_start_mp(x, y)
+        dvdx = mp.diff(lambda s: plate_start_mp(s, y)[0], x)
+        dvdy = mp.diff(lambda s: plate_start_mp(x, s)[0], y)
+        worst = max(worst, abs(wx - dvdy), abs(wy + dvdx))
+    check(worst < mp.mpf(10) ** -30,
+          "the task's ω_x and ω_y equal ∂v_z/∂y and -∂v_z/∂x (numerical derivatives at four "
+          "points), so the smooth field's transverse shear rates γ̇31 = ∂v_z/∂x + ω_y and "
+          "γ̇23 = ∂v_z/∂y - ω_x (shell.md, Velocity strains) vanish: they are the Kirchhoff rates "
+          "of shell.md's right-hand rule")
+    rho, t0 = M("7.85e-9"), M(1)
+    A0 = (M(10) / 8) ** 2
+    me = rho * t0 * A0  # shell.md: me = ρ t0 A0
+    alpha = max(t0 ** 2 / 12, A0 / 8)  # shell.md: αe = max(t0²/12, A0/8), here A0/8
+    trans, rot = mp.mpf(0), mp.mpf(0)
+    for j in range(1, 8):
+        for i in range(1, 8):
+            vz, wx, wy = plate_start_mp(M(10) * i / 8, M(10) * j / 8)
+            trans += me * vz ** 2 / 2  # ½ m |v|², m = me
+            rot += alpha * me * (wx ** 2 + wy ** 2) / 2  # ½ I |ω|², I = αe me
+    ek0 = trans + rot
+    show("    translational part ½ Σ m v_z²", trans, "N mm", 20)
+    show("    rotary part ½ Σ I (ω_x² + ω_y²)", rot, "N mm", 20)
+    show("    Ekin(0) (50 digits, from the decimal inputs)", ek0, "N mm", 20)
+    print(f"    the rotary part is {num(100 * rot / ek0, 6)} % of Ekin(0)")
+    ssin = mp.fsum(mp.sin(mp.pi * i / 8) ** 2 for i in range(1, 8))
+    scos = mp.fsum(mp.cos(mp.pi * i / 8) ** 2 for i in range(1, 8))
+    check(abs(ssin - 4) < mp.mpf(10) ** -45 and abs(scos - 3) < mp.mpf(10) ** -45,
+          "Σ_{i=1..7} sin²(iπ/8) = 4 and Σ_{i=1..7} cos²(iπ/8) = 3 (each sum over i = 0..7 is "
+          "8/2, and sin 0 = 0, cos 0 = 1)")
+    closed = me / 2 * (100 ** 2 * 4 * 4 + alpha * (10 * mp.pi) ** 2 * (4 * 3 + 3 * 4))
+    print(f"    closed form: Ekin(0) = ½ me [100² (Σ sin²)² + αe (10π)² · 2 (Σ sin²)(Σ cos²)] = "
+          f"(ρ t0 A0/2)(160000 + 468.75 π²) = {num(closed, 20)} N mm")
+    check(err(closed, ek0) < mp.mpf(10) ** -40 and
+          err(rho * t0 * A0 / 2 * (160000 + M("468.75") * mp.pi ** 2), ek0) < mp.mpf(10) ** -40,
+          "the nodal sum equals the closed form")
+    mf = pm["mf"]
+    ek0_f64 = 0.5 * float(np.sum(mf * starts["kirchhoff"] ** 2))
+    print(f"    f64, the nodal sum with the model's lumped masses: {ek0_f64!r} N mm (relative error "
+          f"{num(err(ek0_f64, ek0), 3)})")
+    check(err(ek0_f64, ek0) < 1e-14, "the f64 sum meets a 1e-12 relative comparison with a wide "
+                                     "margin")
+    print("    Readings that a 1e-12 comparison of Ekin(0) tells apart:")
+    print(f"      without the rotary part: {num(trans, 17)} N mm ({num(100 * (trans / ek0 - 1), 4)} %)")
+    fibre = trans + rot * (t0 ** 2 / 12) / alpha
+    print(f"      with αe = t0²/12, the fibre's own inertia, instead of max(t0²/12, A0/8): "
+          f"{num(fibre, 17)} N mm ({num(100 * (fibre / ek0 - 1), 4)} %)")
+    lumped = {}
+    for j in range(8):
+        for i in range(8):
+            for node in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                lumped[node] = lumped.get(node, 0) + me / 4  # a quarter of me to each node
+    every = mp.mpf(0)
+    for (i, j), m in lumped.items():
+        vz, wx, wy = plate_start_mp(M(10) * i / 8, M(10) * j / 8)
+        every += m * vz ** 2 / 2 + alpha * m * (wx ** 2 + wy ** 2) / 2
+    integral = rho * t0 / 2 * (100 ** 2 * 25 + alpha * (10 * mp.pi) ** 2 * 50)
+    print(f"      with the rates at the clamped boundary nodes too, each with its lumped inertia: "
+          f"{num(every, 17)} N mm ({num(100 * (every / ek0 - 1), 4)} %)")
+    check(err(every, integral) < mp.mpf(10) ** -40,
+          "that value equals ½ ρ t0 ∫∫ (v_z² + αe |ω|²) dA = ½ ρ t0 (100² · 25 + αe (10π)² · 50) "
+          "mm²: the lumped masses are the trapezoidal rule, exact for these fields. The integral "
+          "is therefore not a second way to the criterion's Ekin(0): it counts the rotation "
+          "rates at the clamped edges")
+    same = [k for k in ("left_hand", "slopes") if
+            err(0.5 * float(np.sum(mf * starts[k] ** 2)), ek0_f64) < 1e-15]
+    check(len(same) == 2, "a sign error in the rates (the left-hand rule) or the slopes taken as the "
+                          "rates give the same Ekin(0) to round-off: only the balance error tells "
+                          "them apart ((d) below)")
+    return ek0
+
+
+def ac4_run(pm, v0, ek0_mp, rotary):
+    """(b) The criterion's run: the loop on the linear model, and the exact modal solution."""
+    dte_min, omega, psi, mf = pm["dte_min"], pm["omega"], pm["psi"], pm["mf"]
+    dt = 0.2 * float(dte_min)
+    print(f"  (b) The criterion's run: 5000 steps at the factor 0.2, Δt = {dt!r} s. Step n means "
+          "the energies at t_n = n Δt, after n steps.")
+    res = plate_run(pm["Kf"], mf, v0, dt, 5000, keep_w=True)
+    qd = psi.T @ (np.sqrt(mf) * v0)  # modal velocities in the M-orthonormal modes
+    mod = plate_modal(omega, qd, dt, 5000)
+    share = qd ** 2 / np.sum(qd ** 2)
+    h = omega * dt
+    contrib = share * (h ** 2 / 4) / (1 - h ** 2 / 4)  # plate_modal: Ebal_n <= Σ ½ q̇² (h²/4)/(1 - h²/4)
+    bound = float(np.sum(contrib))
+    print(f"    share of Ekin(0) in mode 1: {share[0]:.10f}; in the modes whose kinetic energy is "
+          f"mostly rotary: {np.sum(share[rotary]):.4e}")
+    print(f"    the modal bound Σ_k share_k (h_k²/4)/(1 - h_k²/4) = {bound:.10e}; the modes that "
+          "set it:")
     for k in np.argsort(-contrib)[:4]:
-        phi = psi[:, k] * msq
-        rot = (np.sum(mf[1::3] * phi[1::3] ** 2) + np.sum(mf[2::3] * phi[2::3] ** 2)) / np.sum(mf * phi ** 2)
-        print(f"      mode {k + 1}: ω = {omega[k]:.4e} rad/s, ωΔt = {h02[k]:.4f}, share of Ekin(0) "
-              f"{frac[k]:.4e}, bound {contrib[k]:.4e}, rotary share of its kinetic energy {rot:.3f}")
-    print("    The initial field moves w only: it is not a bending mode, whose rotations follow "
-          "the slopes, so a few per cent of Ekin(0) go into the highest modes, the rotations "
-          "against the transverse shear (ω ≈ 6e6 rad/s, (ωΔt)²/4 ≈ 0.024 at the factor 0.2).")
-    for factor, dt in ((0.2, dt02), (0.9, dt09)):
-        h = omega * dt
-        one_mode = (h[0] ** 2 / 4) / (1 - h[0] ** 2 / 4)
-        bound = np.sum(frac * (h ** 2 / 4) / (1 - h ** 2 / 4))
-        res = plate_run(Kf, mf, v0, dt, 5000)
-        print(f"  Factor {factor}: Δt = {dt:.10e} s, ω1Δt = {h[0]:.10f}:")
-        print(f"    (ω1Δt)²/4 = {h[0] ** 2 / 4:.10e}; mode 1 alone peaks at "
-              f"(h²/4)/(1 - h²/4) = {one_mode:.10e}")
-        print(f"    bound Σ_k share_k (h_k²/4)/(1 - h_k²/4) = {bound:.10e}")
-        print(f"    5000 steps: largest (Ekin + Eint + Ehg - Ekin(0))/Ekin(0) = "
-              f"{res['max_dev']:.10e}, smallest = {res['min_dev']:.3e}")
-        ekr, wr, dr = res["at_max_bal"]
-        print(f"    5000 steps: largest balance error |Ebal|/max(Ekin, Eint + Ehg) = "
-              f"{res['max_bal']:.10e} at step {res['max_bal_step']} (Ekin = {ekr:.4f} Ekin(0), "
-              f"Eint + Ehg = {wr:.4f} Ekin(0))")
-        print(f"    balance error above 1e-3: first at step {res['first_bal_1e3']}, in "
-              f"{res['steps_bal_1e3']} of the 5000 steps")
-        check(res["max_ident"] < 1e-12,
-              "Ekin + Wint - Ekin(0) equals (Δt²/8) fᵀM⁻¹f at every step (the step identity of "
-              f"steps 2 and 9 with the trapezoidal work; largest difference {res['max_ident']:.1e})")
-        check(res["min_dev"] > -1e-12 and one_mode * frac[0] * 0.99 < res["max_dev"] <= bound * (1 + 1e-9),
-              "the deviation is never negative and lies between mode 1's peak and the modal bound")
-        if factor == 0.2:
-            compare(res["max_dev"] < 1e-3,
-                    f"Ekin + Eint + Ehg within 1e-3 relative of Ekin(0) over 5000 steps (largest "
-                    f"{res['max_dev']:.3e})")
-            compare(res["max_bal"] < 1e-3,
-                    f"AC #4: balance error below 1e-3 at every step (largest {res['max_bal']:.3e}, "
-                    f"above 1e-3 from step {res['first_bal_1e3']} on, in {res['steps_bal_1e3']} of "
-                    "5000 steps)")
-            compare(abs(h[0] ** 2 / 4 - 1.7e-4) < 0.05e-4,
-                    f"\"(ωΔt)²/4 = 1.7e-4 at 0.2\": {h[0] ** 2 / 4:.3e} with the BT plate's ω1, and "
-                    "the deviation is set by the highest modes, not by mode 1")
-        else:
-            compare(abs(h[0] ** 2 / 4 - 3.4e-3) < 0.1e-3,
-                    f"\"(ωΔt)²/4 = 3.4e-3 at 0.9\": {h[0] ** 2 / 4:.3e} with the BT plate's ω1")
+        print(f"      mode {k + 1}: ω = {omega[k]:.4e} rad/s, ωΔt = {h[k]:.4f}, share of Ekin(0) "
+              f"{share[k]:.4e}, bound {contrib[k]:.4e}")
+    for name, key, series in (("largest deviation (Ekin + Eint + Ehg - Ekin(0))/Ekin(0)", "dev",
+                               np.abs(res["dev"])),
+                              ("largest balance error |Ebal|/max(Ekin, Eint + Ehg)", "bal",
+                               res["bal"])):
+        n = res[f"max_{key}_step"]
+        print(f"    {name} = {res[f'max_{key}']:.10e} at step {n} (t = {n * dt:.6e} s; Ekin = "
+              f"{res['ekr'][n - 1]:.4f} Ekin(0), Eint + Ehg = {res['wr'][n - 1]:.4f} Ekin(0))")
+        peaks = top_peaks(series)
+        side = [f"step {s} is {1 - series[s - 1] / series[n - 1]:.1e} lower"
+                for s in (n - 1, n + 1) if 1 <= s <= len(series)]
+        print("      the next local maxima: " + ", ".join(
+            f"{v:.6e} at step {s} ({100 * (1 - v / peaks[0][1]):.2f} % lower)" for s, v in peaks[1:])
+            + "; " + ", ".join(side))
+    print(f"    smallest deviation {res['min_dev']:.4e}; the balance error reaches 1e-3 in "
+          f"{res['steps_bal_1e3']} of the 5000 steps")
+    worst = float(np.max(np.abs(res["dev"] - mod["dev"])))
+    check(err(mod["ek0"], ek0_mp) < 1e-13 and worst < 1e-12
+          and res["max_dev_step"] == mod["max_dev_step"] and res["max_bal_step"] == mod["max_bal_step"]
+          and err(res["max_dev"], mod["max_dev"]) < 1e-9 and err(res["max_bal"], mod["max_bal"]) < 1e-9,
+          "the exact modal solution (plate_modal: x_n = Δt q̇ sin(nθ)/sin θ, v_n = q̇ cos(nθ) per mode, "
+          "Σ ½ q̇² = Ekin(0)) gives the loop's deviation at every step (largest difference "
+          f"{worst:.1e} of Ekin(0)), and the same maxima at the same steps")
+    check(res["max_ident"] < 1e-12,
+          "Ekin + Wint - Ekin(0) equals (Δt²/8) fᵀM⁻¹f at every step (the step identity of steps 2 "
+          f"and 9 with the trapezoidal work; largest difference {res['max_ident']:.1e})")
+    check(res["min_dev"] > -1e-12 and contrib[0] < res["max_dev"] <= bound * (1 + 1e-9),
+          "the deviation is never negative and lies between mode 1's part of the bound and the "
+          "modal bound")
+    wmax = float(np.max(np.abs(res["w"])))
+    change = plate_dte_change(pm, res["w"])
+    print(f"    the largest deflection is {wmax:.4e} mm, so the geometric nonlinearity is of order "
+          f"(w/t)² = {wmax ** 2:.1e}; min_e Δte(x_{{n+1}}) moves by at most {change:.1e} relative "
+          "over the run, which this model's constant Δt leaves out")
+    check(change < 1e-8, "the loop's own Δt stays constant to 1e-8 over the run")
+    compare(abs(res["max_dev"]) < 1e-3,
+            f"AC #4: Ekin + Eint + Ehg within 1e-3 relative of Ekin(0) over 5000 steps (largest "
+            f"{res['max_dev']:.4e} at step {res['max_dev_step']}, a margin of "
+            f"{1e-3 / res['max_dev']:.2f})")
+    compare(res["max_bal"] < 1e-3,
+            f"AC #4: the balance error below 1e-3 at every step (largest {res['max_bal']:.4e} at step "
+            f"{res['max_bal_step']}, a margin of {1e-3 / res['max_bal']:.2f})")
+    compare(within_printed(M(res["max_dev"]) * 10 ** 4, "2.07")
+            and within_printed(M(res["max_bal"]) * 10 ** 4, "2.85"),
+            "\"the verifier's reference gives 2.07e-4 for the largest deviation and 2.85e-4 for the "
+            "largest balance error\"")
+    return res
 
-    print("  For the orchestrator's decision only (not AC #4 as written): the same 5000 steps with "
-          "other starts or factors; largest deviation and largest balance error:")
-    xs, ys = nodes[free_nodes, 0], nodes[free_nodes, 1]
-    k_ = math.pi / 10
-    sx, sy, cx, cy = np.sin(k_ * xs), np.sin(k_ * ys), np.cos(k_ * xs), np.cos(k_ * ys)
-    shapes = {
-        "sin sin, w only": (100 * sx * sy, None),
-        "sin sin with Kirchhoff rotation rates": (100 * sx * sy,
-                                                  kirchhoff_rates(None, 100 * k_ * cx * sy,
-                                                                  100 * k_ * sx * cy)),
-        "sin² sin², w only": (100 * sx ** 2 * sy ** 2, None),
-        "sin² sin² with Kirchhoff rotation rates": (
-            100 * sx ** 2 * sy ** 2,
-            kirchhoff_rates(None, 100 * k_ * np.sin(2 * k_ * xs) * sy ** 2,
-                            100 * k_ * sx ** 2 * np.sin(2 * k_ * ys))),
-        "the discrete first mode": (None, None),
-    }
-    for factor in (0.2, 0.1):
-        for name, (w, rates) in shapes.items():
-            vv = np.zeros(len(free))
-            if w is None:
-                vv = msq * psi[:, 0]
-                vv *= math.sqrt(ek0 / (0.5 * np.sum(mf * vv * vv)))
-            else:
-                vv[0::3] = w
-                if rates is not None:
-                    vv[1::3], vv[2::3] = rates
-            res = plate_run(Kf, mf, vv, factor * dte_min, 5000)
-            print(f"    factor {factor}, {name}: deviation {res['max_dev']:.3e}, balance error "
-                  f"{res['max_bal']:.3e}")
+
+def ac4_explanation(pm, starts, res, rotary, w_thin):
+    """(c) The numbers of the criterion's explanation (ADR-0012)."""
+    omega, psi, mf, dte_min = pm["omega"], pm["psi"], pm["mf"], pm["dte_min"]
+    dt02, dt09 = 0.2 * dte_min, 0.9 * dte_min
+    h02, h09 = omega[0] * dt02, omega[0] * dt09
+    print("  (c) The criterion's explanation (ADR-0012):")
+    print(f"    ω1 = {omega[0]:.10e} rad/s; Δt = {dt02:.10e} s at 0.2 and {dt09:.10e} s at 0.9; "
+          f"ω1Δt = {h02:.10f} and {h09:.10f}")
+    print(f"    (ω1Δt)²/4 = {h02 ** 2 / 4:.10e} at 0.2 and {h09 ** 2 / 4:.10e} at 0.9; the exact peak "
+          f"of a mode's energy, (h²/4)/(1 - h²/4), is {(h02 ** 2 / 4) / (1 - h02 ** 2 / 4):.10e} "
+          f"and {(h09 ** 2 / 4) / (1 - h09 ** 2 / 4):.10e}")
+    for factor, h in ((0.2, h02), (0.9, h09)):
+        hq = Fr(f"{h:.10f}")
+        steps = int(math.pi / h) + 10  # past the first peak of the internal energy, at n θ = π/2
+        exact, top_dev, top_bal = one_dof_energy(hq, steps)
+        peak = (hq * hq / 4) / (1 - hq * hq / 4)
+        check(exact and top_bal == hq * hq / 4 and hq * hq / 4 <= top_dev <= peak,
+              f"one DOF at the factor {factor} (h = {hq}, {steps} steps, exact rationals): "
+              "Ekin + (1 - h²/4) Wint = Ekin(0) exactly at every step, so the deviation "
+              "(h²/4) Wint/Ekin(0) oscillates between 0 and (h²/4)/(1 - h²/4) (its largest value "
+              f"here {num(top_dev, 10)}), and the balance error is at most h²/4, reached exactly "
+              "whenever Wint >= Ekin")
+    mode1 = plate_run(pm["Kf"], mf, starts["mode1"], dt02, 5000)
+    q1 = (h02 ** 2 / 4) / (1 - h02 ** 2 / 4)
+    check(err(mode1["max_bal"], h02 ** 2 / 4) < 1e-9 and h02 ** 2 / 4 * (1 - 1e-9) <= mode1["max_dev"]
+          <= q1 * (1 + 1e-9),
+          "the plate started in its discrete first mode: the largest balance error over 5000 steps "
+          f"is (ω1Δt)²/4 to round-off ({mode1['max_bal']:.10e}) and the largest deviation "
+          f"({mode1['max_dev']:.10e}) lies between h²/4 and (h²/4)/(1 - h²/4), as on one DOF")
+    compare(within_printed(M(omega[0]) / 10 ** 5, "4.98"),
+            f"ω1 ≈ 4.98e5 rad/s for the 8 x 8 BT plate ({omega[0]:.6e}; the thin plate's is "
+            f"{w_thin:.4e})")
+    compare(within_printed(M(dt02) * 10 ** 8, "4.7"), f"Δt ≈ 4.7e-8 s at the factor 0.2 ({dt02:.6e})")
+    compare(within_printed(M(h02 ** 2 / 4) * 10 ** 4, "1.35")
+            and within_printed(M(h09 ** 2 / 4) * 10 ** 3, "2.74"),
+            f"(ω1Δt)²/4 = 1.35e-4 at the factor 0.2 and 2.74e-3 at 0.9 ({h02 ** 2 / 4:.4e}, "
+            f"{h09 ** 2 / 4:.4e})")
+    ratios = [1 / (1 - h * h / 4) for h in (h02, h09)]  # exact amplitude / (h²/4)
+    compare(all(abs(r - 1) < 0.01 for r in ratios),
+            "\"central differences make a mode's energy oscillate by (ωΔt)²/4 relative\": to first "
+            "order; the exact amplitude, (h²/4)/(1 - h²/4) by the one-DOF check above, is "
+            f"{ratios[0]:.5f} times it at 0.2 and {ratios[1]:.5f} times at 0.9 (2.747e-3 there)")
+    w_only = plate_run(pm["Kf"], mf, starts["w_only"], dt02, 5000)
+    shares = {}
+    for key in ("w_only", "kirchhoff"):
+        qd = psi.T @ (np.sqrt(mf) * starts[key])
+        shares[key] = float(np.sum(qd[rotary] ** 2) / np.sum(qd ** 2))
+    compare(shares["w_only"] > 10 * shares["kirchhoff"],
+            "\"a start with v_z only also excites the rotation-against-shear modes\": it puts "
+            f"{shares['w_only']:.3e} of Ekin(0) into the modes whose kinetic energy is mostly "
+            f"rotary, the criterion's start {shares['kirchhoff']:.3e}")
+    compare(within_printed(M(w_only["max_bal"]) * 10 ** 3, "1.52"),
+            f"\"its balance error reaches 1.52e-3\" ({w_only['max_bal']:.4e} at step "
+            f"{w_only['max_bal_step']}, at or above 1e-3 first at step {w_only['first_bal_1e3']})")
+    print(f"    The criterion's deviation, {res['max_dev']:.3e}, exceeds mode 1's (ω1Δt)²/4 = "
+          f"{h02 ** 2 / 4:.3e}: the higher bending modes listed in (b) add to it, so the "
+          "explanation's 1.35e-4 is mode 1's part, not a bound on the plate's deviation")
+
+
+def ac4_data(pm, starts):
+    """(d) Data: the start with v_z only (AC #4 before ADR-0012), and other starts and factors."""
+    omega, psi, mf, dte_min = pm["omega"], pm["psi"], pm["mf"], pm["dte_min"]
+    print("  (d) Data, not AC #4: the start with v_z only (the criterion before ADR-0012), and "
+          "other starts and factors.")
+    v0 = starts["w_only"]
+    ek0 = 0.5 * np.sum(mf * v0 ** 2)
+    a_el = pm["W"] / pm["nx"]
+    closed = 0.5 * pm["rho"] * pm["t0"] * a_el ** 2 * 100 ** 2 * 4 ** 2  # Σ_{i=1..7} sin²(iπ/8) = 4
+    show("    Ekin(0) with v_z only", ek0, "N mm")
+    check(abs(ek0 - closed) <= 1e-15 * closed,
+          f"Ekin(0) = ½ me 100² (Σ_i sin²(iπ/8))² = {closed!r} N mm, which is also "
+          "½ ρ t0 ∫∫ v_z² dA = ½ ρ t0 100² · 25 mm²")
+    v0m = psi.T @ (np.sqrt(mf) * v0)
+    frac = v0m ** 2 / np.sum(v0m ** 2)
+    print(f"    share of Ekin(0) in mode 1: {frac[0]:.10f}; in the other modes: {1 - frac[0]:.3e}")
+    for factor in (0.2, 0.9):
+        dt = factor * dte_min
+        h = omega * dt
+        contrib = frac * (h ** 2 / 4) / (1 - h ** 2 / 4)  # the modal bound, as in ac4_run
+        bound = np.sum(contrib)
+        if factor == 0.2:
+            print("    the modes that bound the deviation most at the factor 0.2:")
+            for k in np.argsort(-contrib)[:4]:
+                rot = np.sum(psi[1::3, k] ** 2) + np.sum(psi[2::3, k] ** 2)
+                print(f"      mode {k + 1}: ω = {omega[k]:.4e} rad/s, ωΔt = {h[k]:.4f}, share of "
+                      f"Ekin(0) {frac[k]:.4e}, bound {contrib[k]:.4e}, rotary share of its kinetic "
+                      f"energy {rot:.3f}")
+        res = plate_run(pm["Kf"], mf, v0, dt, 5000)
+        n = res["max_bal_step"]
+        print(f"    factor {factor}, v_z only: bound {bound:.10e}; largest deviation "
+              f"{res['max_dev']:.10e} at step {res['max_dev_step']}; largest balance error "
+              f"{res['max_bal']:.10e} at step {n} (Ekin = {res['ekr'][n - 1]:.4f} Ekin(0), "
+              f"Eint + Ehg = {res['wr'][n - 1]:.4f} Ekin(0)); at or above 1e-3 first at step "
+              f"{res['first_bal_1e3']}, in {res['steps_bal_1e3']} of the 5000 steps")
+        check(res["max_ident"] < 1e-12 and res["min_dev"] > -1e-12
+              and contrib[0] < res["max_dev"] <= bound * (1 + 1e-9),
+              f"factor {factor}, v_z only: the step identity holds (largest difference "
+              f"{res['max_ident']:.1e}), and the deviation lies between mode 1's part of the bound "
+              "and the bound")
+    print("    The same 5000 steps for other starts and factors: largest deviation / largest "
+          "balance error:")
+    for key, label in START_LABELS.items():
+        cells = []
+        for factor in (0.2, 0.1, 0.9):
+            res = plate_run(pm["Kf"], mf, starts[key], factor * dte_min, 5000)
+            cells.append(f"factor {factor}: {res['max_dev']:.3e} / {res['max_bal']:.3e}")
+        print(f"      {label}: {'; '.join(cells)}")
 
 
 # --------------------------------------------------------------------------------------------
