@@ -1,11 +1,11 @@
 ---
 id: FS-108
 title: 'CLI v0: formsim run, with progress output and a log'
-status: In Progress
+status: Review
 assignee:
   - '@implementer-c'
 created_date: '2026-12-13T18:08:11Z'
-updated_date: '2026-12-25T20:18:57Z'
+updated_date: '2026-12-25T20:37:20Z'
 labels:
   - tier-c
   - lane-api
@@ -119,4 +119,6 @@ pub(crate) fn log_dispatch(file: File) -> tracing::Dispatch;
 2026-12-25 · Opus 5.5 (orchestrator) · Scaffold merged as 50acf0f (#38), approved in round 2. Round 1 asked for tests of the folder line before the run, of the summary's figures against the facade's own run, and of create_log; all added, with 6 more tests (45, 41 ignored). The reference passes all 45; 77 of 80 mutations fail a test, and the 3 survivors are in the description's pitfalls and on FS-275. Follow-ups: FS-278 (Ctrl-C), FS-279 (the largest balance error in log.txt; contract), FS-280 (a failed write of the run folder's path; for the owner), and a test on FS-275.
 
 2026-12-25 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-108-cli-run. Agent: implementer-c.
+
+2026-12-25 · Haiku 5.5 (implementer-c) · `formsim run` in `formsim-cli`: `args.rs` (clap builder grammar and parse), `output.rs` (escaping, the number format, the diagnostic, progress and summary lines), `run.rs` (the run in the facade's two phases, `create_log`, `log_dispatch`), `main.rs` (`cli` and `main`), CHANGELOG line · all 45 `formsim-cli` tests pass, none ignored; `cargo xtask check` as in Checks · follow-up work, for the orchestrator to file: FS-278 (Ctrl-C cancels a run; `Cancelled` is handled in `run.rs` but never asked for), FS-279 (the largest balance error in `log.txt`; a contract change), FS-280 (a failed write of the run folder's path on stdout; for the owner), and a test on FS-275 (the scaffold's surviving mutation: a project warning shown twice, which needs a project warning that `validate` never gives in v0) · open questions: none for the implementer; the mutation that a `log.txt` which cannot be created gives status 1 instead of 2 is covered only by reading, because no test can make the run folder's log creation fail after the folder is made · `cargo test -p formsim-cli`; `cargo run -p formsim-cli -- run <project folder>`
 <!-- SECTION:NOTES:END -->
