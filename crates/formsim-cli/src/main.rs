@@ -29,34 +29,20 @@ mod output;
 mod run;
 
 /// The exit status of a run that completed, and of `--help` and `--version`.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) const SUCCESS: u8 = 0;
 
 /// The exit status of a run that started and did not complete.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) const RUN_FAILED: u8 = 1;
 
 /// The exit status when no run started, the exit code of clap's usage errors too.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) const NOT_STARTED: u8 = 2;
 
 fn main() -> ExitCode {
-    // FS-009's hand-made parsing, which keeps `--version` working until FS-108 replaces this
-    // body with `ExitCode::from(cli(std::env::args_os(), &mut std::io::stdout(),
-    // &mut std::io::stderr()))`.
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if let [flag] = args.as_slice()
-        && (flag == "--version" || flag == "-V")
-    {
-        println!("formsim {}", env!("CARGO_PKG_VERSION"));
-        return ExitCode::SUCCESS;
-    }
-    eprintln!(
-        "{} {}: not implemented yet",
-        env!("CARGO_PKG_NAME"),
-        env!("CARGO_PKG_VERSION")
-    );
-    ExitCode::FAILURE
+    ExitCode::from(cli(
+        std::env::args_os(),
+        &mut std::io::stdout(),
+        &mut std::io::stderr(),
+    ))
 }
 
 /// The command line: parses `args`, the program's name first ([`args::parse`]), runs the
@@ -69,7 +55,6 @@ fn main() -> ExitCode {
 /// errors, which repeat the arguments); the status is the error's `exit_code()`, 0 or 2.
 ///
 /// Errors in writing to stdout or stderr are ignored.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn cli<I, T>(
     args: I,
     stdout: &mut (dyn Write + Send),
@@ -79,8 +64,17 @@ where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
-    let _ = (args.into_iter().count(), stdout, stderr);
-    todo!("FS-108: the command line")
+    match args::parse(args) {
+        Ok(args::Command::Run(run_args)) => run::run(&run_args, stdout, stderr),
+        Err(error) => {
+            // clap's help and version go to stdout, its usage errors to stderr.
+            let out: &mut (dyn Write + Send) = if error.use_stderr() { stderr } else { stdout };
+            for line in error.render().to_string().lines() {
+                let _ = writeln!(out, "{}", output::escape_controls(line));
+            }
+            u8::try_from(error.exit_code()).unwrap_or(NOT_STARTED)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -126,7 +120,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn clap_messages_go_to_stdout_or_stderr_with_their_status() {
         let (status, out, err) = call(&["formsim", "--help"]);
         assert_eq!(status, SUCCESS);
@@ -155,7 +148,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn errors_in_writing_the_output_are_ignored() {
         // The version on stdout, a usage error on stderr, and a project that is refused before
         // the run: the statuses are those of the commands, whatever the writes give.
@@ -180,7 +172,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn every_entry_of_the_cli_section_is_used() {
         // Every way the command line shows something: the help's descriptions, a diagnostic's
         // lines with each kind of location, its own error, a progress line and the lines after

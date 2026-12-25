@@ -52,7 +52,6 @@ fn refused(project: &Path, folder: &Path, options: &[&str]) -> Vec<String> {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn every_error_of_an_invalid_project_is_printed_in_the_facades_order() {
     // Two errors: the blank's thickness is 0, and the die's STL file is missing.
     let file = fixture_with("refused-two-errors", |json| {
@@ -85,7 +84,6 @@ fn every_error_of_an_invalid_project_is_printed_in_the_facades_order() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn a_missing_project_is_refused() {
     let folder = project_folder("refused-missing");
     let missing = folder.join("elsewhere");
@@ -95,7 +93,6 @@ fn a_missing_project_is_refused() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn a_syntax_error_names_its_line_and_column() {
     let folder = project_folder("refused-syntax");
     let file = write_project(
@@ -115,7 +112,6 @@ fn a_syntax_error_names_its_line_and_column() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn an_stl_syntax_error_names_its_line() {
     // The punch's STL file with a vertex that is not a number, in line 4.
     let file = fixture_with("refused-stl-line", |json| json);
@@ -141,7 +137,6 @@ fn an_stl_syntax_error_names_its_line() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn control_characters_from_the_project_are_escaped() {
     // Both tools have the name "Punch", ESC, "[31m", a newline and "X": a terminal would turn
     // the text red, and the newline would split the line.
