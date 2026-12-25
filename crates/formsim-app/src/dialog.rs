@@ -77,11 +77,13 @@ impl Dialog {
     }
 
     /// States that are not drawn because a position or a value in them is not finite
-    /// (FS-113, criterion 7): an error, [`app::STATE_NOT_FINITE`] with `bad` such states of
-    /// `count`, the first of them at the index `first`, written as its number counted from 1
-    /// (`first + 1`), and its time in s as [`short`] writes it.
+    /// (FS-113, criterion 7), `bad` such states of `count` (`bad` ≥ 1), the first of them at
+    /// the index `first`: an error, with the first's number counted from 1 (`first + 1`) as
+    /// `number`, `count`, and the first's time in s as [`short`] writes it as `time`;
+    /// [`app::STATE_NOT_FINITE_ONE`] when `bad` is 1, and otherwise
+    /// [`app::STATE_NOT_FINITE`], with `bad` too.
     pub fn not_finite(bad: usize, count: usize, first: usize, time: f64) -> Dialog {
-        let _ = (app::STATE_NOT_FINITE, short);
+        let _ = (app::STATE_NOT_FINITE, app::STATE_NOT_FINITE_ONE, short);
         todo!("FS-113: {bad} of {count} states not drawn, the first {first} at {time} s")
     }
 
@@ -257,6 +259,18 @@ mod tests {
              is damaged. Fix: run the simulation again, and report it as a bug in FormSim if it \
              happens again"
         );
+        // One state of 6, the last (index 5), at t = 0.0035 s: the entry of one state.
+        let one = Dialog::not_finite(1, 6, 5, 0.0035);
+        assert_eq!(one.id, "app.state.not_finite_one");
+        assert_eq!(one.severity, Severity::Error);
+        assert_eq!(
+            one.message,
+            "a position or a value is not finite in state 6 of 6, at t = 0.0035 s, so it is not \
+             drawn: the run diverged, or the results file is damaged. Fix: run the simulation \
+             again, and report it as a bug in FormSim if it happens again"
+        );
+        // Two states take the entry of several.
+        assert_eq!(Dialog::not_finite(2, 6, 0, 0.0).id, "app.state.not_finite");
 
         let file = PathBuf::from("runs").join("forming.fsres");
         let empty = Dialog::no_states(&file);

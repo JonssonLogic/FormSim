@@ -82,6 +82,7 @@ mod tests {
             Dialog::device_lost("the driver was reset"),
             Dialog::start_failed(&"no window"),
             Dialog::not_finite(2, 6, 3, 0.002),
+            Dialog::not_finite(1, 6, 3, 0.002),
             Dialog::no_states(&file),
             Dialog::no_nodes(&file),
             Dialog::thread_failed(&file, &std::io::Error::other("out of threads")),

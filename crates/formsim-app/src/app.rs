@@ -27,6 +27,18 @@ pub const WINDOW_SIZE: [f32; 2] = [1280.0, 800.0];
 /// non-sRGB path, which writes the sRGB levels (FS-109).
 pub const VIEW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
+/// The 3-D view's background, in sRGB with alpha last: white, as a printed figure has it.
+pub const VIEW_BACKGROUND: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
+
+/// Whether the 3-D view draws the blank's element edges over the fringe: yes, so that the
+/// mesh shows.
+pub const VIEW_EDGES: bool = true;
+
+/// How far the animation advances in one frame at most, in s: egui's frame time, `stable_dt`,
+/// is limited to this, as egui's docs advise, so that a frame that stalls slows the animation
+/// down instead of jumping over states.
+pub const MAX_FRAME_TIME: f64 = 0.1;
+
 /// The results file named on the command line: the first argument after the program's name,
 /// as it is (it need not be valid Unicode); `None` without one. Further arguments are ignored,
 /// as a file manager may pass several files.
@@ -43,10 +55,12 @@ pub fn native_description(dialog: &Dialog) -> String {
 
 /// Shows `dialog` in the system's message box, through rfd, and waits until the user closes
 /// it: with an error's or a warning's icon, the dialog's title, [`native_description`], and
-/// the system's OK button. It needs no graphics device, so it serves when the window did not
-/// open or the device was lost; every other dialog is drawn in the window.
-pub fn show_native(dialog: &Dialog) {
-    let _ = rfd::MessageDialog::new;
+/// the system's OK button; with the window as its parent (`set_parent`) when there is one, so
+/// that the window, which does not draw while it waits, cannot cover the box. It needs no
+/// graphics device, so it serves when the window did not open (`parent` is `None`) or the
+/// device was lost; every other dialog is drawn in the window.
+pub fn show_native(dialog: &Dialog, parent: Option<&eframe::Frame>) {
+    let _ = (rfd::MessageDialog::new, parent);
     todo!("FS-113: the message box for {}", dialog.id)
 }
 
@@ -60,8 +74,13 @@ pub fn show_native(dialog: &Dialog) {
 /// [`app::RENDER_NO_ADAPTER`](formsim_api::strings::app::RENDER_NO_ADAPTER) as its error.
 ///
 /// Returns success when the user closed the window. If eframe could not open the window,
-/// [`show_native`] shows [`Dialog::start_failed`] with eframe's error, and the status is
-/// failure; after a lost graphics device, too.
+/// [`show_native`] shows [`Dialog::start_failed`] with eframe's error, without a parent, and
+/// the status is failure; after a lost graphics device, too.
+///
+/// On Windows the app is a console program in version 0: a launch from the file manager also
+/// opens a console window, which shows the message of a panic. Hiding it
+/// (`windows_subsystem = "windows"`) would lose that message, so it waits for panics shown in a
+/// message box (a follow-up).
 pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
     let _ = args.into_iter();
     todo!("FS-113: run the app with file_argument, App::new and show_native")
@@ -92,10 +111,18 @@ pub struct App {
     loader: Option<Loader>,
     /// The dialogs still to show, the first one shown.
     dialogs: VecDeque<Dialog>,
-    /// The state whose scene the renderer holds.
+    /// The state of the viewer shown whose scene the renderer holds; `None` before the first
+    /// upload, and again whenever a new viewer arrives, whose states the renderer does not
+    /// hold.
     uploaded: Option<usize>,
-    /// Whether the last frame of the 3-D view failed, so its error is not shown again.
+    /// Whether the last frame of the 3-D view failed, so its error is not shown again; false
+    /// again whenever a new viewer arrives.
     render_failed: bool,
+    /// Whether the 3-D view's last error was `RenderError::OutOfMemory`, with no frame drawn
+    /// since, which in wgpu-core 30 also loses the device (an out-of-memory `write_buffer`): a
+    /// loss that follows it is shown as that error. False again when a frame draws, as
+    /// `render_failed` is, and whenever a new viewer arrives.
+    out_of_memory: bool,
     /// wgpu's message when the device was lost, set by the device-lost callback.
     device_lost: Arc<Mutex<Option<String>>>,
     /// Set when the device was lost, for [`run`]'s exit status.
@@ -109,8 +136,10 @@ impl App {
     /// - the device-lost callback (`Device::set_device_lost_callback`): when wgpu reports
     ///   `DeviceLostReason::Unknown`, the device was lost (a driver reset, a removed GPU, or an
     ///   out-of-memory in an upload, which loses the device in wgpu-core 30): the callback,
-    ///   which runs on any thread, stores wgpu's message and asks `ctx` for a repaint;
-    ///   `Destroyed` comes only from the app's own `destroy()`, and is ignored;
+    ///   which runs on any thread, stores wgpu's message and asks `ctx` for a repaint, which
+    ///   calls [`logic`](eframe::App::logic) even while the window is minimised. wgpu reports
+    ///   `DeviceLostReason::Destroyed` only after `Device::destroy`, which neither the app nor
+    ///   eframe calls; it is ignored, since it is no loss for the user to hear of;
     /// - a [`Loader`] for `file`, if there is one.
     ///
     /// `failed` is set when the device was lost, for [`run`]'s exit status.
@@ -126,26 +155,47 @@ impl App {
 }
 
 impl eframe::App for App {
-    /// One frame. In this order:
+    /// The part of a frame that draws nothing, which eframe also calls while the window is
+    /// minimised or hidden, when a repaint is asked for (it then runs no [`ui`](Self::ui)), so
+    /// that a lost device and a finished load are handled at once. In this order:
     ///
-    /// 1. **A lost device:** if the callback stored a message, [`show_native`] shows
-    ///    [`Dialog::device_lost`] with it, the window closes (`ViewportCommand::Close`), and
-    ///    nothing more is drawn with the renderer: egui cannot draw a dialog on a lost device
-    ///    (the owner's decision of 2026-12-25).
-    /// 2. **The load:** [`Loader::poll`]. A viewer replaces the one shown (a failed load keeps
-    ///    it), the window's title names its file
-    ///    ([`window_title`](crate::text::window_title), through `ViewportCommand::Title`), and
-    ///    its [`dialogs`](Viewer::dialogs) join the queue; a dialog joins the queue. While the
-    ///    file opens, the loader's [`label`](Loader::label) shows with a spinner, and the frame
-    ///    asks for a repaint, since `poll` needs frames.
+    /// 1. **A lost device:** if the callback stored a message, the system's message box
+    ///    ([`show_native`], with the window as parent) shows [`Dialog::device_lost`] with it,
+    ///    or, if the 3-D view's last error was an out of memory (`out_of_memory`), that error's
+    ///    dialog instead, whose cause and fix are the true ones: wgpu-core 30 loses the device
+    ///    after an out-of-memory upload, and the device-lost fix does not fit that cause. Then
+    ///    the window closes (`ViewportCommand::Close`), and nothing more is drawn with the
+    ///    renderer: egui cannot draw a dialog on a lost device (the owner's decision of
+    ///    2026-12-25). The dialogs still in the queue are not shown.
+    /// 2. **The load:** [`Loader::poll`]. Either outcome ends the load (the loader is
+    ///    dropped). A viewer replaces the one shown (a failed load keeps it), the window's
+    ///    title names its file ([`window_title`](crate::text::window_title), through
+    ///    `ViewportCommand::Title`), and its [`dialogs`](Viewer::dialogs) join the queue. A
+    ///    viewer that arrives makes the renderer's scene stale, even at the same state
+    ///    index: `uploaded` becomes `None`, so that step 6 uploads the new file's scene, and
+    ///    `render_failed` and `out_of_memory` become false, so that the new file's errors show.
+    ///    A dialog joins the queue. While the file opens, `logic` asks for a repaint, since
+    ///    `poll` needs frames.
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        let _ = (ctx, frame);
+        todo!("FS-113: the lost device and the load")
+    }
+
+    /// The part of a frame that draws, after [`logic`](Self::logic). In this order:
+    ///
     /// 3. **The menu:** File → Open ([`Labels::menu_file`], [`Labels::menu_open`]) shows rfd's
-    ///    file dialog with the filter [`Labels::file_dialog_results`] for `fsres`, and starts a
-    ///    [`Loader`] for the chosen file, which replaces a load in progress.
+    ///    file dialog with the filter [`Labels::file_dialog_results`] for `fsres` and the
+    ///    window as its parent (`set_parent(frame)`), so that the window, which does not draw
+    ///    while the dialog is open, cannot cover it, and starts a [`Loader`] for the chosen
+    ///    file, which replaces a load in progress. While a file opens, the loader's
+    ///    [`label`](Loader::label) shows with a spinner.
     /// 4. **The controls** (with a file): Previous, Play or Pause, Next, a slider over the
     ///    states with [`Viewer::state_label`], [`Viewer::time_label`], Repeat
     ///    ([`AtEnd::Wrap`](crate::viewer::AtEnd::Wrap)), the range (this state or all states)
     ///    and Fit, each label from [`Labels`]. While the animation plays,
-    ///    [`Viewer::advance`] gets egui's frame time, and the frame asks for a repaint.
+    ///    [`Viewer::advance`] gets egui's `stable_dt`, not more than [`MAX_FRAME_TIME`], and
+    ///    the frame asks for a repaint. Not `unstable_dt`: after an idle wait it is the whole
+    ///    wait, and Play would jump many states at once.
     /// 5. **The colour bar** (with a range): [`Viewer::colour_bar`]'s title, its maximum at the
     ///    top and its minimum at the bottom of a strip in the renderer's colours
     ///    ([`fringe_colour`](formsim_render::fringe_colour)).
@@ -155,24 +205,35 @@ impl eframe::App for App {
     ///    and nothing at all if a side is 0:
     ///    - without a camera, [`Viewer::fit`]; a drag with the primary button orbits
     ///      ([`Viewer::orbit`]), with the secondary or middle button pans ([`Viewer::pan`]),
-    ///      the wheel zooms ([`Viewer::zoom`], about 10 % a notch), and Fit fits again;
-    ///    - when the current state changed, `set_shell` and `set_tools` upload its scene;
-    ///    - `prepare` with the camera and the range of [`Viewer::range`], before the texture is
-    ///      made or resized to the view's size, so that a view larger than the device allows
-    ///      gives `InvalidSize` and not a wgpu validation error; the texture is registered with
-    ///      egui-wgpu's renderer (`register_native_texture`, then
-    ///      `update_egui_texture_from_wgpu_texture` after a resize);
+    ///      the wheel zooms ([`Viewer::zoom`], about 10 % a notch), and Fit fits again. The
+    ///      drag's delta, which egui gives in points, is passed in pixels (times egui's pixels
+    ///      per point), as the view's size is, so that the pan follows the mouse on a scaled
+    ///      display;
+    ///    - when the current state is not the one `uploaded` names, `set_shell` and
+    ///      `set_tools` upload its scene;
+    ///    - `prepare` with the camera and `RenderOptions { range: Viewer::range, edges:`
+    ///      [`VIEW_EDGES`]`, background:` [`VIEW_BACKGROUND`] `}`, before the texture is made or
+    ///      resized to the view's size, so that a view larger than the device allows gives
+    ///      `InvalidSize` and not a wgpu validation error. The texture is made inside an
+    ///      out-of-memory error scope (`push_error_scope(ErrorFilter::OutOfMemory)`, whose
+    ///      `pop()` future is ready at once on native: poll it once with `Waker::noop()`), as
+    ///      the renderer makes its depth texture of the same size: without one, an
+    ///      out-of-memory error goes to wgpu's default error handler, which panics. A failed
+    ///      scope is `RenderError::OutOfMemory`. The texture is registered with egui-wgpu's
+    ///      renderer (`register_native_texture`, then `update_egui_texture_from_wgpu_texture`
+    ///      after a resize);
     ///    - `render` into the texture, in one encoder that the queue submits, and the texture
     ///      shown as an image of the view's size.
     ///
-    ///    An error of `set_shell`, `set_tools` or `prepare` leaves the view blank, and its
-    ///    dialog ([`Dialog::from_render_error`]) joins the queue once, not in every frame,
-    ///    until a frame draws again.
+    ///    An error of `set_shell`, `set_tools`, `prepare` or the texture leaves the view blank,
+    ///    and its dialog ([`Dialog::from_render_error`]) joins the queue once, not in every
+    ///    frame, until a frame draws again; an `OutOfMemory` also sets `out_of_memory`, for
+    ///    step 1.
     /// 7. **The dialogs:** the first in the queue, in a modal window with its
     ///    [`title`](Dialog::title), its message, its [`id_line`](Dialog::id_line) and the
     ///    button [`Labels::dialog_ok`], which closes it; then the next.
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        let _ = (ui, frame);
+        let _ = (ui, frame, VIEW_BACKGROUND, VIEW_EDGES, MAX_FRAME_TIME);
         todo!("FS-113: a frame of the app")
     }
 }

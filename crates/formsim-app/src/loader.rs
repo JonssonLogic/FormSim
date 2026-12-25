@@ -18,8 +18,9 @@ pub const THREAD_NAME: &str = "formsim-load";
 
 /// A results file that opens on a worker thread. The UI thread starts it, shows its
 /// [`label`](Self::label) while it runs, and calls [`poll`](Self::poll) in each frame until
-/// the outcome comes. Dropping a loader before then lets its thread finish and drops the
-/// outcome: a new File → Open replaces the load in progress.
+/// the outcome comes. Dropping a loader before then returns at once, without waiting for its
+/// thread, which finishes on its own and whose outcome is then dropped: a new File → Open
+/// replaces the load in progress, and the UI thread does not wait for the old one.
 ///
 /// The private fields are the scaffold's plan; the implementation may change them.
 #[expect(dead_code, reason = "scaffold for FS-113")]
@@ -137,6 +138,31 @@ mod tests {
         assert_eq!(outcome(&mut loader).err(), Some(dialog("api.results.cut")));
         assert!(loader.poll().is_none());
         assert!(loader.poll().is_none());
+    }
+
+    #[test]
+    #[ignore = "FS-113"]
+    fn dropping_a_loader_does_not_wait_for_its_job() {
+        let (gate, wait) = mpsc::channel::<()>();
+        let loader = Loader::spawn(PathBuf::from("slow.fsres"), move || {
+            // Held until the test opens the gate, after it has timed the drop.
+            let _ = wait.recv();
+            Err(dialog("api.results.cut"))
+        });
+        // The drop runs on a helper thread, so that a drop that waits for the job holds only
+        // that thread, and the gate below still lets the job end.
+        let (dropped, done) = mpsc::channel();
+        let helper = thread::spawn(move || {
+            drop(loader);
+            let _ = dropped.send(());
+        });
+        let returned = done.recv_timeout(Duration::from_secs(5));
+        let _ = gate.send(());
+        helper.join().expect("the drop does not panic");
+        assert!(
+            returned.is_ok(),
+            "dropping the loader waited for its job to end"
+        );
     }
 
     #[test]

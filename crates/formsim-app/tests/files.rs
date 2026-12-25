@@ -70,7 +70,7 @@ fn a_file_without_states_is_refused_with_the_apps_dialog() {
         dialog.message,
         format!(
             "{} holds no states, so there is nothing to show: the run that wrote it stopped \
-             before its first state. Fix: run the project again",
+             before its first state, or the file is damaged. Fix: run the project again",
             path.display()
         )
     );
@@ -136,21 +136,24 @@ fn a_cut_file_opens_with_its_complete_states_and_a_note() {
 fn states_with_values_that_are_not_finite_are_not_drawn_and_a_dialog_says_so() {
     let path = common::not_finite_file("files-not-finite");
     let mut viewer = common::viewer(&path);
-    assert_eq!(viewer.n_states(), 6);
+    assert_eq!(viewer.n_states(), 14);
+    // Only the first and the last state can be drawn (common::not_finite_records lists what
+    // is not finite in each of the others).
     let drawn: Vec<bool> = viewer.states().iter().map(|s| s.range.is_some()).collect();
-    assert_eq!(drawn, [true, false, false, false, false, true]);
+    let expected: Vec<bool> = (0..14).map(|k| k == 0 || k == 13).collect();
+    assert_eq!(drawn, expected);
     for (k, state) in viewer.states().iter().enumerate() {
         assert_eq!(state.bounds.is_some(), drawn[k], "state {k}");
         assert_eq!(viewer.scene(k).is_some(), drawn[k], "state {k}");
     }
-    assert_eq!(viewer.states()[5].range, Some(RANGES[1]));
-    // The range and the box come from the states that can be drawn, 0 and 5.
+    assert_eq!(viewer.states()[13].range, Some(RANGES[1]));
+    // The range and the box come from the states that can be drawn, 0 and 13.
     assert_eq!(viewer.global_range(), Some((0.0, 25.0)));
     assert_eq!(
         viewer.bounds(),
         Some(([0.0, -0.5, -1.125], [2.0, 1.5, 1.0]))
     );
-    // One dialog with the string table's ID, cause and fix: 4 of the 6 states, the first of
+    // One dialog with the string table's ID, cause and fix: 12 of the 14 states, the first of
     // them the second state, at t = 0.001 s.
     assert_eq!(viewer.dialogs().len(), 1, "{:?}", viewer.dialogs());
     let dialog = &viewer.dialogs()[0];
@@ -158,7 +161,7 @@ fn states_with_values_that_are_not_finite_are_not_drawn_and_a_dialog_says_so() {
     assert_eq!(dialog.severity, Severity::Error);
     assert_eq!(
         dialog.message,
-        "a position or a value is not finite in 4 of the 6 states, first in state 2 at \
+        "a position or a value is not finite in 12 of the 14 states, first in state 2 at \
          t = 0.001 s, so those states are not drawn: the run diverged, or the results file is \
          damaged. Fix: run the simulation again, and report it as a bug in FormSim if it \
          happens again"
@@ -170,11 +173,34 @@ fn states_with_values_that_are_not_finite_are_not_drawn_and_a_dialog_says_so() {
     viewer.set_range_mode(RangeMode::PerState);
     assert_eq!(viewer.range(), None);
     assert_eq!(viewer.colour_bar(), None);
-    viewer.set_current(5);
+    viewer.set_current(13);
     assert_eq!(viewer.range(), Some(RANGES[1]));
     // The time of every state shows as the file gives it.
-    viewer.set_current(4);
+    viewer.set_current(7);
     assert_eq!(viewer.time_label(), "t = NaN s");
+    viewer.set_current(8);
+    assert_eq!(viewer.time_label(), "t = inf s");
+}
+
+#[test]
+#[ignore = "FS-113"]
+fn a_single_state_that_is_not_finite_has_its_own_dialog() {
+    // The good file with a NaN thickness in its last state: one state of three is not drawn.
+    let path = common::file_path("files-one-not-finite");
+    let mut states = common::records();
+    states[2].thickness[0] = f32::NAN;
+    common::write(&path, common::tools(), &states, End::Finished);
+    let viewer = common::viewer(&path);
+    assert_eq!(viewer.dialogs().len(), 1, "{:?}", viewer.dialogs());
+    let dialog = &viewer.dialogs()[0];
+    assert_eq!(dialog.id, "app.state.not_finite_one");
+    assert_eq!(dialog.severity, Severity::Error);
+    assert_eq!(
+        dialog.message,
+        "a position or a value is not finite in state 3 of 3, at t = 0.002 s, so it is not \
+         drawn: the run diverged, or the results file is damaged. Fix: run the simulation \
+         again, and report it as a bug in FormSim if it happens again"
+    );
 }
 
 #[test]
@@ -195,28 +221,41 @@ fn the_note_comes_before_the_dialog_of_the_states() {
 #[test]
 #[ignore = "FS-113"]
 fn a_tool_vertex_that_is_not_finite_leaves_nothing_to_draw() {
-    let path = common::infinite_vertex_file("files-infinite-vertex");
-    let mut viewer = common::viewer(&path);
-    assert_eq!(viewer.n_states(), 2);
-    for (k, state) in viewer.states().iter().enumerate() {
-        assert_eq!((state.range, state.bounds), (None, None), "state {k}");
-        assert!(viewer.scene(k).is_none(), "state {k}");
+    // The die's vertex is in every state, so no state can be drawn: a vertex of +∞, one of
+    // NaN, and a finite vertex whose sum with the die's finite position overflows f32 in the
+    // scene (f32::MAX + f32::MAX = +∞).
+    for (case, vertex_x, die_x) in [
+        ("infinite", f32::INFINITY, 0.0),
+        ("nan", f32::NAN, 0.0),
+        ("overflow", f32::MAX, f32::MAX),
+    ] {
+        let path = common::die_vertex_file(&format!("files-vertex-{case}"), vertex_x, die_x);
+        let mut viewer = common::viewer(&path);
+        assert_eq!(viewer.n_states(), 2, "{case}");
+        for (k, state) in viewer.states().iter().enumerate() {
+            assert_eq!(
+                (state.range, state.bounds),
+                (None, None),
+                "{case}: state {k}"
+            );
+            assert!(viewer.scene(k).is_none(), "{case}: state {k}");
+        }
+        assert_eq!(viewer.global_range(), None, "{case}");
+        assert_eq!(viewer.bounds(), None, "{case}");
+        assert_eq!(viewer.range(), None, "{case}");
+        assert_eq!(viewer.colour_bar(), None, "{case}");
+        assert_eq!(viewer.dialogs().len(), 1, "{case}: {:?}", viewer.dialogs());
+        let dialog = &viewer.dialogs()[0];
+        assert_eq!(dialog.id, "app.state.not_finite", "{case}");
+        assert!(
+            dialog
+                .message
+                .contains("in 2 of the 2 states, first in state 1 at t = 0.0 s"),
+            "{case}: {dialog:?}"
+        );
+        // Nothing to frame: fit leaves the camera out, where Camera::fit would panic on the
+        // infinite bounds of an empty scene.
+        viewer.fit((800, 600));
+        assert_eq!(viewer.camera(), None, "{case}");
     }
-    assert_eq!(viewer.global_range(), None);
-    assert_eq!(viewer.bounds(), None);
-    assert_eq!(viewer.range(), None);
-    assert_eq!(viewer.colour_bar(), None);
-    assert_eq!(viewer.dialogs().len(), 1, "{:?}", viewer.dialogs());
-    let dialog = &viewer.dialogs()[0];
-    assert_eq!(dialog.id, "app.state.not_finite");
-    assert!(
-        dialog
-            .message
-            .contains("in 2 of the 2 states, first in state 1 at t = 0.0 s"),
-        "{dialog:?}"
-    );
-    // Nothing to frame: fit leaves the camera out, where Camera::fit would panic on the
-    // infinite bounds of an empty scene.
-    viewer.fit((800, 600));
-    assert_eq!(viewer.camera(), None);
 }

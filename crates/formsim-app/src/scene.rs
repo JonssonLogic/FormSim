@@ -20,19 +20,29 @@ pub struct StateSummary {
     /// The state's time, in s, as the file gives it.
     pub time: f64,
     /// The range (min, max) of the state's thinning in % over its nodes, if the state can be
-    /// drawn. A state cannot be drawn if it has no nodes, or if a value that the viewer shows
-    /// or draws is not finite (NaN or infinite; FS-113, criterion 7): its time, a coordinate
-    /// of a node, the thinning at a node ([`nodal_thinning_percent`], which a thickness that
-    /// is not finite makes NaN or infinite), a coordinate of a tool's position, or a
-    /// coordinate of a vertex of one of its operation's tools. The stresses and strains, which
-    /// version 0 does not show, do not count. Then `range` is `None`.
+    /// drawn; `None` if it cannot. A state cannot be drawn if it has no nodes, or if a value
+    /// of it, or one that the viewer computes from it, is not finite (NaN or infinite; FS-113,
+    /// criterion 7):
+    ///
+    /// - its time;
+    /// - a coordinate of a node;
+    /// - a value of its thickness, stress, plastic strain or transverse shear: version 0 shows
+    ///   only the thinning, but a value that is not finite means a bug or a damaged file
+    ///   wherever it is;
+    /// - a coordinate of a tool's position;
+    /// - the thinning at a node ([`nodal_thinning_percent`]): NaN at a node whose elements
+    ///   have no area, even when every value of the file is finite;
+    /// - a coordinate of a tool's vertex moved by the tool's position, as the scene holds it
+    ///   ([`tool_meshes`]): `vertex + position` in f32 is infinite when the sum of two finite
+    ///   values overflows, and NaN or infinite when the vertex is.
     pub range: Option<(f32, f32)>,
     /// The box (min, max) around the state's [`scene`], in mm ([`bounds`]), if the state can
     /// be drawn; `None` if it cannot, as for `range`.
     pub bounds: Option<([f32; 3], [f32; 3])>,
 }
 
-/// The summary of `state`, as [`StateSummary`] defines it.
+/// The summary of `state`, as [`StateSummary`] defines it: its range and its box come from the
+/// state's [`scene`], so that they are the values that the renderer draws.
 pub fn summarise(state: &StateView<'_>) -> StateSummary {
     todo!("FS-113: the summary of the state at {} s", state.time)
 }

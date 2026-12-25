@@ -11,7 +11,9 @@ use formsim_render::{Camera, Values};
 
 use common::{
     BOUNDS, DIE_TRIANGLES, DIE_VERTICES, ELEMENTS, GLOBAL_RANGE, NODAL, PUNCH_TRIANGLES,
-    PUNCH_VERTICES, RANGES, STATE_BOUNDS, STATES, moved, nodes_at,
+    PUNCH_VERTICES, RANGES, STATE_BOUNDS, STATES, UNEVEN_BOUNDS, UNEVEN_ELEMENTS,
+    UNEVEN_GLOBAL_RANGE, UNEVEN_NODAL, UNEVEN_RANGES, UNEVEN_STATE_BOUNDS, UNEVEN_TIMES,
+    UNEVEN_TOOLS, moved, nodes_at, uneven_nodes_at,
 };
 
 #[test]
@@ -60,6 +62,52 @@ fn the_viewer_reports_each_state_its_range_and_its_tools() {
 
 #[test]
 #[ignore = "FS-113"]
+fn the_range_is_over_the_nodes_weighted_by_area_and_over_every_state() {
+    // The uneven file: three elements in a row, the middle one stretched in state 1, an element
+    // that gets thicker, and the extremes of the range and the box in the middle state
+    // (common::UNEVEN_NODAL has the working).
+    let mut viewer = common::viewer(&common::uneven_file("viewer-uneven"));
+    assert_eq!(viewer.n_states(), 3);
+    assert!(viewer.dialogs().is_empty(), "{:?}", viewer.dialogs());
+    for k in 0..3 {
+        let state = &viewer.states()[k];
+        assert_eq!(state.time, UNEVEN_TIMES[k], "state {k}");
+        assert_eq!(state.range, Some(UNEVEN_RANGES[k]), "state {k}");
+        assert_eq!(state.bounds, Some(UNEVEN_STATE_BOUNDS[k]), "state {k}");
+        let scene = viewer
+            .scene(k)
+            .unwrap_or_else(|| panic!("state {k} of the uneven file can be drawn"));
+        assert_eq!(scene.shell.positions, uneven_nodes_at(k), "state {k}");
+        assert_eq!(scene.shell.quads, UNEVEN_ELEMENTS.to_vec());
+        assert_eq!(
+            scene.shell.values,
+            Some(Values::PerNode(UNEVEN_NODAL[k].to_vec())),
+            "state {k}"
+        );
+        assert_eq!(
+            scene.tools[1].positions,
+            moved(&DIE_VERTICES, UNEVEN_TOOLS[k][1]),
+            "state {k}"
+        );
+    }
+    assert_eq!(viewer.global_range(), Some(UNEVEN_GLOBAL_RANGE));
+    assert_eq!(viewer.bounds(), Some(UNEVEN_BOUNDS));
+    // The colour bar of the range over the states, at the last state, and of the last state's
+    // own range: a thickening shows as a negative thinning.
+    viewer.set_current(2);
+    assert_eq!(
+        viewer.colour_bar().map(|bar| (bar.min, bar.max)),
+        Some(("-25.00 %".to_owned(), "37.50 %".to_owned()))
+    );
+    viewer.set_range_mode(RangeMode::PerState);
+    assert_eq!(
+        viewer.colour_bar().map(|bar| (bar.min, bar.max)),
+        Some(("0.00 %".to_owned(), "18.75 %".to_owned()))
+    );
+}
+
+#[test]
+#[ignore = "FS-113"]
 fn stepping_keeps_the_current_state_within_the_file_and_pauses() {
     let mut viewer = common::viewer(&common::good_file("viewer-step"));
     assert_eq!(viewer.current(), 0);
@@ -73,6 +121,14 @@ fn stepping_keeps_the_current_state_within_the_file_and_pauses() {
     assert_eq!(viewer.current(), 1);
     viewer.step(-7);
     assert_eq!(viewer.current(), 0);
+    viewer.step(isize::MAX);
+    assert_eq!(viewer.current(), 2);
+    viewer.step(isize::MIN);
+    assert_eq!(viewer.current(), 0);
+    // From a state past the first, the largest steps must not overflow either: current + delta
+    // in isize overflows for isize::MAX once current is past 0, and delta.abs() overflows for
+    // isize::MIN (debug builds panic on both).
+    viewer.step(1);
     viewer.step(isize::MAX);
     assert_eq!(viewer.current(), 2);
     viewer.step(isize::MIN);
@@ -374,4 +430,30 @@ fn the_mouse_orbits_pans_and_zooms_within_limits() {
     // A new fit starts again from the fitted view.
     viewer.fit((800, 600));
     assert_eq!(viewer.camera(), Some(fitted));
+
+    // A fit in a view of another shape has its own distance, larger in a narrow view, and the
+    // zoom's limits follow the last fit's distance.
+    viewer.fit((400, 600));
+    let narrow = viewer.camera().expect("the good file can be framed");
+    let (min, max) = BOUNDS;
+    assert_eq!(narrow, Camera::fit(min, max, FIT_DIRECTION, 400.0 / 600.0));
+    assert!(narrow.distance > fitted.distance * 1.1, "{narrow:?}");
+    for _ in 0..200 {
+        viewer.zoom(0.5);
+    }
+    assert!(
+        close(distance(&viewer), narrow.distance * ZOOM_LIMIT),
+        "{} is not the last fitted distance {} · {ZOOM_LIMIT}",
+        distance(&viewer),
+        narrow.distance
+    );
+    for _ in 0..200 {
+        viewer.zoom(2.0);
+    }
+    assert!(
+        close(distance(&viewer), narrow.distance / ZOOM_LIMIT),
+        "{} is not the last fitted distance {} / {ZOOM_LIMIT}",
+        distance(&viewer),
+        narrow.distance
+    );
 }

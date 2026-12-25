@@ -1,16 +1,18 @@
-//! The app's sources keep nothing of the scaffold (FS-113, criterion 8). It matters here more
-//! than elsewhere: no test reaches the eframe glue (`app::run`, `App` and `show_native`), so a
-//! `todo!()` left there would fail no other test.
+//! The app's sources and tests keep nothing of the scaffold (FS-113, criterion 8). It matters
+//! here more than elsewhere: no test reaches the eframe glue (`app::run`, `App` and
+//! `show_native`), so an unfinished body left there would fail no other test, and an ignored
+//! test left in `tests/` would never run.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The marks of the scaffold: its unfinished bodies, its ignored tests and its expectations.
+/// Each is built with `concat!`, so that this file does not hold the marks it looks for.
 const MARKS: [&str; 4] = [
-    "todo!(",
-    "unimplemented!(",
-    "ignore = \"FS-113\"",
-    "scaffold for FS-113",
+    concat!("todo", "!("),
+    concat!("unimplemented", "!("),
+    concat!("ignore = \"FS-", "113\""),
+    concat!("scaffold for FS-", "113"),
 ];
 
 /// Every `.rs` file under `folder`, in its subfolders too, sorted.
@@ -36,13 +38,17 @@ fn rust_files(folder: &Path) -> Vec<PathBuf> {
 #[test]
 #[ignore = "FS-113"]
 fn the_sources_keep_nothing_of_the_scaffold() {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let files = rust_files(&src);
-    assert!(
-        files.iter().any(|f| f.ends_with("app.rs")),
-        "the check found no sources in {}",
-        src.display()
-    );
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    for (folder, file) in [("src", "app.rs"), ("tests", "sources.rs")] {
+        let found = rust_files(&crate_dir.join(folder));
+        assert!(
+            found.iter().any(|f| f.ends_with(file)),
+            "the check found no {file} in {}",
+            crate_dir.join(folder).display()
+        );
+        files.extend(found);
+    }
     let mut left = Vec::new();
     for file in &files {
         let text = fs::read_to_string(file)

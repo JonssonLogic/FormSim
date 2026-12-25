@@ -42,6 +42,33 @@ pub const ELEMENTS: [[u32; 4]; 2] = [[0, 1, 4, 3], [1, 2, 5, 4]];
 /// The initial thickness t0 of both elements, in mm.
 pub const T0: f32 = 1.0;
 
+/// The blank of the uneven file at t = 0, in mm: 3 × 1 square elements of 1 mm in the plane
+/// z = 0, so that each inner node has two elements and the elements' extremes are not the
+/// nodes' extremes.
+///
+/// ```text
+/// 4 ---- 5 ---- 6 ---- 7
+/// |  e0  |  e1  |  e2  |
+/// 0 ---- 1 ---- 2 ---- 3
+/// ```
+pub const UNEVEN_NODES: [[f32; 3]; 8] = [
+    [0.0, 0.0, 0.0],
+    [1.0, 0.0, 0.0],
+    [2.0, 0.0, 0.0],
+    [3.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0],
+    [1.0, 1.0, 0.0],
+    [2.0, 1.0, 0.0],
+    [3.0, 1.0, 0.0],
+];
+
+/// The uneven file's elements e0, e1 and e2, counterclockwise about +z.
+pub const UNEVEN_ELEMENTS: [[u32; 4]; 3] = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6]];
+
+/// The initial thickness t0 of the uneven file's elements, in mm: not 1, so that the thinning
+/// (t0 − t)/t0 differs from 1 − t.
+pub const UNEVEN_T0: f32 = 2.0;
+
 /// The punch in its own frame: a square of 1 mm, two triangles.
 pub const PUNCH_VERTICES: [[f32; 3]; 4] = [
     [0.0, 0.0, 0.0],
@@ -126,6 +153,77 @@ pub const STATE_BOUNDS: [([f32; 3], [f32; 3]); 3] = [
 
 /// The box around the three states.
 pub const BOUNDS: ([f32; 3], [f32; 3]) = ([0.0, -0.5, -1.25], [2.0, 1.5, 1.0]);
+
+/// The uneven file's times, in s.
+pub const UNEVEN_TIMES: [f64; 3] = [0.0, 0.001, 0.002];
+
+/// The x of the uneven file's nodes 0 to 3 and 4 to 7 in each state. In state 1 the middle
+/// element e1 is stretched to 3 mm along x, so that its area is 3 mm² while e0's and e2's stay
+/// 1 mm²; in states 0 and 2 the blank is as at t = 0.
+pub const UNEVEN_X: [[f32; 4]; 3] = [
+    [0.0, 1.0, 2.0, 3.0],
+    [0.0, 1.0, 4.0, 5.0],
+    [0.0, 1.0, 2.0, 3.0],
+];
+
+/// The z of the whole uneven blank in each state, in mm.
+pub const UNEVEN_Z: [f32; 3] = [0.0, -0.25, -0.5];
+
+/// The thicknesses of e0, e1 and e2 in each state of the uneven file, in mm (t0 = 2). The
+/// elements' thinning, 100·(t0 − t)/t0, is (0, 0, 0), (0, 50, −25) and (0, 25, 12.5) %: e2
+/// gets thicker in state 1.
+pub const UNEVEN_THICKNESS: [[f32; 3]; 3] = [[2.0, 2.0, 2.0], [2.0, 1.0, 2.5], [2.0, 1.5, 1.75]];
+
+/// The punch's and the die's positions in each state of the uneven file, in mm: the die is
+/// lowest in state 1, the middle one.
+pub const UNEVEN_TOOLS: [[[f32; 3]; 2]; 3] = [
+    [[0.5, 0.0, 1.0], [0.0, -0.5, -1.0]],
+    [[0.5, 0.0, 0.5], [0.0, -0.5, -2.0]],
+    [[0.5, 0.0, 0.25], [0.0, -0.5, -1.5]],
+];
+
+/// The thinning at each node of the uneven file in %, per state: the area-weighted mean of the
+/// elements' thinning at the node (ADR-0005), with the areas of the state.
+///
+/// - State 0: 0 everywhere.
+/// - State 1, with the areas (1, 3, 1) mm²: nodes 0 and 4 have only e0, 0; nodes 1 and 5
+///   (1·0 + 3·50)/4 = 37.5; nodes 2 and 6 (3·50 + 1·(−25))/4 = 31.25; nodes 3 and 7 only e2,
+///   −25. A plain mean would give 25 and 12.5, and the elements' range is (−25, 50), not the
+///   nodes' (−25, 37.5).
+/// - State 2, with equal areas: 0, (0 + 25)/2 = 12.5, (25 + 12.5)/2 = 18.75 and 12.5. The
+///   elements' range is (0, 25), the nodes' (0, 18.75).
+pub const UNEVEN_NODAL: [[f32; 8]; 3] = [
+    [0.0; 8],
+    [0.0, 37.5, 31.25, -25.0, 0.0, 37.5, 31.25, -25.0],
+    [0.0, 12.5, 18.75, 12.5, 0.0, 12.5, 18.75, 12.5],
+];
+
+/// The thinning range (min, max) in % of each state of the uneven file, over its nodes.
+pub const UNEVEN_RANGES: [(f32, f32); 3] = [(0.0, 0.0), (-25.0, 37.5), (0.0, 18.75)];
+
+/// The uneven file's thinning range over its three states: both ends from state 1, the middle
+/// one, so that a range that keeps the first or the last state's end is wrong.
+pub const UNEVEN_GLOBAL_RANGE: (f32, f32) = (-25.0, 37.5);
+
+/// The box (min, max) around each state of the uneven file, in mm. In x the blank spans 0 to 3
+/// (5 in state 1), beyond the die (0 to 2) and the punch (0.5 to 1.5); in y the die spans −0.5
+/// to 1.5; in z the punch is the top and the die the bottom.
+pub const UNEVEN_STATE_BOUNDS: [([f32; 3], [f32; 3]); 3] = [
+    ([0.0, -0.5, -1.0], [3.0, 1.5, 1.0]),
+    ([0.0, -0.5, -2.0], [5.0, 1.5, 0.5]),
+    ([0.0, -0.5, -1.5], [3.0, 1.5, 0.25]),
+];
+
+/// The box around the uneven file's three states: the x maximum and the z minimum from state
+/// 1, the z maximum from state 0, so that a box that keeps one state's corner is wrong.
+pub const UNEVEN_BOUNDS: ([f32; 3], [f32; 3]) = ([0.0, -0.5, -2.0], [5.0, 1.5, 1.0]);
+
+/// The uneven file's node positions in state `k`.
+pub fn uneven_nodes_at(k: usize) -> Vec<[f32; 3]> {
+    (0..8)
+        .map(|n| [UNEVEN_X[k][n % 4], UNEVEN_NODES[n][1], UNEVEN_Z[k]])
+        .collect()
+}
 
 /// The blank's node positions in `state`.
 pub fn nodes_at(state: &State) -> Vec<[f32; 3]> {
@@ -228,11 +326,31 @@ pub fn file_path(name: &str) -> PathBuf {
     folder.join("forming.fsres")
 }
 
+/// The blank's mesh: [`NODES`], [`ELEMENTS`], [`T0`], one integration point.
+pub fn mesh() -> MeshRecord {
+    MeshRecord {
+        integration_points: 1,
+        nodes: NODES.to_vec(),
+        elements: ELEMENTS.to_vec(),
+        initial_thickness: vec![T0; ELEMENTS.len()],
+    }
+}
+
 /// Writes a results file at `path`: one forming operation with `tools`, the blank's mesh
-/// ([`NODES`], [`ELEMENTS`], [`T0`], one integration point), and `states`, ending as `end`
-/// says. The writer checks the arrays' sizes, not their values, so a value may be NaN or
-/// infinite.
+/// ([`mesh`]), and `states`, ending as `end` says. The writer checks the arrays' sizes, not
+/// their values, so a value may be NaN or infinite.
 pub fn write(path: &Path, tools: Vec<ToolRecord>, states: &[StateRecord], end: End) {
+    write_with_mesh(path, mesh(), tools, states, end);
+}
+
+/// Writes a results file at `path` as [`write`] does, with the blank's mesh `mesh`.
+pub fn write_with_mesh(
+    path: &Path,
+    mesh: MeshRecord,
+    tools: Vec<ToolRecord>,
+    states: &[StateRecord],
+    end: End,
+) {
     let mut writer =
         ResultsWriter::create(path, Header::RESULTS).expect("the test file can be created");
     writer
@@ -241,14 +359,7 @@ pub fn write(path: &Path, tools: Vec<ToolRecord>, states: &[StateRecord], end: E
             tools,
         })
         .expect("the operation fits");
-    writer
-        .write_mesh(MeshRecord {
-            integration_points: 1,
-            nodes: NODES.to_vec(),
-            elements: ELEMENTS.to_vec(),
-            initial_thickness: vec![T0; ELEMENTS.len()],
-        })
-        .expect("the mesh fits");
+    writer.write_mesh(mesh).expect("the mesh fits");
     for state in states {
         writer.write_state(state.clone()).expect("the state fits");
     }
@@ -267,39 +378,81 @@ pub fn good_file(name: &str) -> PathBuf {
     path
 }
 
-/// The states of the file whose values are not finite in some states (FS-113, criterion 7):
+/// The uneven file of the test `name`, finished: the blank of [`UNEVEN_NODES`],
+/// [`UNEVEN_ELEMENTS`] and [`UNEVEN_T0`], the [`tools`], and three states of
+/// [`UNEVEN_TIMES`], [`UNEVEN_X`], [`UNEVEN_Z`], [`UNEVEN_THICKNESS`] and [`UNEVEN_TOOLS`],
+/// with zero stresses and strains. Its values are exact in f32 and f64.
+pub fn uneven_file(name: &str) -> PathBuf {
+    let path = file_path(name);
+    let mesh = MeshRecord {
+        integration_points: 1,
+        nodes: UNEVEN_NODES.to_vec(),
+        elements: UNEVEN_ELEMENTS.to_vec(),
+        initial_thickness: vec![UNEVEN_T0; UNEVEN_ELEMENTS.len()],
+    };
+    let states: Vec<StateRecord> = (0..3)
+        .map(|k| StateRecord {
+            time: UNEVEN_TIMES[k],
+            nodes: uneven_nodes_at(k),
+            thickness: UNEVEN_THICKNESS[k].to_vec(),
+            stress: vec![[0.0; 3]; 3],
+            plastic_strain: vec![0.0; 3],
+            transverse_shear: vec![[0.0; 2]; 3],
+            tool_positions: UNEVEN_TOOLS[k].to_vec(),
+        })
+        .collect();
+    write_with_mesh(&path, mesh, tools(), &states, End::Finished);
+    path
+}
+
+/// The states of the file whose values are not finite in some states (FS-113, criterion 7).
+/// Each kind of value is NaN in one state and infinite in another where both can be written,
+/// so that a check for only one of the two is caught:
 ///
 /// 0. [`STATES`]\[0\], at t = 0;
 /// 1. a NaN thickness of e1, at t = 0.001;
-/// 2. an infinite z of node 2, at t = 0.002;
-/// 3. a punch at x = −∞, at t = 0.003;
-/// 4. a NaN time;
-/// 5. [`STATES`]\[1\] at t = 0.005, with the range [`RANGES`]\[1\].
+/// 2. an infinite thickness of e0, at t = 0.002, whose thinning is −∞;
+/// 3. an infinite z of node 2, at t = 0.003;
+/// 4. a NaN x of node 4, at t = 0.004;
+/// 5. a punch at x = −∞, at t = 0.005;
+/// 6. a die at y = NaN, at t = 0.006;
+/// 7. a NaN time;
+/// 8. an infinite time;
+/// 9. e1 folded to no area, at t = 0.009: nodes 2 and 5 at x = 1, on nodes 1 and 4. Every
+///    value of the file is finite, but nodes 2 and 5, which only e1 names, get a NaN thinning
+///    (0/0 in the area-weighted mean);
+/// 10. a NaN σ12 of e0, at t = 0.010;
+/// 11. a plastic strain of −∞ in e1, at t = 0.011;
+/// 12. an infinite transverse shear σ31 of e1, at t = 0.012;
+/// 13. [`STATES`]\[1\] at t = 0.013, with the range [`RANGES`]\[1\].
 ///
-/// States 1 to 5 have the values of [`STATES`]\[1\] apart from their own change.
+/// States 1 to 13 have the values of [`STATES`]\[1\] apart from their own change.
 pub fn not_finite_records() -> Vec<StateRecord> {
-    let good = record(&STATES[0]);
     let later = record(&STATES[1]);
-    let mut nan_thickness = later.clone();
-    nan_thickness.time = 0.001;
-    nan_thickness.thickness[1] = f32::NAN;
-    let mut infinite_node = later.clone();
-    infinite_node.time = 0.002;
-    infinite_node.nodes[2][2] = f32::INFINITY;
-    let mut infinite_tool = later.clone();
-    infinite_tool.time = 0.003;
-    infinite_tool.tool_positions[0][0] = f32::NEG_INFINITY;
-    let mut nan_time = later.clone();
-    nan_time.time = f64::NAN;
-    let mut last = later;
-    last.time = 0.005;
+    let changed = |time: f64, change: fn(&mut StateRecord)| {
+        let mut state = later.clone();
+        state.time = time;
+        change(&mut state);
+        state
+    };
     vec![
-        good,
-        nan_thickness,
-        infinite_node,
-        infinite_tool,
-        nan_time,
-        last,
+        record(&STATES[0]),
+        changed(0.001, |s| s.thickness[1] = f32::NAN),
+        changed(0.002, |s| s.thickness[0] = f32::INFINITY),
+        changed(0.003, |s| s.nodes[2][2] = f32::INFINITY),
+        changed(0.004, |s| s.nodes[4][0] = f32::NAN),
+        changed(0.005, |s| s.tool_positions[0][0] = f32::NEG_INFINITY),
+        changed(0.006, |s| s.tool_positions[1][1] = f32::NAN),
+        changed(f64::NAN, |_| {}),
+        changed(f64::INFINITY, |_| {}),
+        changed(0.009, |s| {
+            s.nodes[2][0] = 1.0;
+            s.nodes[5][0] = 1.0;
+        }),
+        changed(0.010, |s| s.stress[0][2] = f32::NAN),
+        changed(0.011, |s| s.plastic_strain[1] = f32::NEG_INFINITY),
+        changed(0.012, |s| s.transverse_shear[1][1] = f32::INFINITY),
+        changed(0.013, |_| {}),
     ]
 }
 
@@ -310,13 +463,20 @@ pub fn not_finite_file(name: &str) -> PathBuf {
     path
 }
 
-/// A file whose die has a vertex at x = +∞, so that none of its states can be drawn:
-/// [`STATES`]\[0\] and \[1\], finished.
-pub fn infinite_vertex_file(name: &str) -> PathBuf {
+/// A file whose die has its vertex 1 at x = `vertex_x`, and whose two states, [`STATES`]\[0\]
+/// and \[1\], put the die at x = `die_x`; finished. The tests give it a vertex that is not
+/// finite, or a finite vertex and position whose sum in f32 is infinite, so that none of its
+/// states can be drawn.
+pub fn die_vertex_file(name: &str, vertex_x: f32, die_x: f32) -> PathBuf {
     let path = file_path(name);
     let mut tools = tools();
-    tools[1].vertices[1][0] = f32::INFINITY;
-    write(&path, tools, &records()[..2], End::Finished);
+    tools[1].vertices[1][0] = vertex_x;
+    let mut states = records();
+    states.truncate(2);
+    for state in &mut states {
+        state.tool_positions[1][0] = die_x;
+    }
+    write(&path, tools, &states, End::Finished);
     path
 }
 
@@ -345,8 +505,11 @@ pub fn other_version_file(name: &str) -> PathBuf {
     path
 }
 
-/// A file that is not a FormSim file: an ASCII STL file of 26 bytes, given the results file's
-/// name, as a user who picks the wrong file gives it.
+/// A file that is not a FormSim file: an ASCII STL file of 25 bytes, given the results file's
+/// name, as a user who picks the wrong file gives it. Its first bytes are not the results
+/// format's magic string, which the reader checks before the header's length
+/// (docs/formats/results.md, "The file header"), so it is not a FormSim file
+/// (`api.results.not_formsim`) whatever its length.
 pub fn text_file(name: &str) -> PathBuf {
     let path = file_path(name);
     fs::write(&path, "solid tool\nendsolid tool\n").expect("the text file can be written");
