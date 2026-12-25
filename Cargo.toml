@@ -47,3 +47,24 @@ missing_docs = "warn"
 
 [workspace.lints.clippy]
 dbg_macro = "warn"
+
+# The dev profile builds the numerics crates optimised (FS-273). The tests drive their hot
+# loops, which cost about 26 microseconds per element and step unoptimised. Debug assertions
+# and overflow checks stay on: they are separate settings of the dev profile.
+[profile.dev.package.formsim-core]
+opt-level = 2
+
+[profile.dev.package.formsim-material]
+opt-level = 2
+
+[profile.dev.package.formsim-element]
+opt-level = 2
+
+[profile.dev.package.formsim-contact]
+opt-level = 2
+
+[profile.dev.package.formsim-geom]
+opt-level = 2
+
+[profile.dev.package.formsim-explicit]
+opt-level = 2
