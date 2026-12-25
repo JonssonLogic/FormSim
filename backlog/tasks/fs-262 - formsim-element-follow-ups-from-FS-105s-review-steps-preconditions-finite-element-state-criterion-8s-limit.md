@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-23T07:15:58Z'
+updated_date: '2026-12-25T02:20:59Z'
 labels:
   - tier-b
   - lane-element
@@ -38,3 +39,9 @@ Owned paths, criteria and tests come with the detailing.
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-25 · Opus 5.5 (orchestrator) · From FS-106 (#34, merged as cfb6baa; reference values #33, b02c417; ADR-0012): still open. Until the element pass checks the element state for finite values, the solver's non-finite acceleration check is the backstop.
+<!-- SECTION:NOTES:END -->

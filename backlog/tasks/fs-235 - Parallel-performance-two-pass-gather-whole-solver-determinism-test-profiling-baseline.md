@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:09:02Z'
-updated_date: '2026-12-24T22:58:28Z'
+updated_date: '2026-12-25T02:20:58Z'
 labels:
   - tier-a
   - lane-explicit
@@ -61,4 +61,6 @@ The solver's parallel performance in `formsim-explicit` and the crates it calls:
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-105 (#20, merged as 6b70d15; reference values #19, 2b68d15): the element pass runs check_nodes every step, and its failure scan is sequential: about 2 % of a 100 × 100 step. Baseline: 1.42 ms elastic and 7.47 ms plastic per step of 10 000 elements with NIP 7 on 16 logical CPUs (cargo bench -p formsim-element --bench step).
 
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-112 (#25, merged as aa3a6f7): the contact pass's benchmark baseline, cargo bench -p formsim-contact --bench pass: 10 000 nodes against a 19 800-triangle sphere (radius 100 mm, t0 = 1 mm, nodes 100 to 102 mm from the centre) takes 2.28 ms on 16 threads (2.16 to 2.43 ms) and 17.7 ms with RAYON_NUM_THREADS=1, on the owner's i7-11850H. The tool totals read the node-major per_tool array with stride n_tools, which a profile may want transposed.
+
+2026-12-25 · Opus 5.5 (orchestrator) · From FS-106 (#34, merged as cfb6baa; reference values #33, b02c417; ADR-0012): (1) the solver's loops split only above MIN_TASK_LEN = 4096 entries, so the whole-solver determinism test needs a mesh with more than 2 × 4096 nodes (the dome's 121 nodes never split); (2) criterion 6's stop at the factor 0.9 rests on round-off (tests/stability.rs, step 176): a change in the order of the floating-point operations can move it or remove it (FS-271 makes the stop robust); (3) the baseline: solver_step_100x100_nip7_bh250_one_tool 4.11 ms per step (95 % interval 3.94 to 4.30 ms), 100 × 100 elements, NIP 7, one hemispherical punch in contact, rayon's default pool, Intel Core i7-11850H, 16 logical processors (cargo bench -p formsim-explicit --bench step).
 <!-- SECTION:NOTES:END -->
