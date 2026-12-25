@@ -1,10 +1,11 @@
 ---
 id: FS-111
 title: 'formsim-api facade v0: open and validate projects, mesh, run, open results'
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-a'
 created_date: '2026-12-13T18:08:17Z'
-updated_date: '2026-12-25T02:21:12Z'
+updated_date: '2026-12-25T02:26:57Z'
 labels:
   - tier-a
   - lane-api
@@ -101,4 +102,6 @@ From FS-107's scaffold (#12): GeomError names edges and vertices by VertexId, nu
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-263 (#27, merged as be7aca5) and its review: the error enums of the internal crates are no longer #[non_exhaustive] (ARCHITECTURE.md, Error handling). Map each of them with a match that has no wildcard arm, including the CoreError, ElementError, MaterialError and ContactError that FS-106's run failures carry, so that criterion 2's test covers them too; enable clippy's wildcard_enum_match_arm and match_wildcard_for_single_variants in formsim-api to enforce it. ADR-0011 should also say whether formsim-api's own error types follow the rule, and how the facade matches formsim-results' FileEnd, which keeps #[non_exhaustive] and so needs a wildcard arm.
 
 2026-12-25 · Opus 5.5 (orchestrator) · From FS-106 (#34, merged as cfb6baa; reference values #33, b02c417; ADR-0012): map a project to FormingSetup (mesh, t0, density, material, shell parameters, Clamps with Fixed::Translations or Fixed::All, Tools with name, TriMesh and Motion, end time, time-step factor, output times; initial_velocities None, which the project file does not expose) and call run(setup, &mut writer, progress), which borrows the writer: finish it whatever the outcome. Motion::prescribed normalises the axis; the setup rejects an axis that is not of unit length. Outcome::Completed does not certify the result: a diverging run can pass its end time (FS-271). On a failed run the beyond-table warning reaches only the log, not the error: decide whether the diagnostic carries it. The solver does not check the elements' orientation (FS-272); running FS-103's quality report before a run is the other way. Every ExplicitError, SetupError and the CoreError, ElementError, MaterialError and ContactError they carry need message IDs (criterion 2).
+
+2026-12-25 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-111-api-facade. Agent: implementer-a.
 <!-- SECTION:NOTES:END -->
