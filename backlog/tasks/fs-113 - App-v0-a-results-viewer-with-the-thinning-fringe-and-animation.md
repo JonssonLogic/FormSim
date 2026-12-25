@@ -1,11 +1,11 @@
 ---
 id: FS-113
 title: 'App v0: a results viewer with the thinning fringe and animation'
-status: Review
+status: In Progress
 assignee:
-  - '@implementer-b'
+  - '@implementer-a'
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-25T20:43:26Z'
+updated_date: '2026-12-25T21:23:37Z'
 labels:
   - tier-b
   - lane-results
@@ -215,4 +215,6 @@ impl eframe::App for App { fn logic(&mut self, ctx: &egui::Context, frame: &mut 
 2026-12-25 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-113-results-viewer. Agent: implementer-b.
 
 2026-12-25 · Sonnet 5.5 · Function bodies of formsim-app: `text` (short, titles, labels), `dialog` (every constructor through `own_error`, `from_render_error` as a match with no wildcard arm), `scene` (`summarise` checks every value of the state and of its scene for finiteness, then takes range and box from the scene), `viewer` (open, stepping, animation by `floor` of the part advanced with u128 arithmetic for wrap and for absurd frame times, ranges cached at open, camera and zoom clamped to the fit distance by ZOOM_LIMIT), `loader` (`start` goes through `spawn`; a failed thread start is an outcome; the worker ignores a failed send; a worker panic is resumed on `poll`), and `app` (menu with rfd's file dialog parented to the window, controls, colour bar, the 3-D view with texture in an out-of-memory error scope polled once with `Waker::noop()`, modal dialogs, lost-device handling in `logic`) · all 41 scaffold tests pass and cargo xtask check is green; the glue (`run`, `App`, `show_native`) is reached by no test, and was run only as a smoke test (no crash, nothing on stderr), the window itself not looked at: criterion 6 is the owner's check in FS-110 · follow-up: none beyond FS-281 to FS-286, which the task lists; one note for the review: a `Fit` click and the camera use the view's size in pixels of the frame in which the view draws, so a fit before the first frame is a fit at the first drawn size · open questions: none · `cargo test -p formsim-app`; `cargo run -p formsim-app -- <results file>`
+
+2026-12-25 · Opus 5.5 (orchestrator) · Escalated to tier A after two consecutive "changes requested" verdicts on tier B's work (#41: round 1 on e9e2fed, round 2 on f3e7843). Round 2 found round 1's findings all fixed; its one Must fix is in a test that round added (edges.rs: the Stop test from state 1), with a Should fix on a loader test's comment. Branch task/FS-113-results-viewer freed at f3e7843 (clean, pushed). Agent: implementer-a.
 <!-- SECTION:NOTES:END -->
