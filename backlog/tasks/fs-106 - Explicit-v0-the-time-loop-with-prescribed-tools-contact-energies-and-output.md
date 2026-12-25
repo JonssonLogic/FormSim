@@ -5,7 +5,7 @@ status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:07Z'
-updated_date: '2026-12-25T01:18:14Z'
+updated_date: '2026-12-25T01:19:23Z'
 labels:
   - tier-a
   - lane-explicit
@@ -139,4 +139,6 @@ The pieces of the loop (the central-difference updates of steps 2, 4, 8 and 9, t
 2026-12-25 · Opus 5.5 (orchestrator) · Owner decision, ADR-0012 (#35, merged as 345ce02): criterion 4 starts the plate with the transverse velocity and the Kirchhoff rotation rates (ω_x = ∂v_z/∂y, ω_y = −∂v_z/∂x); the limits (1e-3) and the factor (0.2) stay. Criterion 4 is amended, and its explanation now uses the BT plate's ω1 = 4.98e5 rad/s (the verifier's finding 2). The setup's start option needs rotation rates as well as translations; the verifier adds checks for the new start's Ekin(0), deviation and balance error to #33; the test then loses its #[ignore]. Also decided: the divergence stop (a run whose Δt grows can pass its end time before a failure check fires) becomes a follow-up task when FS-106 is Done, not a change to FS-106. The previous session's implementer and verifier cannot be resumed: their branches were freed (no uncommitted work), and new agents take them after the round 1 verdict.
 
 2026-12-25 · Opus 5.5 (orchestrator) · The verifier's update for ADR-0012 is #33 at 73fd15b (only tools/refcalc/): Ekin(0) = 1.0096227030817449213e-3 N·mm (9.8125e-4 translational and 2.8372703081744921e-5 rotary, over the 49 free nodes); at the factor 0.2 over 5000 steps the largest deviation is 2.0683691891e-4 (step 4379) and the largest balance error 2.8459107728e-4 (step 4423); a sign error in the rotation rates gives a balance error of 5.05e-3 and slopes as rates 2.38e-3, with Ekin(0) unchanged, so only the balance error catches them. Criterion 4's explanation now says that 1.35e-4 is the first mode alone and the plate's modal bound is 2.17e-4.
+
+2026-12-25 · Opus 5.5 (orchestrator) · Round 1: #34 (head d1de850) changes requested; #33 (head 84ddd1c) approve. Must fix: (1) criterion 3 does not run through the loop: tests/penalty_bounce.rs rebuilds it from the pieces, and two wrong solvers (step 7's stiffness from the wrong Δt; Wtool from one end of the step) pass all 59 tests; a single rigid element through Solver::step gives the reference values; (2) no test checks the Δt of the penalty stiffness (Δt1/2 at the start, Δtn+3/2 in step 7) or the trapezoidal Wtool: a step-by-step replay on the pressed plate of tests/output.rs. Should fix: the tool axis checked for unit length (setup.rs:269), two tests that hang instead of failing, a stepped test with two tools, Δt1/2 underflowing to 0, comments that claim more than the code. The reviewer confirmed criterion 4's measurement (1.52237e-3 at step 1248, first at or above 1e-3 at step 25). The previous implementer cannot be resumed, so a new implementer-a continues the branch with round 1's points and ADR-0012's criterion 4; no escalation (the first such verdict). #33's 73fd15b (ADR-0012) is re-reviewed in round 2.
 <!-- SECTION:NOTES:END -->
