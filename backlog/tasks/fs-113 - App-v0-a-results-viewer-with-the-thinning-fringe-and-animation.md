@@ -1,10 +1,11 @@
 ---
 id: FS-113
 title: 'App v0: a results viewer with the thinning fringe and animation'
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-b'
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-25T19:54:30Z'
+updated_date: '2026-12-25T20:18:59Z'
 labels:
   - tier-b
   - lane-results
@@ -210,4 +211,6 @@ impl eframe::App for App { fn logic(&mut self, ctx: &egui::Context, frame: &mut 
 2026-12-25 · Opus 5.5 (orchestrator) · Scaffold in review: #39 (task/FS-113-scaffold at fb9960f, pushed). Round 1: changes requested (a new viewer's stale scene, an element range not told from the nodal range, one kind of non-finite value per array); fixed in f3d8819 to a006ec3, with the uneven test file, the not-finite file of 15 states, the dialog app.state.not_finite_one (app section: 39 entries) and the glue's steps 1 and 2 in eframe's logic. Round 2 approved a006ec3, with 11 Should fix points; they are fixed in fb9960f (docs of the glue and the loader, two string-table wordings, the not-finite file of 18 states, the uneven file away from the origin and below 0 in state 0, the one-state dialog's number and time), which is pushed but not yet announced on #39 · checked on fb9960f: cargo xtask check -q passes; all 41 tests pass on the reference · not yet: on the scaffold, that all 39 ignored tests fail; the mutation run with round 2's mutations Q1 to Q13; #39's body (18 states, "16 of the 18", the uneven file's numbers, the table) and a reply to round 2; then round 3 of the review, on the change since a006ec3 · at Ready: the description drafted in the orchestrator's worktree (interface = the pub signatures; owned paths = the function bodies; the app section complete, 39 entries; pitfalls: Loader::start through spawn, logic's step 2 resets) · follow-ups to file after the merge: reopen the window after a lost device (M5); Renderer::set_state (M4); fonts for the project diagnostics (owner); panics in a message box and the Windows console window (owner); the viewer's memory map, a lasting note and a node of no element (M4); copying a message ID, eframe's clipboard feature (owner); for FS-407: image exports through Renderer on eframe's device.
 
 2026-12-25 · Opus 5.5 (orchestrator) · The scaffold (#39) merged as e6b4ce7 after five review rounds (rounds 3 to 5 approved); the description now gives its interface. Round 5's three doc changes in src/ are this task's (Interface). Follow-ups filed: FS-281 (reopen after a lost device), FS-282 (Renderer::set_state), FS-283 (fonts, needs-owner), FS-284 (panics in a message box and the console window, needs-owner), FS-285 (the viewer's reads, a lasting note, nodes of no element), FS-286 (copying a message ID, needs-owner). The owner's question on the Windows console window is in FS-284.
+
+2026-12-25 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-113-results-viewer. Agent: implementer-b.
 <!-- SECTION:NOTES:END -->

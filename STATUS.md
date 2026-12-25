@@ -23,12 +23,11 @@ No task is blocked.
 | Task | Title | Status | Assignee | Branch |
 |---|---|---|---|---|
 | FS-108 | CLI v0: formsim run, with progress output and a log | In Progress | @implementer-c | task/FS-108-cli-run |
+| FS-113 | App v0: a results viewer with the thinning fringe and animation | In Progress | @implementer-b | task/FS-113-results-viewer |
 
 ## Ready queue
 
-| Task | Title | Tier | Lane |
-|---|---|---|---|
-| FS-113 | App v0: a results viewer with the thinning fringe and animation | B | results |
+No task is ready.
 
 ## Milestone progress
 
