@@ -4,6 +4,7 @@ title: The solver refuses a run that does not fit in memory, instead of aborting
 status: To Do
 assignee: []
 created_date: '2026-12-25T02:20:37Z'
+updated_date: '2026-12-25T09:14:35Z'
 labels:
   - tier-b
   - lane-explicit
@@ -46,3 +47,9 @@ FS-106's solver allocates its per-node, per-element and per-point arrays infalli
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-25 · Opus 5.5 (orchestrator) · From FS-111's review (#36) and the owner's answer of 2026-12-25: the project schema has no upper bound on output_states, and a huge value runs out of memory in a run. No schema bound: under the owner's rule of 2026-12-24 this task's reservations cover the states and histories too (the writer's buffers and the output schedule), with the same error, cause and fix.
+<!-- SECTION:NOTES:END -->
