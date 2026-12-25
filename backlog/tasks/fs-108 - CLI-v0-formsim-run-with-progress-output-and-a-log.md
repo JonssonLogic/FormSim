@@ -1,10 +1,11 @@
 ---
 id: FS-108
 title: 'CLI v0: formsim run, with progress output and a log'
-status: Ready
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-c'
 created_date: '2026-12-13T18:08:11Z'
-updated_date: '2026-12-25T13:50:57Z'
+updated_date: '2026-12-25T20:18:57Z'
 labels:
   - tier-c
   - lane-api
@@ -116,4 +117,6 @@ pub(crate) fn log_dispatch(file: File) -> tracing::Dispatch;
 2026-12-25 · Opus 5.5 (orchestrator) · Scaffold in #38 (task/FS-108-scaffold): formsim-cli's modules args, output and run with todo!() bodies, the CLI section of the string table (17 entries), clap and tracing-subscriber, and 39 tests, 35 of them ignored. A reference implementation, never committed, passes all 39; 62 of 63 mutations fail a test, and the survivor (a project warning shown twice) needs a project warning, which v0's validate never gives. Round 1 of its review started. At Ready the description gets: the merged scaffold as the interface; stdout names the run folder of every run that started, also one that fails; exit status 2 also when log.txt cannot be created; shared files: the scaffold added clap, tracing-subscriber and the dev-dependency toml, so the implementer adds only a CHANGELOG line.
 
 2026-12-25 · Opus 5.5 (orchestrator) · Scaffold merged as 50acf0f (#38), approved in round 2. Round 1 asked for tests of the folder line before the run, of the summary's figures against the facade's own run, and of create_log; all added, with 6 more tests (45, 41 ignored). The reference passes all 45; 77 of 80 mutations fail a test, and the 3 survivors are in the description's pitfalls and on FS-275. Follow-ups: FS-278 (Ctrl-C), FS-279 (the largest balance error in log.txt; contract), FS-280 (a failed write of the run folder's path; for the owner), and a test on FS-275.
+
+2026-12-25 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-108-cli-run. Agent: implementer-c.
 <!-- SECTION:NOTES:END -->
