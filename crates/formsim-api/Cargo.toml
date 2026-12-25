@@ -8,5 +8,20 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[dependencies]
+formsim-contact = { path = "../formsim-contact" }
+formsim-core = { path = "../formsim-core" }
+formsim-element = { path = "../formsim-element" }
+formsim-explicit = { path = "../formsim-explicit" }
+formsim-geom = { path = "../formsim-geom" }
+formsim-material = { path = "../formsim-material" }
+formsim-mesh = { path = "../formsim-mesh" }
+formsim-model = { path = "../formsim-model" }
+formsim-results = { path = "../formsim-results" }
+# The run's own thread pool, built per run (ARCHITECTURE.md, "Threads and determinism").
+rayon.workspace = true
+# The run's log, for the subscriber that the caller installs (the CLI writes log.txt).
+tracing.workspace = true
+
 [lints]
 workspace = true
