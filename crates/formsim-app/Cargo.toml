@@ -8,5 +8,33 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+# Everything but `main` is in the library, so that the tests drive the view model without a
+# window (FS-113).
+[lib]
+path = "src/lib.rs"
+
+# The binary's documentation would take the library's file names, so only the library has one.
+[[bin]]
+name = "formsim-app"
+path = "src/main.rs"
+doc = false
+
+[dependencies]
+# The window, the GUI and eframe's wgpu device, which the renderer draws with (FS-113).
+eframe.workspace = true
+# The engine facade: results files, their diagnostics, and the string table (ADR-0011).
+formsim-api = { path = "../formsim-api" }
+# The 3-D view: the blank with its fringe and the tools (FS-109).
+formsim-render = { path = "../formsim-render" }
+# File → Open, and the message box when the window cannot show one (FS-113).
+rfd.workspace = true
+
+[dev-dependencies]
+# The tests write their results files with formsim-results' writer, including files that the
+# solver never writes (a value that is not finite, another format version, a cut file). Only
+# the tests: the compiler keeps it out of the app's own code, which reads results only through
+# formsim-api (R-API-01; the owner's decision of 2026-12-25).
+formsim-results = { path = "../formsim-results" }
+
 [lints]
 workspace = true

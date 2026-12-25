@@ -1,0 +1,326 @@
+//! Dialogs: what the app tells the user, each with its message ID, its cause and its fix
+//! (R-UX-01), from formsim-api's diagnostics and from the app's own errors.
+
+use std::path::Path;
+use std::{fmt, io};
+
+use formsim_api::strings::{Arg, Entry, app};
+use formsim_api::{Diagnostic, Severity};
+use formsim_render::RenderError;
+
+use crate::text::{fix, short, text};
+
+/// A message for the user, shown in a dialog with one button, [`app::DIALOG_OK`]: its title
+/// ([`title`](Self::title)) says error or warning, its text is the message, and a last line
+/// gives the message ID ([`id_line`](Self::id_line)), so that a user can report it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dialog {
+    /// The message ID: a diagnostic's, such as `api.results.not_formsim`, or the app's, such as
+    /// `app.render.too_large`.
+    pub id: &'static str,
+    /// An error or a warning.
+    pub severity: Severity,
+    /// The cause and the fix: `{cause}. Fix: {fix}`.
+    pub message: String,
+}
+
+impl Dialog {
+    /// The dialog of one of formsim-api's diagnostics: its ID, its severity, and its display as
+    /// the message, which formsim-api renders from the API section (`{cause}. Fix: {fix}`, with
+    /// the field first if the diagnostic has one). The results file's diagnostics name the file
+    /// in their cause.
+    pub fn from_diagnostic(diagnostic: &Diagnostic) -> Dialog {
+        todo!("FS-113: the dialog of {diagnostic:?}")
+    }
+
+    /// The dialog of an error of the renderer: an error whose ID and message come from the
+    /// app entry of its variant, through one match over [`RenderError`] that names every
+    /// variant and has no wildcard arm (ARCHITECTURE.md, "Error handling"), with the variant's
+    /// values filled in:
+    ///
+    /// - `NoAdapter`: [`app::RENDER_NO_ADAPTER`];
+    /// - `NoDevice { reason }`: [`app::RENDER_NO_DEVICE`] with `reason`;
+    /// - `InvalidSize { width, height, limit }`: [`app::RENDER_INVALID_SIZE`] with the three;
+    /// - `TooLarge { bytes, limit }`: [`app::RENDER_TOO_LARGE`] with the two;
+    /// - `OutOfMemory`: [`app::RENDER_OUT_OF_MEMORY`];
+    /// - `Readback { reason }`: [`app::RENDER_READBACK`] with `reason`.
+    ///
+    /// The numbers are written as Rust writes integers.
+    pub fn from_render_error(error: &RenderError) -> Dialog {
+        let _ = own_error;
+        let _ = (
+            app::RENDER_NO_ADAPTER,
+            app::RENDER_NO_DEVICE,
+            app::RENDER_INVALID_SIZE,
+        );
+        let _ = (
+            app::RENDER_TOO_LARGE,
+            app::RENDER_OUT_OF_MEMORY,
+            app::RENDER_READBACK,
+        );
+        todo!("FS-113: the dialog of {error:?}")
+    }
+
+    /// The graphics device was lost: an error, [`app::RENDER_DEVICE_LOST`] with wgpu's message
+    /// as `reason`. egui cannot draw on a lost device, so the app shows this dialog in the
+    /// system's message box and then closes (the owner's decision of 2026-12-25).
+    pub fn device_lost(reason: &str) -> Dialog {
+        let _ = app::RENDER_DEVICE_LOST;
+        todo!("FS-113: the dialog of a lost device: {reason}")
+    }
+
+    /// eframe could not open the window: an error, [`app::START_FAILED`] with the error's
+    /// display as `error`. The app shows it in the system's message box.
+    pub fn start_failed(error: &dyn fmt::Display) -> Dialog {
+        let _ = app::START_FAILED;
+        todo!("FS-113: the dialog of a window that did not open: {error}")
+    }
+
+    /// States that are not drawn because a position or a value in them is not finite
+    /// (FS-113, criterion 7), `bad` such states of `count` (`bad` ≥ 1), the first of them at
+    /// the index `first`: an error, with the first's number counted from 1 (`first + 1`) as
+    /// `number`, `count`, and the first's time in s as [`short`] writes it as `time`;
+    /// [`app::STATE_NOT_FINITE_ONE`] when `bad` is 1, and otherwise
+    /// [`app::STATE_NOT_FINITE`], with `bad` too.
+    pub fn not_finite(bad: usize, count: usize, first: usize, time: f64) -> Dialog {
+        let _ = (app::STATE_NOT_FINITE, app::STATE_NOT_FINITE_ONE, short);
+        todo!("FS-113: {bad} of {count} states not drawn, the first {first} at {time} s")
+    }
+
+    /// A results file that holds no states: an error, [`app::LOAD_NO_STATES`] with the file's
+    /// path as `Path::display` writes it.
+    pub fn no_states(file: &Path) -> Dialog {
+        let _ = app::LOAD_NO_STATES;
+        todo!(
+            "FS-113: the dialog of {}, which has no states",
+            file.display()
+        )
+    }
+
+    /// A results file whose blank has no nodes in a state, which the solver never writes but
+    /// the reader accepts: an error, [`app::LOAD_NO_NODES`] with the file's path as
+    /// `Path::display` writes it.
+    pub fn no_nodes(file: &Path) -> Dialog {
+        let _ = app::LOAD_NO_NODES;
+        todo!(
+            "FS-113: the dialog of {}, whose blank has no nodes",
+            file.display()
+        )
+    }
+
+    /// The thread that opens a file could not start: an error, [`app::LOAD_THREAD`] with the
+    /// file's path as `Path::display` writes it and the I/O error.
+    pub fn thread_failed(file: &Path, error: &io::Error) -> Dialog {
+        let _ = app::LOAD_THREAD;
+        todo!(
+            "FS-113: the dialog of a thread that did not start for {}: {error}",
+            file.display()
+        )
+    }
+
+    /// The dialog's title: [`app::DIALOG_ERROR`] for an error, [`app::DIALOG_WARNING`] for a
+    /// warning.
+    pub fn title(&self) -> String {
+        let _ = (app::DIALOG_ERROR, app::DIALOG_WARNING);
+        todo!("FS-113: the title of {self:?}")
+    }
+
+    /// The line with the message ID: [`app::DIALOG_ID`] with the ID, `Message ID: api.results.cut`.
+    pub fn id_line(&self) -> String {
+        let _ = app::DIALOG_ID;
+        todo!("FS-113: the ID line of {self:?}")
+    }
+}
+
+/// The dialog of an error of the app's own, from `entry`, which has a fix: an error with the
+/// entry's ID and the message [`app::MESSAGE`] with the entry's text ([`text`]) and fix
+/// ([`fix`]), both filled in from `args`.
+fn own_error(entry: &'static Entry, args: &[Arg<'_>]) -> Dialog {
+    let _ = (text, fix, app::MESSAGE);
+    todo!("FS-113: the error {} with {} values", entry.id, args.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use formsim_api::Results;
+
+    use super::*;
+
+    #[test]
+    #[ignore = "FS-113"]
+    fn a_diagnostic_keeps_its_id_severity_and_display() {
+        let missing = std::env::temp_dir()
+            .join("formsim-app-unit")
+            .join(format!("no-such-results-{}.fsres", std::process::id()));
+        let diagnostic = Results::open(&missing).expect_err("there is no such file");
+        let dialog = Dialog::from_diagnostic(&diagnostic);
+        assert_eq!(dialog.id, "api.results.open_not_found");
+        assert_eq!(dialog.severity, Severity::Error);
+        assert_eq!(dialog.message, diagnostic.to_string());
+        assert!(dialog.message.contains(&missing.display().to_string()));
+        assert_eq!(dialog.title(), "Error");
+        assert_eq!(dialog.id_line(), "Message ID: api.results.open_not_found");
+    }
+
+    #[test]
+    #[ignore = "FS-113"]
+    fn each_render_error_has_its_own_entry_with_its_values() {
+        let expected = |entry: &'static Entry, args: &[Arg<'_>]| Dialog {
+            id: entry.id,
+            severity: Severity::Error,
+            message: format!(
+                "{}. Fix: {}",
+                entry.render(args),
+                entry.render_fix(args).unwrap_or_default()
+            ),
+        };
+        assert_eq!(
+            Dialog::from_render_error(&RenderError::NoAdapter),
+            expected(app::RENDER_NO_ADAPTER, &[])
+        );
+        assert_eq!(
+            Dialog::from_render_error(&RenderError::NoDevice {
+                reason: "no Vulkan".to_owned()
+            }),
+            expected(app::RENDER_NO_DEVICE, &[("reason", &"no Vulkan")])
+        );
+        let size = Dialog::from_render_error(&RenderError::InvalidSize {
+            width: 9000,
+            height: 600,
+            limit: 8192,
+        });
+        assert_eq!(
+            size,
+            expected(
+                app::RENDER_INVALID_SIZE,
+                &[("width", &9000), ("height", &600), ("limit", &8192)]
+            )
+        );
+        // The width and the height in their order.
+        assert!(size.message.contains("9000 × 600 pixels"), "{size:?}");
+        let large = Dialog::from_render_error(&RenderError::TooLarge {
+            bytes: 300_000_000,
+            limit: 268_435_456,
+        });
+        assert_eq!(
+            large,
+            expected(
+                app::RENDER_TOO_LARGE,
+                &[("bytes", &300_000_000_u64), ("limit", &268_435_456_u64)]
+            )
+        );
+        assert!(
+            large.message.contains("300000000 bytes") && large.message.contains("268435456 bytes"),
+            "{large:?}"
+        );
+        assert_eq!(
+            Dialog::from_render_error(&RenderError::OutOfMemory),
+            expected(app::RENDER_OUT_OF_MEMORY, &[])
+        );
+        assert_eq!(
+            Dialog::from_render_error(&RenderError::Readback {
+                reason: "timeout".to_owned()
+            }),
+            expected(app::RENDER_READBACK, &[("reason", &"timeout")])
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-113"]
+    fn the_apps_own_errors_give_their_values() {
+        let lost = Dialog::device_lost("the driver was reset");
+        assert_eq!(lost.id, "app.render.device_lost");
+        assert_eq!(lost.severity, Severity::Error);
+        assert_eq!(
+            lost.message,
+            "the graphics device stopped working: the driver was reset. Fix: start FormSim \
+             again; if it happens again, update the graphics driver"
+        );
+
+        let start = Dialog::start_failed(&"no adapter");
+        assert_eq!(start.id, "app.start.failed");
+        assert!(
+            start
+                .message
+                .starts_with("FormSim could not open its window: no adapter. Fix: "),
+            "{start:?}"
+        );
+
+        // The first state that is not drawn is the third (index 2), at a time with more than 4
+        // significant digits.
+        let bad = Dialog::not_finite(4, 6, 2, 0.002123456);
+        assert_eq!(bad.id, "app.state.not_finite");
+        assert_eq!(bad.severity, Severity::Error);
+        assert_eq!(
+            bad.message,
+            "a position or a value is not finite in 4 of the 6 states, first in state 3 at \
+             t = 0.002123 s, so those states are not drawn: the run diverged, or the results file \
+             is damaged. Fix: run the simulation again, and report it as a bug in FormSim if it \
+             happens again"
+        );
+        // One state of 6 takes the entry of one state: here a state that is not the last, so
+        // that its number is not the count, at a time with more than 4 significant digits.
+        let one = Dialog::not_finite(1, 6, 2, 0.005512345);
+        assert_eq!(one.id, "app.state.not_finite_one");
+        assert_eq!(one.severity, Severity::Error);
+        assert_eq!(
+            one.message,
+            "a position or a value is not finite in state 3 of 6, at t = 0.005512 s, so that \
+             state is not drawn: the run diverged, or the results file is damaged. Fix: run the \
+             simulation again, and report it as a bug in FormSim if it happens again"
+        );
+        // Two states take the entry of several.
+        assert_eq!(Dialog::not_finite(2, 6, 0, 0.0).id, "app.state.not_finite");
+
+        let file = PathBuf::from("runs").join("forming.fsres");
+        let empty = Dialog::no_states(&file);
+        assert_eq!(empty.id, "app.load.no_states");
+        assert!(
+            empty
+                .message
+                .starts_with(&format!("{} holds no states", file.display())),
+            "{empty:?}"
+        );
+        assert!(empty.message.ends_with(". Fix: run the project again"));
+
+        let no_nodes = Dialog::no_nodes(&file);
+        assert_eq!(no_nodes.id, "app.load.no_nodes");
+        assert_eq!(no_nodes.severity, Severity::Error);
+        assert_eq!(
+            no_nodes.message,
+            format!(
+                "{} holds a blank without nodes, so there is nothing to show: the results file \
+                 is damaged. Fix: run the simulation again, and report it as a bug in FormSim if \
+                 it happens again",
+                file.display()
+            )
+        );
+
+        let error = io::Error::other("out of threads");
+        let thread = Dialog::thread_failed(&file, &error);
+        assert_eq!(thread.id, "app.load.thread");
+        assert_eq!(thread.severity, Severity::Error);
+        assert_eq!(
+            thread.message,
+            format!(
+                "cannot start the thread that opens {}: out of threads. Fix: close other \
+                 programs, then open the file again",
+                file.display()
+            )
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-113"]
+    fn a_warning_has_its_own_title() {
+        let dialog = Dialog {
+            id: "api.results.cut",
+            severity: Severity::Warning,
+            message: "the cause. Fix: the fix".to_owned(),
+        };
+        assert_eq!(dialog.title(), "Warning");
+        assert_eq!(dialog.id_line(), "Message ID: api.results.cut");
+    }
+}
