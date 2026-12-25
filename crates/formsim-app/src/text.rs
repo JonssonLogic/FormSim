@@ -223,4 +223,11 @@ mod tests {
         assert_eq!(labels.range_global, app::RANGE_GLOBAL.text);
         assert_eq!(labels.dialog_ok, app::DIALOG_OK.text);
     }
+
+    #[test]
+    fn a_path_without_a_file_name_gives_its_whole_path_in_the_title() {
+        let path = Path::new("..");
+        assert_eq!(path.file_name(), None);
+        assert_eq!(window_title(Some(path)), ".. – FormSim");
+    }
 }

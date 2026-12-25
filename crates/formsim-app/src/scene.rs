@@ -118,8 +118,7 @@ pub fn bounds(shell: &ShellMesh, tools: &[ToolMesh]) -> Option<([f32; 3], [f32; 
     })
 }
 
-/// Whether every value that `state` and its `scene` hold is finite, and the blank has nodes:
-/// the conditions of [`StateSummary::range`].
+/// Whether the blank has nodes and every value that [`StateSummary::range`] lists is finite.
 fn drawable(state: &StateView<'_>, scene: &Scene) -> bool {
     fn finite<const N: usize>(rows: &[[f32; N]]) -> bool {
         rows.iter().flatten().all(|value| value.is_finite())

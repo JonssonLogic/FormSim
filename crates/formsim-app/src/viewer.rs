@@ -160,9 +160,9 @@ impl Viewer {
             Results::open(path).map_err(|diagnostic| Dialog::from_diagnostic(&diagnostic))?;
         let mut states = Vec::with_capacity(results.n_states());
         for index in 0..results.n_states() {
-            let Some(state) = results.state(index) else {
-                break;
-            };
+            let state = results
+                .state(index)
+                .expect("Results::state gives every index below Results::n_states");
             if state.nodes.is_empty() {
                 return Err(Dialog::no_nodes(path));
             }
@@ -330,21 +330,23 @@ impl Viewer {
             return;
         }
         let n = self.states.len();
-        let advanced = self.pending + dt * PLAY_RATE;
+        // At most f64::MAX, so that the part kept stays within [0, 1) for any finite dt.
+        let advanced = (self.pending + dt * PLAY_RATE).min(f64::MAX);
         let whole = advanced.floor();
         self.pending = advanced - whole;
-        // The cast saturates for a time that is absurdly long.
-        let steps = whole as u128;
         match self.at_end {
             AtEnd::Stop => {
-                let target = (self.current as u128).saturating_add(steps);
+                // The cast saturates, far above any number of states.
+                let target = (self.current as u128).saturating_add(whole as u128);
                 self.current = target.min((n - 1) as u128) as usize;
                 if self.current == n - 1 {
                     self.pause();
                 }
             }
             AtEnd::Wrap => {
-                self.current = ((self.current as u128 + steps) % n as u128) as usize;
+                // f64's `%` is exact, so this is `whole` mod n whatever its size.
+                let offset = (whole % n as f64) as usize;
+                self.current = (self.current + offset) % n;
             }
         }
     }

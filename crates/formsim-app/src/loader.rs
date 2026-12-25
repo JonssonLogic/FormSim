@@ -110,14 +110,16 @@ impl Loader {
             }
             Err(mpsc::TryRecvError::Empty) => None,
             Err(mpsc::TryRecvError::Disconnected) => {
-                // The worker ended without an outcome: it panicked.
+                // The worker ends without an outcome only by a panic.
                 self.done = true;
-                if let Some(worker) = self.worker.take()
-                    && let Err(payload) = worker.join()
-                {
-                    std::panic::resume_unwind(payload);
+                let worker = self
+                    .worker
+                    .take()
+                    .expect("a loader whose worker did not start has its outcome in the channel");
+                match worker.join() {
+                    Err(payload) => std::panic::resume_unwind(payload),
+                    Ok(()) => unreachable!("a worker that did not panic sends its outcome"),
                 }
-                None
             }
         }
     }
@@ -245,5 +247,34 @@ mod tests {
         let error = outcome(&mut loader).expect_err("there is no such file");
         assert_eq!(error.id, "api.results.open_not_found");
         assert!(error.message.contains(&missing.display().to_string()));
+    }
+
+    #[test]
+    fn start_runs_its_job_on_the_named_worker_thread() {
+        // A `start` that opens the file on the calling thread has no worker.
+        let missing = std::env::temp_dir()
+            .join("formsim-app-unit")
+            .join(format!("not-started-{}.fsres", std::process::id()));
+        let mut loader = Loader::start(missing);
+        let worker = loader.worker.as_ref().expect("start spawns a worker");
+        assert_eq!(worker.thread().name(), Some(THREAD_NAME));
+        assert_ne!(worker.thread().id(), thread::current().id());
+        let _ = outcome(&mut loader);
+    }
+
+    #[test]
+    fn the_worker_does_not_panic_when_its_loader_was_dropped() {
+        let (gate, wait) = mpsc::channel::<()>();
+        let mut loader = Loader::spawn(PathBuf::from("dropped.fsres"), move || {
+            // Held until the loader is gone, so that the send of the outcome fails.
+            let _ = wait.recv();
+            Err(dialog("api.results.cut"))
+        });
+        let worker = loader.worker.take().expect("spawn starts a worker");
+        drop(loader);
+        gate.send(()).expect("the job waits at the gate");
+        worker
+            .join()
+            .expect("a worker whose loader was dropped ends without a panic");
     }
 }

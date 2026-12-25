@@ -16,7 +16,7 @@ use eframe::egui;
 use eframe::egui_wgpu::{self, wgpu};
 use formsim_api::Severity;
 use formsim_api::strings::app as strings;
-use formsim_render::{RenderError, RenderOptions, Renderer, fringe_colour};
+use formsim_render::{RenderError, RenderOptions, Renderer};
 
 use crate::dialog::Dialog;
 use crate::loader::Loader;
@@ -55,13 +55,11 @@ const COLOUR_BAR_LABEL_HEIGHT: f32 = 28.0;
 /// The number of bands of the colour strip, which is also its least height in points.
 const COLOUR_BAR_STEPS: f32 = 64.0;
 
-/// How much one wheel notch zooms: about 10 %.
+/// How much one wheel notch zooms: about 10 %. A notch is egui's `line_scroll_speed` points of
+/// scroll (`InputOptions`), which the view reads from the context.
 const ZOOM_PER_NOTCH: f32 = 1.1;
 
-/// The scroll, in points, of one wheel notch in egui.
-const POINTS_PER_NOTCH: f32 = 50.0;
-
-/// The dialog's width, in points.
+/// The dialog's largest width, in points.
 const DIALOG_WIDTH: f32 = 480.0;
 
 /// The dialog window's ID in egui's memory, which is not shown.
@@ -394,7 +392,7 @@ impl App {
                 for k in 0..steps {
                     // The maximum at the top.
                     let value = max - (max - min) * ((k as f32 + 0.5) / steps as f32);
-                    let [r, g, b] = fringe_colour(value, bar.range);
+                    let [r, g, b] = formsim_render::fringe_colour(value, bar.range);
                     let level = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
                     let top = rect.top() + rect.height() * k as f32 / steps as f32;
                     let bottom = rect.top() + rect.height() * (k + 1) as f32 / steps as f32;
@@ -413,7 +411,6 @@ impl App {
 
     /// Step 6: the 3-D view.
     fn show_view(&mut self, ui: &mut egui::Ui) {
-        let fit = std::mem::take(&mut self.fit_requested);
         let Some(viewer) = self.viewer.as_mut() else {
             ui.centered_and_justified(|ui| ui.label(self.labels.view_empty.as_str()));
             return;
@@ -434,8 +431,9 @@ impl App {
         if size.0 == 0 || size.1 == 0 {
             return;
         }
-        if fit || viewer.camera().is_none() {
+        if self.fit_requested || viewer.camera().is_none() {
             viewer.fit(size);
+            self.fit_requested = false;
         }
         let drag = response.drag_delta() * pixels_per_point;
         if response.dragged_by(egui::PointerButton::Primary) {
@@ -448,18 +446,28 @@ impl App {
         if response.hovered() {
             let scroll = ui.input(|input| input.smooth_scroll_delta.y);
             if scroll != 0.0 {
-                viewer.zoom(ZOOM_PER_NOTCH.powf(scroll / POINTS_PER_NOTCH));
+                let notch = ui
+                    .ctx()
+                    .options(|options| options.input_options.line_scroll_speed);
+                viewer.zoom(ZOOM_PER_NOTCH.powf(scroll / notch));
             }
         }
         let Some(camera) = viewer.camera() else {
             return;
         };
+        let range = viewer
+            .range()
+            .expect("a state that can be drawn gives a range, per state and over all states");
         let device = &self.render_state.device;
         let queue = &self.render_state.queue;
         let mut outcome = Ok(());
-        if self.uploaded != Some(current)
-            && let Some(scene) = viewer.scene(current)
-        {
+        if self.uploaded != Some(current) {
+            let Some(scene) = viewer.scene(current) else {
+                unreachable!("a state with a range can be drawn: its scene exists");
+            };
+            // The two uploads are not atomic: after an error, the renderer may hold this blank
+            // with the tools of the state before, so that no state counts as uploaded.
+            self.uploaded = None;
             outcome = self
                 .renderer
                 .set_shell(device, queue, &scene.shell)
@@ -470,7 +478,7 @@ impl App {
         }
         if outcome.is_ok() {
             let options = RenderOptions {
-                range: viewer.range().unwrap_or((0.0, 1.0)),
+                range,
                 edges: VIEW_EDGES,
                 background: VIEW_BACKGROUND,
             };
@@ -545,7 +553,7 @@ impl App {
             ui.label(dialog.id_line());
             ui.button(labels.dialog_ok.as_str()).clicked()
         });
-        if response.inner || response.should_close() {
+        if response.inner {
             self.dialogs.pop_front();
         }
     }
@@ -684,7 +692,7 @@ impl eframe::App for App {
     ///    wait, and Play would jump many states at once.
     /// 5. **The colour bar** (with a range): [`Viewer::colour_bar`]'s title, its maximum at the
     ///    top and its minimum at the bottom of a strip in the renderer's colours
-    ///    ([`fringe_colour`]).
+    ///    ([`fringe_colour`](formsim_render::fringe_colour)).
     /// 6. **The 3-D view:** [`Labels::view_empty`] without a file, [`Labels::view_not_drawn`]
     ///    at a state that cannot be drawn ([`Viewer::scene`] is `None`); otherwise, at the
     ///    view's size in pixels (its size in points times egui's pixels per point, rounded),
