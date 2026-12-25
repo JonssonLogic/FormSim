@@ -1,11 +1,11 @@
 ---
 id: FS-111
 title: 'formsim-api facade v0: open and validate projects, mesh, run, open results'
-status: In Progress
+status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:17Z'
-updated_date: '2026-12-25T02:26:57Z'
+updated_date: '2026-12-25T03:47:26Z'
 labels:
   - tier-a
   - lane-api
@@ -104,4 +104,6 @@ From FS-107's scaffold (#12): GeomError names edges and vertices by VertexId, nu
 2026-12-25 · Opus 5.5 (orchestrator) · From FS-106 (#34, merged as cfb6baa; reference values #33, b02c417; ADR-0012): map a project to FormingSetup (mesh, t0, density, material, shell parameters, Clamps with Fixed::Translations or Fixed::All, Tools with name, TriMesh and Motion, end time, time-step factor, output times; initial_velocities None, which the project file does not expose) and call run(setup, &mut writer, progress), which borrows the writer: finish it whatever the outcome. Motion::prescribed normalises the axis; the setup rejects an axis that is not of unit length. Outcome::Completed does not certify the result: a diverging run can pass its end time (FS-271). On a failed run the beyond-table warning reaches only the log, not the error: decide whether the diagnostic carries it. The solver does not check the elements' orientation (FS-272); running FS-103's quality report before a run is the other way. Every ExplicitError, SetupError and the CoreError, ElementError, MaterialError and ContactError they carry need message IDs (criterion 2).
 
 2026-12-25 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-111-api-facade. Agent: implementer-a.
+
+2026-12-25 · Opus 5.5 · formsim-api v0: `Project` (open, validate, end_time, mesh, prepare_run, run), `PreparedRun`, `Run`, `Results` with `note()` and `nodal_thinning_percent`, `Diagnostic`, `Severity` and `Location`, the string table (`strings::api` with 172 entries; `cli` and `app` empty), the mapping of every lower-crate error in `map/`, and ADR-0011 · all tests pass; `cargo xtask check` green; the merge waits for the owner's approval of ADR-0011 (contract), whose Decision ends with 7 points for the owner · follow-ups: (1) positions in mm in GeomError (FS-107's interface) in place of the welded vertex numbers, which a user cannot find in CAD; (2) formsim-explicit: carry the run's warnings in its error, so that a failed run's beyond-table warning reaches the run's diagnostics and not only the log; (3) formsim-explicit logs `Warning`'s English text itself (`tracing::warn!` in solver.rs), outside the string table, and the facade logs the warning's diagnostic again at the end of a completed run, so `log.txt` would have both: drop formsim-explicit's line together with (2); (4) one solver start per run: `prepare_run` checks the setup with `Solver::new`, and FS-106's `run` starts it again (the setup's checks, the masses, the tools' search structures and the first contact pass run twice); (5) the facade groups initial penetrations into "behind" (gap < −t0/2) and "near" as formsim-explicit's message does; a formsim-explicit function that gives the groups would keep that rule in one place; (6) FS-271: `Outcome::Completed` says it does not certify the result, and `Summary::largest_balance_error` is there for the CLI and the app to show; (7) FS-272: the facade refuses a mesh with invalid elements by FS-103's quality report before a run, so the solver's own orientation check is still open; (8) the test of the run's log has a test binary of its own (`tests/log.rs`): while only one log subscriber exists, tracing decides a log call's interest by the subscriber of the first thread that reaches it, so a parallel test without a subscriber hides the facade's lines; FS-108's log tests should do the same; (9) message IDs for the English values from elsewhere (serde_json's message, the STL parser's message, formsim-results' reasons, `CoreError`, the operating system's errors), when translations come; (10) the task was large, about 5 200 lines with tests (842 of them the samples of criterion 2, 578 the string table) · open questions: the 7 points at the end of ADR-0011's Decision · `cargo test -p formsim-api`; `cargo xtask check -q`
 <!-- SECTION:NOTES:END -->
