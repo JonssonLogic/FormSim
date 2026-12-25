@@ -7,6 +7,93 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-25 · Work session (Opus 5.5), from 2026-12-24
+
+The Work session for M1's ready tasks. Seven tasks merged. FS-106, the explicit time loop, is
+in Review with its implementer's and its verifier's pull requests, and waits for the owner on
+criterion 4's balance-error limit; its review is the next session's, at the owner's request.
+
+- **Started:**
+  - implementers: FS-103, FS-263, FS-260 and FS-012 (implementer-c); FS-112, FS-109 and
+    FS-011 (implementer-b); FS-106 (implementer-a);
+  - verifiers: FS-112 (twice: the first was stopped before it had written anything, and its
+    worktree went with it) and FS-106;
+  - reviewers: one per pull request, resumed with SendMessage for each later round.
+- **Merged:**
+  - #27, FS-263 (be7aca5), after two rounds: the error enums of the internal crates drop
+    `#[non_exhaustive]`. Round 1's Should fix: formsim-render's error is mapped by the app
+    (FS-113), not by the facade.
+  - #28, FS-260 (d08a148), after two rounds: the theory points at SPEC.md's Defaults and
+    states the case tr = 0.
+  - #26, FS-103 (ff56c6f), after two rounds. Round 1 found two test gaps, confirmed with
+    mutations: `ceil` for M, and a hoisted reciprocal, passed every test.
+  - #30, FS-011 (4383d6e), after two rounds: run_steps with tests of its output, the exit
+    status on the FAILED line, and write errors reported instead of panics.
+  - #29, FS-109 (fd0e5c1), after three rounds. Round 1 found that the faces' depth bias,
+    through its slope term, put the blank behind a tool 0.5 mm behind it in tilted views
+    and let edge lines show through a tool 0.5 mm in front; and that a failed depth
+    allocation panicked where an error was promised.
+  - #31, FS-112's reference values (e0dc914), and #25, FS-112 (aa3a6f7), after two rounds.
+    Round 1 found that no test checked the vertex pseudo-normal (a face normal at vertices
+    passed every test), and that the verifier's script crashed when its output went to a
+    pipe on Windows.
+  - #32, FS-012 (63fa01f), after two rounds: quiet mode writes each step's output to
+    `target/xtask-check/` as it arrives.
+- **Ready:** FS-012 (after FS-011) and FS-106 (after FS-103 and FS-112).
+- **In Review:** FS-106: #34 (DONE_WITH_CONCERNS) and the verifier's #33, both with green CI.
+  Both measure criterion 4's balance error at 1.52e-3, above the limit of 1e-3 from step 25
+  on, for a correct implementation: the w-only start excites rotation-against-shear modes.
+  The test keeps 1e-3 and is ignored with that reason until the owner decides. The task has
+  the label `needs-owner`; its notes give the verifier's three findings and the options.
+- **Decided by the owner:**
+  - resume the agents that the usage limit stopped, after the owner got a reset
+    (2026-12-24);
+  - stop before FS-106's review, so that a new session takes it (2026-12-25).
+- **Decided by the orchestrator:**
+  - FS-109: the edges are drawn in the face shader, with no depth bias, instead of lines over
+    depth-biased faces (the reviewer's recommendation; a clamped bias failed the scaffold's
+    angled-edge test). The task's depth bullet was amended in a board commit.
+  - FS-012: a failed wait still ends its FAILED line with "it did not run"; FS-268 defines
+    one line for a started step without an exit status, in both modes.
+  - FS-106: the implementer was told not to change criterion 4's tolerance, its setup or the
+    code to pass it, and to report its measured maximum.
+  - One-line Should fix points left after an approval (FS-112's test comment, FS-012's doc
+    bullet) went into follow-up tasks instead of another round.
+  - With the disk nearly full, a reviewer that needed no build was told so, and new agents
+    started only when the free space allowed.
+- **Filed:** FS-266 (a Markdown link check), FS-267 (formsim-mesh's doc text), FS-268 (xtask
+  follow-ups, after FS-012), FS-269 (formsim-contact follow-ups); notes on FS-106, FS-111,
+  FS-113, FS-230, FS-235, FS-241, FS-261, FS-264 and FS-265.
+- **Problems:**
+  - The disk filled up. Every agent worktree builds the whole workspace into its own
+    `target/`, 3 to 4.5 GB each, and seven of them took the last free space. Every shell
+    command failed, so the orchestrator stopped the four running agents until the owner had
+    freed space. No work was lost.
+  - The five-hour usage limit stopped FS-109's implementer and FS-112's reviewer. After the
+    owner's reset, SendMessage resumed both with their context.
+  - `git worktree remove` failed with "Permission denied" for agents whose background shells
+    still ran. Git deregistered the worktrees; the empty folders stayed until the shells
+    ended.
+  - The verifier's script printed symbols that Python on Windows cannot encode for a pipe;
+    `sys.stdout.reconfigure(encoding="utf-8")` fixed it.
+- **For the owner:**
+  - FS-106's criterion 4: keep the w-only start and raise the limit (to about 2e-3), start
+    with Kirchhoff rotation rates (2.85e-4), or run the test at the factor 0.1 (3.74e-4). An
+    ADR records the choice.
+  - FS-106's follow-up: a diverging run whose Δt grows can pass its end time before a failure
+    check fires; a stop on a balance error far above 1, or on Δt growth, would catch it.
+  - Physical bounds on blank sizes in project validation: the circle's division formula
+    overflows for R above about 5.7e307 mm (FS-264's note; a contract question).
+  - Whether `RenderError::NoAdapter` and `OutOfMemory` keep wgpu's cause in a `reason` field
+    (FS-113's note; a change to a public type).
+  - Whether the orchestrator may delete an agent's `target/` folder once its work is pushed.
+  - The three papers in STATUS.md still wait.
+- **Next:**
+  1. A Work session: the owner's decision on FS-106's criterion 4 and its ADR, FS-106's round
+     1 review of #34 and #33, the merge, then FS-111 (tier A), which FS-106 and FS-263
+     unblock.
+  2. A Preparation session for FS-108's and FS-113's scaffolds once FS-111 is merged.
+
 ## 2026-12-24 · Preparation session (Opus 5.5), from 2026-12-23
 
 The Preparation session for the rest of M1. Every scaffold M1 needs now is merged; FS-108's and
