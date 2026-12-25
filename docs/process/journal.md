@@ -7,6 +7,52 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-25 · Preparation session, continued a third time (Opus 5.5): FS-113 Ready
+
+The session finished the Preparation work for the rest of M1. FS-113's scaffold (#39) merged
+after five review rounds, and FS-113 is Ready, as FS-108 is.
+
+- **Review of #39, rounds 3 to 5**, each a scoped re-review of the previous round's fix, and
+  each an approval:
+  - Round 3 (on fb9960f, round 2's 11 points): four doc points (who sets `failed`; a loss
+    before `App::new`; `pop()`'s ready future is wgpu 30's, not a documented promise; two stale
+    test docs), four nits, and two test gaps for the implementation (a raw time in the dialog
+    for several states; a box over all states whose maximum starts from 0). All fixed in
+    5e8c1d5, and both gaps closed in the scaffold: a time of more than 4 digits, and the uneven
+    file 3 mm towards −y.
+  - Round 4 (on 5e8c1d5): wgpu 30 drops every error of the type `DeviceLost`, so a loss
+    before `App::new` would leave a blank window and exit 0. `App::new` now polls the device
+    once after setting the device-lost callback (ac6926f), and five wording nits are fixed.
+  - Round 5 (on ac6926f): on Vulkan, that poll panics when a failed fence query finds the loss.
+    The limit is stated in FS-113's description, with two wording nits, for the
+    implementation's pull request to put in the docs; one test-comment nit is accepted.
+- **Merged:** #39 as e6b4ce7. Board commit `FS-113: Ready` (bf3f9e1).
+- **Filed:** FS-281 (reopen after a lost device), FS-282 (`Renderer::set_state`), FS-283
+  (fonts; owner), FS-284 (panics in a message box, uncaught out-of-memory errors, the poll's
+  panic, and the Windows console window; owner), FS-285 (the viewer's reads of the mapped
+  file, a lasting note, nodes of no element), FS-286 (copying a message ID; owner).
+- **Checked:** on the merged scaffold, all 39 ignored tests fail and the 2 others pass;
+  the reference implementation, never committed, passes all 41; of 125 mutations of it, 120
+  fail a test, and the 5 that survive are explained in #39's body (3 equivalent, 2 that no
+  test can see). `cargo xtask check -q` passed before every push.
+- **Decided by the orchestrator:**
+  - A scaffold merges when its review approves and the open Should fix points touch neither
+    its tests nor the string table; those points go into the task's description for the
+    implementation. Rounds 4 and 5 each found a subtlety in the previous round's fix to a
+    doc that no test reaches, so a sixth round would likely have done the same.
+  - A loss of the graphics device before `App::new` is caught by one poll, as round 4
+    proposed, rather than stated as a limit.
+- **Problems:** one mutation of round 2 did not compile as first written (a tuple's
+  parentheses became the call's); corrected, it ran alone and fails a test. The empty folder of
+  an old agent worktree still cannot be removed (busy).
+- **For the owner:** FS-284 asks whether the Windows console window stays in M1 (the
+  orchestrator recommends keeping it until panics show in a message box); FS-283 and FS-286
+  ask about fonts and the clipboard before M5.
+- **Next:**
+  1. A Work session: FS-108 (tier C) and FS-113 (tier B), in parallel; their owned paths do
+     not overlap.
+  2. FS-110 (tier A) becomes Ready once both are Done.
+
 ## 2026-12-25 · Preparation session, continued again (Opus 5.5): FS-113's scaffold through two review rounds
 
 The session continued the preparation, and stopped at the owner's request near the usage
