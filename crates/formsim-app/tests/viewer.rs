@@ -146,6 +146,14 @@ fn the_animation_moves_at_its_rate_and_stops_at_the_last_state() {
     assert!(!viewer.is_playing());
     viewer.advance(1.0);
     assert_eq!(viewer.current(), 1);
+
+    // Play after a pause resets the part advanced too (0.25 state was kept above), so the first
+    // step comes 1/PLAY_RATE s after play.
+    viewer.play();
+    viewer.advance(0.093_75); // 0.9375 state: no step, though 0.25 + 0.9375 would make one
+    assert_eq!(viewer.current(), 1);
+    viewer.advance(0.007_812_5); // 0.078125 more: 1.015625, one step
+    assert_eq!(viewer.current(), 2);
 }
 
 #[test]
