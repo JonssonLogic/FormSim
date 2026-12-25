@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-24T22:58:29Z'
+updated_date: '2026-12-25T10:11:00Z'
 labels:
   - tier-c
   - lane-explicit
@@ -24,3 +25,9 @@ Follow-up from the review of FS-112 (#25, merged as aa3a6f7; reference values #3
 
 Owned paths, criteria and tests come with the detailing.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-25 · Opus 5.5 (orchestrator) · From FS-273's review (#37): crates/formsim-contact/tests/limits.rs lines 51, 57 and 63 expect a panic message of only 'contact_pass:', which matches any of that function's three asserts; each test should expect the text of its own assert.
+<!-- SECTION:NOTES:END -->
