@@ -121,9 +121,9 @@ pub enum ExplicitError {
     /// The contact pass failed: a node crossed a tool surface, or its position is not finite.
     #[error("in step {step} (t = {time:e} s): {error}")]
     Contact {
-        /// The step, counted from 1.
+        /// The step, counted from 1; 0 for the pass at the start.
         step: u64,
-        /// The time at the end of the step, in s.
+        /// The time at the end of the step, in s; 0 at the start.
         time: f64,
         /// The contact pass's error, which names the node, and for a crossing the tool.
         error: ContactError,
@@ -138,9 +138,9 @@ pub enum ExplicitError {
         .node.0
     )]
     Acceleration {
-        /// The step, counted from 1.
+        /// The step, counted from 1; 0 for a0 at the start.
         step: u64,
-        /// The time at the end of the step, in s.
+        /// The time at the end of the step, in s; 0 at the start.
         time: f64,
         /// The lowest such node.
         node: NodeId,
@@ -244,11 +244,12 @@ pub enum SetupError {
     },
 
     /// A corner Jacobian of an element is not positive at the start (shell.md, "Element
-    /// validity").
+    /// validity"): the element is not convex, or its sides cross. The frame comes from the
+    /// element's own diagonals, so an element numbered clockwise is not caught here: its
+    /// normal points the other way.
     #[error(
-        "element {} is inverted or not convex at the start: the Jacobian at its corner \
-         {corner} (counted from 0) is {jacobian:e} mm²; an element's nodes must be numbered \
-         counterclockwise about the blank's normal: re-mesh the blank",
+        "element {} is not convex at the start, or its sides cross: the Jacobian at its corner \
+         {corner} (counted from 0) is {jacobian:e} mm²; re-mesh the blank",
         .element.0
     )]
     ElementInverted {
@@ -311,16 +312,18 @@ pub enum SetupError {
         value: f64,
     },
 
-    /// An output time is not a finite number of at least 0.
+    /// An output time does not lie from 0 to the end time.
     #[error(
         "output time {index} (counted from 0), {value} s, is not valid: it must be a finite \
-         number of at least 0"
+         number from 0 to the end time, {end_time} s"
     )]
     OutputTime {
         /// The first such output time, counted from 0.
         index: usize,
         /// Its value as given, in s.
         value: f64,
+        /// The end time, in s.
+        end_time: f64,
     },
 
     /// A clamp names a node that the mesh does not have.
@@ -373,10 +376,9 @@ pub enum SetupError {
         node: NodeId,
     },
 
-    /// The mesh is too large for the solver's node-to-slot table (more than 2³² slots, four
-    /// per element).
+    /// The mesh has more nodes, or more slots (four per element), than 32-bit IDs can number.
     #[error("{0}")]
-    Adjacency(CoreError),
+    TooLarge(CoreError),
 }
 
 impl From<SetupError> for ExplicitError {
