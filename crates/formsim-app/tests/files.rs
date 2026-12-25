@@ -225,7 +225,8 @@ fn a_tool_that_is_not_finite_leaves_nothing_to_draw() {
     // The die is in every state, so no state can be drawn: a vertex of +∞, one of NaN, and a
     // finite vertex whose sum with the die's finite position overflows f32 in the scene
     // (f32::MAX + f32::MAX = +∞).
-    let cases: [(&str, fn(&mut ToolRecord), f32); 4] = [
+    type Case = (&'static str, fn(&mut ToolRecord), f32);
+    let cases: [Case; 4] = [
         ("infinite", |die| die.vertices[1][0] = f32::INFINITY, 0.0),
         ("nan", |die| die.vertices[1][0] = f32::NAN, 0.0),
         ("overflow", |die| die.vertices[1][0] = f32::MAX, f32::MAX),
