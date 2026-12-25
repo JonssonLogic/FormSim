@@ -11,6 +11,7 @@ follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `formsim --version` prints the version (FS-009).
+- Explicit forming: the time loop with a variable time step, rigid tools that stand still or follow a stroke with smooth ramps, penalty contact, clamped nodes, the energies and their balance, failure checks that name the step and the node or element, results written as the run goes, and a progress report that can cancel the run (FS-106).
 - Contact against rigid tools: a penalty force on each blank node from the tools' triangle meshes, with the open-boundary and crossing rules of the contact theory, and a check at t = 0 that lists the nodes that start inside a tool (FS-112).
 - STL tools: binary and ASCII STL files are read in the unit the user states (mm, m or inch), welded into a triangle mesh with its contact normals, and searched for the closest point through a bounding-volume hierarchy (FS-107).
 - Project files, `formsim-project.json` version 0: reading, writing and validation, where every error names its place (a JSON path, the `format` or `version` field, or a line and a column), its cause and its fix (FS-101).
