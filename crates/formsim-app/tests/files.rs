@@ -1,7 +1,8 @@
 //! Files that the viewer refuses, opens with a note, or draws in part: a missing file, a file
 //! that is not a results file and a file of another format version (FS-113, criterion 4), a
-//! file without states, a cut file (criterion 4, R-EXP-03), and states whose positions or
-//! values are not finite (criterion 7). Every file opens through the loader.
+//! file without states and one whose blank has no nodes, a cut file (criterion 4, R-EXP-03),
+//! and states whose positions or values are not finite (criterion 7). Every file opens through
+//! the loader.
 
 mod common;
 
@@ -9,6 +10,7 @@ use std::path::Path;
 
 use formsim_api::{Results, Severity};
 use formsim_app::dialog::Dialog;
+use formsim_app::scene::summarise;
 use formsim_app::viewer::RangeMode;
 
 use common::{End, RANGES};
@@ -72,6 +74,32 @@ fn a_file_without_states_is_refused_with_the_apps_dialog() {
             path.display()
         )
     );
+}
+
+#[test]
+#[ignore = "FS-113"]
+fn a_file_whose_blank_has_no_nodes_is_refused() {
+    let path = common::no_nodes_file("files-no-nodes");
+    let dialog = common::load(&path).expect_err("there is nothing to show");
+    assert_eq!(dialog.id, "app.load.no_nodes");
+    assert_eq!(dialog.severity, Severity::Error);
+    assert_eq!(
+        dialog.message,
+        format!(
+            "{} holds a blank without nodes, so there is nothing to show: the results file is \
+             damaged. Fix: run the simulation again, and report it as a bug in FormSim if it \
+             happens again",
+            path.display()
+        )
+    );
+    // The format allows the file, and the summary of one of its states has nothing to draw:
+    // the range of no values is undefined, and the box would hold only the tools.
+    let results = Results::open(&path).expect("the format allows a blank without nodes");
+    let state = results.state(1).expect("the file has 2 states");
+    let summary = summarise(&state);
+    assert_eq!(summary.time, 0.001);
+    assert_eq!(summary.range, None);
+    assert_eq!(summary.bounds, None);
 }
 
 #[test]

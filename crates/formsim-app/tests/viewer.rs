@@ -108,8 +108,16 @@ fn the_animation_moves_at_its_rate_and_stops_at_the_last_state() {
     viewer.play();
     viewer.advance(0.0625);
     assert_eq!(viewer.current(), 0);
-    // Times that are not a finite number > 0 change nothing, not even the part advanced.
-    for dt in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+    // Times that are not a finite number > 0 change nothing, not even the part advanced:
+    // -1/32 s would take 0.3125 state from the 0.625 kept, and the next step would not come.
+    for dt in [
+        0.0,
+        -1.0,
+        -0.031_25,
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ] {
         viewer.advance(dt);
     }
     assert_eq!(viewer.current(), 0);

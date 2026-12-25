@@ -360,6 +360,44 @@ pub fn no_states_file(name: &str) -> PathBuf {
     path
 }
 
+/// A finished file whose blank has no nodes and no elements, with the tools and two states
+/// at the positions of the first two of [`STATES`]: the solver never writes such a mesh, but
+/// the format allows it.
+pub fn no_nodes_file(name: &str) -> PathBuf {
+    let path = file_path(name);
+    let mut writer =
+        ResultsWriter::create(&path, Header::RESULTS).expect("the test file can be created");
+    writer
+        .write_operation(OperationRecord {
+            kind: OperationKind::FORMING,
+            tools: tools(),
+        })
+        .expect("the operation fits");
+    writer
+        .write_mesh(MeshRecord {
+            integration_points: 1,
+            nodes: Vec::new(),
+            elements: Vec::new(),
+            initial_thickness: Vec::new(),
+        })
+        .expect("a mesh without nodes fits");
+    for state in &STATES[..2] {
+        writer
+            .write_state(StateRecord {
+                time: state.time,
+                nodes: Vec::new(),
+                thickness: Vec::new(),
+                stress: Vec::new(),
+                plastic_strain: Vec::new(),
+                transverse_shear: Vec::new(),
+                tool_positions: vec![state.punch, state.die],
+            })
+            .expect("a state without nodes fits");
+    }
+    writer.finish().expect("the test file is written");
+    path
+}
+
 /// A finished file with one state, [`STATES`]\[1\].
 pub fn one_state_file(name: &str) -> PathBuf {
     let path = file_path(name);

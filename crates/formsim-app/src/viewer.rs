@@ -137,7 +137,8 @@ impl Viewer {
     /// The dialog of the facade's diagnostic ([`Dialog::from_diagnostic`]) if the file cannot
     /// be opened, such as a missing file, a file that is not a FormSim results file, or a file
     /// of a format version that this FormSim does not read; [`Dialog::no_states`] if the file
-    /// holds no states (its note, if any, is then not shown).
+    /// holds no states, and [`Dialog::no_nodes`] if the blank of a state has no nodes, since
+    /// there is then nothing to show (the file's note, if any, is then not shown).
     pub fn open(path: &Path) -> Result<Viewer, Dialog> {
         todo!("FS-113: open {}", path.display())
     }

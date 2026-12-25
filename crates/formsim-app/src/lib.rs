@@ -83,6 +83,7 @@ mod tests {
             Dialog::start_failed(&"no window"),
             Dialog::not_finite(2, 6, 3, 0.002),
             Dialog::no_states(&file),
+            Dialog::no_nodes(&file),
             Dialog::thread_failed(&file, &std::io::Error::other("out of threads")),
         ] {
             let _ = (dialog.title(), dialog.id_line());

@@ -30,6 +30,10 @@ section! {
         "{file} holds no states, so there is nothing to show: the run that wrote it stopped \
          before its first state",
         fix: "run the project again";
+    LOAD_NO_NODES = "app.load.no_nodes",
+        "{file} holds a blank without nodes, so there is nothing to show: the results file is \
+         damaged",
+        fix: "run the simulation again, and report it as a bug in FormSim if it happens again";
     LOAD_THREAD = "app.load.thread",
         "cannot start the thread that opens {file}: {error}",
         fix: "close other programs, then open the file again";

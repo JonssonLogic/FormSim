@@ -95,6 +95,17 @@ impl Dialog {
         )
     }
 
+    /// A results file whose blank has no nodes in a state, which the solver never writes but
+    /// the reader accepts: an error, [`app::LOAD_NO_NODES`] with the file's path as
+    /// `Path::display` writes it.
+    pub fn no_nodes(file: &Path) -> Dialog {
+        let _ = app::LOAD_NO_NODES;
+        todo!(
+            "FS-113: the dialog of {}, whose blank has no nodes",
+            file.display()
+        )
+    }
+
     /// The thread that opens a file could not start: an error, [`app::LOAD_THREAD`] with the
     /// file's path as `Path::display` writes it and the I/O error.
     pub fn thread_failed(file: &Path, error: &io::Error) -> Dialog {
@@ -257,6 +268,19 @@ mod tests {
             "{empty:?}"
         );
         assert!(empty.message.ends_with(". Fix: run the project again"));
+
+        let no_nodes = Dialog::no_nodes(&file);
+        assert_eq!(no_nodes.id, "app.load.no_nodes");
+        assert_eq!(no_nodes.severity, Severity::Error);
+        assert_eq!(
+            no_nodes.message,
+            format!(
+                "{} holds a blank without nodes, so there is nothing to show: the results file \
+                 is damaged. Fix: run the simulation again, and report it as a bug in FormSim if \
+                 it happens again",
+                file.display()
+            )
+        );
 
         let error = io::Error::other("out of threads");
         let thread = Dialog::thread_failed(&file, &error);
