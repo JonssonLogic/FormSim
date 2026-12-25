@@ -12,5 +12,20 @@ publish.workspace = true
 name = "formsim"
 path = "src/main.rs"
 
+[dependencies]
+# The command line's parser (ADR-0003, FS-108).
+clap.workspace = true
+# The engine facade: the only FormSim crate the command line uses (R-API-01, FS-108's
+# criterion 7).
+formsim-api = { path = "../formsim-api" }
+# The scope of the log subscriber that writes log.txt (FS-108).
+tracing.workspace = true
+# The log subscriber that writes log.txt in the run folder (FS-108).
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+# Reads this crate's Cargo.toml in the test of FS-108's criterion 7.
+toml.workspace = true
+
 [lints]
 workspace = true
