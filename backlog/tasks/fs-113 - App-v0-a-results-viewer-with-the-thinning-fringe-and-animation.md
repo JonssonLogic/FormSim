@@ -1,10 +1,10 @@
 ---
 id: FS-113
 title: 'App v0: a results viewer with the thinning fringe and animation'
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-25T17:38:17Z'
+updated_date: '2026-12-25T19:54:30Z'
 labels:
   - tier-b
   - lane-results
@@ -18,29 +18,141 @@ ordinal: 113000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The first version of `formsim-app`, the eframe desktop app, as a results viewer: it opens a results file through `formsim-api`, shows the formed blank with the thinning fringe in % and the tools (their meshes and positions from the results file, FS-102) through FS-109's renderer, with a colour bar, a state slider and an animation, and refuses bad files with dialogs that give the cause and the fix. It is the "shown in the viewer" of M1's milestone; the setup UI comes in M5. This task was split from the plan's FS-109, which held both the renderer and the app. The scaffold (`FS-113: Scaffold`) is written once FS-109 and FS-111 are merged; until then this task stays To Do.
+The first version of `formsim-app`, the eframe desktop app, as a results viewer: it opens a results file through `formsim-api`, shows the formed blank with the thinning fringe in % and the tools (their meshes and positions from the results file, FS-102) through FS-109's renderer, with a colour bar, a state slider and an animation, and refuses bad files with dialogs that give the cause and the fix. It is the "shown in the viewer" of M1's milestone; the setup UI comes in M5. This task was split from the plan's FS-109, which held both the renderer and the app. The scaffold (#39, merged as e6b4ce7) holds the library and its modules, the signatures, doc comments that settle every open point, the app section of the string table, the dependencies, the test files, and 41 tests, 39 of them ignored; the work is the function bodies.
 
 **Requirements:** R-RES-01 (animation over the states), R-RES-03 (thinning in %), R-UX-01 (dialogs with cause and fix), R-UX-03 (units shown), R-UX-04 (every UI string in the facade's string table).
 
-**Owned paths:** `crates/formsim-app/` (the function bodies of the scaffold's modules); the app section of `formsim-api`'s string table, the file FS-111 creates for it. Shared files (implementer.md's hard rules): one CHANGELOG line; the Cargo.toml lines and Cargo.lock for eframe and rfd (ADR-0003), where the scaffold has not added them.
+**Owned paths:** the function bodies of `crates/formsim-app/src/` (`app.rs`, `dialog.rs`, `loader.rs`, `scene.rs`, `text.rs` and `viewer.rs`, with the private `Loader::spawn` and `dialog::own_error`); `lib.rs` and `main.rs` are complete, and so are `text` and `fix`. Private fields and helpers may be added. The doc comments stay as they are, apart from the three changes that round 5 of #39 left to this task (Interface, below). Remove the scaffold's `expect(dead_code, reason = "scaffold for FS-113")` attributes with the `todo!()`s: `tests/sources.rs` fails while any is left. The app section of `formsim-api`'s string table is complete in the scaffold, 39 entries; changing an entry's text is a contract change (ADR-0011), so ask before you change one. `crates/formsim-app/tests/` may gain tests, but the scaffold's tests are only un-ignored, never changed. Shared files (implementer.md's hard rules): one CHANGELOG line. The scaffold added eframe 0.38.1, rfd 0.18 and the dev-dependency formsim-results, and cargo-deny accepts them; add no other dependency.
 
-**Contracts:** none of its own; it uses `formsim-api` v0 (ADR-0011) as published. Its new entries in the string table's app section are a compatible change under ADR-0011, so the task carries no `contract` label.
+**Contracts:** none of its own; it uses `formsim-api` v0 (ADR-0011) as published. The scaffold's entries in the string table's app section were a compatible change under ADR-0011.
 
 **Theory:** ARCHITECTURE.md: "Components" (the app depends on api and render only), "Threads and determinism" (the UI thread never blocks: results load on a background thread), "Error handling" (diagnostics as dialogs); ADR-0002; ADR-0005 (thinning as a derived variable; the nodal value is the area-weighted mean).
 
-**Interface:** the scaffold, written after FS-109 and FS-111 merge. Planned:
-- `formsim-app [results file]`; File → Open through rfd's file dialog (ADR-0003).
-- A view model that the tests drive without a window: the loaded results, the current state, play and pause at a fixed rate, the fringe range (per state or over all states, the user's choice), the colour bar's labels with the unit (%), and the camera with fit, orbit, pan and zoom.
-- The 3-D view through FS-109's `Renderer` on eframe's wgpu device.
-- Loading on a background thread, with a progress note; a failure becomes a dialog.
+**Interface:** the merged scaffold. Its doc comments settle the numbers and labels, each dialog's entry and values, what makes a state drawable, the ranges and the box, stepping and the animation, the camera, the loader, and the glue's seven steps; follow them.
+
+```rust
+// text.rs: text, fix and take_used are implemented
+pub fn text(entry: &'static Entry, args: &[Arg<'_>]) -> String;
+pub fn fix(entry: &'static Entry, args: &[Arg<'_>]) -> String;
+pub fn short(value: f64) -> String;
+pub fn window_title(file: Option<&Path>) -> String;
+pub fn opening(file: &Path) -> String;
+pub fn state_label(index: usize, count: usize) -> String;
+pub fn time_label(time: f64) -> String;
+pub struct Labels { pub menu_file: String, pub menu_open: String, pub file_dialog_results: String, pub view_empty: String, pub view_not_drawn: String, pub view_fit: String, pub play: String, pub pause: String, pub previous: String, pub next: String, pub wrap: String, pub range: String, pub range_per_state: String, pub range_global: String, pub dialog_ok: String }
+impl Default for Labels;
+
+// dialog.rs
+pub struct Dialog { pub id: &'static str, pub severity: Severity, pub message: String }
+impl Dialog {
+    pub fn from_diagnostic(diagnostic: &Diagnostic) -> Dialog;
+    pub fn from_render_error(error: &RenderError) -> Dialog;
+    pub fn device_lost(reason: &str) -> Dialog;
+    pub fn start_failed(error: &dyn fmt::Display) -> Dialog;
+    pub fn not_finite(bad: usize, count: usize, first: usize, time: f64) -> Dialog;
+    pub fn no_states(file: &Path) -> Dialog;
+    pub fn no_nodes(file: &Path) -> Dialog;
+    pub fn thread_failed(file: &Path, error: &io::Error) -> Dialog;
+    pub fn title(&self) -> String;
+    pub fn id_line(&self) -> String;
+}
+fn own_error(entry: &'static Entry, args: &[Arg<'_>]) -> Dialog;
+
+// scene.rs
+pub struct Scene { pub shell: ShellMesh, pub tools: Vec<ToolMesh> }
+pub struct StateSummary { pub time: f64, pub range: Option<(f32, f32)>, pub bounds: Option<([f32; 3], [f32; 3])> }
+pub fn summarise(state: &StateView<'_>) -> StateSummary;
+pub fn scene(state: &StateView<'_>) -> Scene;
+pub fn shell_mesh(state: &StateView<'_>) -> ShellMesh;
+pub fn tool_meshes(state: &StateView<'_>) -> Vec<ToolMesh>;
+pub fn bounds(shell: &ShellMesh, tools: &[ToolMesh]) -> Option<([f32; 3], [f32; 3])>;
+
+// viewer.rs
+pub const PLAY_RATE: f64 = 10.0;
+pub const FIT_DIRECTION: [f32; 3] = [1.0, 1.0, -1.0];
+pub const ZOOM_LIMIT: f32 = 1000.0;
+pub const ORBIT_RATE: f32 = 0.01;
+pub enum AtEnd { Stop, Wrap }                  // Stop by default
+pub enum RangeMode { PerState, Global }        // Global by default
+pub struct ColourBar { pub title: String, pub min: String, pub max: String, pub range: (f32, f32) }
+impl ColourBar { pub fn new(range: (f32, f32)) -> ColourBar; }
+pub fn percent_label(value: f32) -> String;
+pub struct Viewer { /* private */ }
+impl Viewer {
+    pub fn open(path: &Path) -> Result<Viewer, Dialog>;
+    pub fn path(&self) -> &Path;
+    pub fn n_states(&self) -> usize;
+    pub fn states(&self) -> &[StateSummary];
+    pub fn global_range(&self) -> Option<(f32, f32)>;
+    pub fn bounds(&self) -> Option<([f32; 3], [f32; 3])>;
+    pub fn dialogs(&self) -> &[Dialog];
+    pub fn scene(&self, index: usize) -> Option<Scene>;
+    pub fn current(&self) -> usize;
+    pub fn set_current(&mut self, index: usize);
+    pub fn step(&mut self, delta: isize);
+    pub fn is_playing(&self) -> bool;
+    pub fn play(&mut self);
+    pub fn pause(&mut self);
+    pub fn at_end(&self) -> AtEnd;
+    pub fn set_at_end(&mut self, at_end: AtEnd);
+    pub fn advance(&mut self, dt: f64);
+    pub fn range_mode(&self) -> RangeMode;
+    pub fn set_range_mode(&mut self, mode: RangeMode);
+    pub fn range(&self) -> Option<(f32, f32)>;
+    pub fn colour_bar(&self) -> Option<ColourBar>;
+    pub fn state_label(&self) -> String;
+    pub fn time_label(&self) -> String;
+    pub fn camera(&self) -> Option<Camera>;
+    pub fn fit(&mut self, size: (u32, u32));
+    pub fn orbit(&mut self, dx: f32, dy: f32);
+    pub fn pan(&mut self, dx: f32, dy: f32, size: (u32, u32));
+    pub fn zoom(&mut self, factor: f32);
+}
+
+// loader.rs
+pub type Loaded = Result<Viewer, Dialog>;
+pub const THREAD_NAME: &str = "formsim-load";
+pub struct Loader { /* private */ }
+impl Loader {
+    pub fn start(path: PathBuf) -> Loader;
+    fn spawn(path: PathBuf, job: impl FnOnce() -> Loaded + Send + 'static) -> Loader;
+    pub fn path(&self) -> &Path;
+    pub fn label(&self) -> String;
+    pub fn poll(&mut self) -> Option<Loaded>;
+}
+
+// app.rs
+pub const WINDOW_SIZE: [f32; 2] = [1280.0, 800.0];
+pub const VIEW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+pub const VIEW_BACKGROUND: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
+pub const VIEW_EDGES: bool = true;
+pub const MAX_FRAME_TIME: f64 = 0.1;
+pub fn file_argument(args: impl IntoIterator<Item = OsString>) -> Option<PathBuf>;
+pub fn native_description(dialog: &Dialog) -> String;
+pub fn show_native(dialog: &Dialog, parent: Option<&eframe::Frame>);
+pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode;
+pub struct App { /* private */ }
+impl App { pub fn new(ctx: &egui::Context, render_state: egui_wgpu::RenderState, file: Option<PathBuf>, failed: Arc<AtomicBool>) -> App; }
+impl eframe::App for App { fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame); fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame); }
+```
+
+- `formsim-app [results file]`; File → Open through rfd's file dialog (ADR-0003), with the window as its parent.
+- The view model (`Viewer`) holds everything the tests drive without a window; `app.rs` is the glue, which no test reaches: its seven steps (`logic`: a lost device, the load; `ui`: the menu, the animation, the camera's input, the 3-D view, the dialogs) are checked by hand, by the owner in the M1 demo (criterion 6).
+- The 3-D view through FS-109's `Renderer` on eframe's wgpu device, in `VIEW_FORMAT`; the view's texture alone (`create_texture`) is made inside an out-of-memory error scope, and nothing is made from it unless the scope gives no error.
+- Loading on a worker thread named `THREAD_NAME`, with a progress note; a failure becomes a dialog. A lost device shows rfd's message box once, with the window as parent unless the window is minimised, then closes the window (the owner's decision of 2026-12-25); `App::new` polls the device once after it sets the device-lost callback, so that a loss before then is reported too.
+- On Windows the app stays a console program in version 0, as `run`'s doc says; whether to hide the console window is the owner's question in FS-284.
+- Round 5 of #39 approved the scaffold with three doc changes left to this task, which its pull request makes in `src/`:
+  1. `App::new`'s doc, the poll's bullet: after "whose result is ignored", say that with `PollType::Poll` wgpu 30 returns no `Err`; that the poll reports such a loss to the callback as `Destroyed` with an empty message (`maintain`, once the queue is empty); and that on Vulkan, where the fence query can fail on a lost device, `lose` reports the loss with wgpu's message and then `poll` panics (`handle_error_fatal`, "Error in Device::poll"): the app then ends with that panic's message on the console and no box, as it does for a loss that the poll is the first to see: rare, and accepted (FS-284 has the fix).
+  2. Step 1 of `logic`'s doc: reflow its lines together, from "1. **A lost device:**" to "are not shown.".
+  3. `Loader`'s doc: "which after a close ends at the latest with the process".
 
 **Pitfalls:**
-- eframe's wgpu version must match FS-109's; the renderer gets eframe's device, not its own.
 - Never block the UI thread: opening a large file, or a file on a slow drive, happens on a worker thread, and the UI polls for the result.
 - Strings: none in the app's code; every label and message comes from the string table by ID.
 - A truncated results file (a crashed run) opens with the states it has, and the app says so (R-EXP-03), instead of refusing it.
+- No test can catch five mistakes, so the review reads them by eye: `App::new` polls the device once after it sets the device-lost callback, and the callback does not set `failed`; `Loader::start` goes through `spawn` (a `start` that opens the file on the calling thread passes every test, a mutation survivor of the scaffold); the worker ignores a failed send of its outcome (one that panics passes every test, the other survivor); `logic`'s step 1 takes the device-lost message out and sets `failed` before the message box, and `ui` then draws nothing; and step 2 makes `uploaded` `None` and `render_failed` and `out_of_memory` false when a new viewer arrives, even at the same state index.
 
-**Out of scope:** the setup UI, the mesh preview and the run manager (FS-502 to FS-505); other fringes, probing, curves and the checks panel (FS-401 to FS-406); exports (FS-407).
+**Out of scope:** the setup UI, the mesh preview and the run manager (FS-502 to FS-505); other fringes, probing, curves and the checks panel (FS-401 to FS-406); exports (FS-407); reopening the window after a lost device, `Renderer::set_state`, fonts beyond egui's defaults, panics in a message box and copying a message ID (FS-281 to FS-286).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -96,4 +208,6 @@ The first version of `formsim-app`, the eframe desktop app, as a results viewer:
 2026-12-25 · Opus 5.5 (orchestrator) · Scaffold in review: #39 (task/FS-113-scaffold at 072dbe2, main merged in as 0ff1ba0), cargo xtask check -q passed; 38 tests, 36 ignored (all fail on the scaffold), 2 run now (the Send check and tests/fonts.rs); the reference passes all 38; 91 mutations, 89 killed, 2 equivalent survivors (#39's body). A reviewer agent was running round 1 when the session ended · added during the session: app.load.no_nodes (a blank without nodes is refused), app.view.empty without U+2192, which egui's default fonts lack · follow-ups to file as tasks after the merge: (1) reopen the window with a new device after a lost device (M5); (2) Renderer::set_state(positions, values) into the existing buffers, for the animation (M4); (3) fonts for the project diagnostics in M5: U+0304 (ε̄p) and U+207F are not in egui's default fonts, so a font file (licence, owner) or other texts (contract); (4) for FS-407: image exports through Renderer on eframe's device, not render_to_image.
 
 2026-12-25 · Opus 5.5 (orchestrator) · Scaffold in review: #39 (task/FS-113-scaffold at fb9960f, pushed). Round 1: changes requested (a new viewer's stale scene, an element range not told from the nodal range, one kind of non-finite value per array); fixed in f3d8819 to a006ec3, with the uneven test file, the not-finite file of 15 states, the dialog app.state.not_finite_one (app section: 39 entries) and the glue's steps 1 and 2 in eframe's logic. Round 2 approved a006ec3, with 11 Should fix points; they are fixed in fb9960f (docs of the glue and the loader, two string-table wordings, the not-finite file of 18 states, the uneven file away from the origin and below 0 in state 0, the one-state dialog's number and time), which is pushed but not yet announced on #39 · checked on fb9960f: cargo xtask check -q passes; all 41 tests pass on the reference · not yet: on the scaffold, that all 39 ignored tests fail; the mutation run with round 2's mutations Q1 to Q13; #39's body (18 states, "16 of the 18", the uneven file's numbers, the table) and a reply to round 2; then round 3 of the review, on the change since a006ec3 · at Ready: the description drafted in the orchestrator's worktree (interface = the pub signatures; owned paths = the function bodies; the app section complete, 39 entries; pitfalls: Loader::start through spawn, logic's step 2 resets) · follow-ups to file after the merge: reopen the window after a lost device (M5); Renderer::set_state (M4); fonts for the project diagnostics (owner); panics in a message box and the Windows console window (owner); the viewer's memory map, a lasting note and a node of no element (M4); copying a message ID, eframe's clipboard feature (owner); for FS-407: image exports through Renderer on eframe's device.
+
+2026-12-25 · Opus 5.5 (orchestrator) · The scaffold (#39) merged as e6b4ce7 after five review rounds (rounds 3 to 5 approved); the description now gives its interface. Round 5's three doc changes in src/ are this task's (Interface). Follow-ups filed: FS-281 (reopen after a lost device), FS-282 (Renderer::set_state), FS-283 (fonts, needs-owner), FS-284 (panics in a message box and the console window, needs-owner), FS-285 (the viewer's reads, a lasting note, nodes of no element), FS-286 (copying a message ID, needs-owner). The owner's question on the Windows console window is in FS-284.
 <!-- SECTION:NOTES:END -->
