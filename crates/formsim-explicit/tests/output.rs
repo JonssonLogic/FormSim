@@ -1,38 +1,14 @@
 //! Acceptance tests of the output (FS-106, criterion 8; explicit.md, "Output"): what `run`
 //! writes, read back through FS-102's reader, against a solver driven step by step beside it.
+//! The pressed plate has three tools, so that each history row holds T = 3 tool forces and
+//! strokes, tool j of row r at entry r·T + j.
 
 mod common;
 
-use common::{
-    bh250_material, clamps, go_on, hemisphere, rectangle, results_path, run_to_file, setup,
-};
+use common::{go_on, pressed_plate, results_path, run_to_file};
 use formsim_core::math::Vec3;
-use formsim_explicit::{Fixed, FormingSetup, Motion, Outcome, Solver, Stroke, Tool};
+use formsim_explicit::{FormingSetup, Outcome, Solver};
 use formsim_results::{FileEnd, OperationKind, Results};
-
-/// The end time: the stroke's end, 1 mm at 1000 mm/s with ramps of 0.2 ms.
-const END: f64 = 1.2e-3;
-
-/// A 10 × 10 mm blank about the origin in 4 × 4 elements, t0 1 mm, NIP 3, the BH250 curve,
-/// its boundary clamped, pressed 1 mm from below by a sphere of radius 4 mm whose apex starts
-/// 0.1 mm below the blank: it yields under the punch. Three output times, in no order.
-fn pressed_plate() -> FormingSetup {
-    let mesh = rectangle(-5.0, -5.0, 10.0, 10.0, 2.5);
-    let boundary = mesh.boundary_nodes();
-    let mut s = setup(mesh, bh250_material(), 3, END);
-    s.clamps = clamps(&boundary, Fixed::All);
-    s.tools = vec![Tool {
-        name: "punch".into(),
-        mesh: hemisphere(Vec3::new(0.0, 0.0, -4.6), 4.0, 8, 8, true),
-        motion: Motion::prescribed(
-            Vec3::z(),
-            Stroke::new(1.0, 1000.0, 2e-4).expect("a valid stroke"),
-        )
-        .expect("a valid axis"),
-    }];
-    s.output_times = vec![0.6e-3, 0.3e-3, 0.9e-3];
-    s
-}
 
 /// What the file must hold for one state and its history row, from the solver.
 struct Expected {
@@ -137,14 +113,18 @@ fn the_reader_gives_back_the_mesh_the_tools_the_states_and_the_histories() {
     assert_eq!(mesh.initial_thickness, &vec![1.0_f32; elements.len()][..]);
     let operation = results.operation(0).expect("an operation");
     assert_eq!(operation.kind, OperationKind::FORMING);
-    assert_eq!(operation.n_tools(), 1);
-    let tool = operation.tool(0).expect("a tool");
-    let punch = &setup.tools[0].mesh;
-    assert_eq!(tool.name, "punch");
-    let vertices: Vec<[f32; 3]> = punch.vertices().iter().map(f32x3).collect();
-    assert_eq!(tool.vertices, &vertices[..]);
-    let triangles: Vec<[u32; 3]> = punch.triangles().iter().map(|t| t.map(|v| v.0)).collect();
-    assert_eq!(tool.triangles, &triangles[..]);
+    let n_tools = setup.tools.len();
+    assert_eq!(n_tools, 3);
+    assert_eq!(operation.n_tools(), n_tools);
+    for (j, from_setup) in setup.tools.iter().enumerate() {
+        let tool = operation.tool(j).expect("a tool");
+        assert_eq!(tool.name, from_setup.name, "tool {j}");
+        let mesh = &from_setup.mesh;
+        let vertices: Vec<[f32; 3]> = mesh.vertices().iter().map(f32x3).collect();
+        assert_eq!(tool.vertices, &vertices[..], "tool {j}");
+        let triangles: Vec<[u32; 3]> = mesh.triangles().iter().map(|t| t.map(|v| v.0)).collect();
+        assert_eq!(tool.triangles, &triangles[..], "tool {j}");
+    }
 
     // The states, with their times and every field.
     let expected = expected_states(&setup);
@@ -170,17 +150,20 @@ fn the_reader_gives_back_the_mesh_the_tools_the_states_and_the_histories() {
     assert!(last.transverse_shear.iter().any(|&s| s != [0.0, 0.0]));
     assert_eq!(
         last.tool_positions,
-        vec![[0.0, 0.0, 1.0]],
-        "the full stroke"
+        vec![[0.0, 0.0, 1.0], [0.0, 0.0, 0.0], [0.0, 0.0, -0.1]],
+        "the punch's and the pad's full strokes; the stop stays"
     );
     assert_eq!(summary.time, last.time);
 
     // The histories: a row at each state's time with the solver's values there, and rows in
-    // ascending time, at least as many as states.
+    // ascending time, at least as many as states. Each row's tools are T consecutive entries.
     let mut rows = Vec::new();
     for chunk in results.history().chunks() {
-        assert_eq!(chunk.n_tools, 1);
+        assert_eq!(chunk.n_tools, n_tools);
+        assert_eq!(chunk.tool_forces.len(), n_tools * chunk.time.len());
+        assert_eq!(chunk.tool_strokes.len(), n_tools * chunk.time.len());
         for r in 0..chunk.time.len() {
+            let tools = n_tools * r..n_tools * (r + 1);
             rows.push((
                 chunk.time[r],
                 chunk.time_step[r],
@@ -193,8 +176,8 @@ fn the_reader_gives_back_the_mesh_the_tools_the_states_and_the_histories() {
                     chunk.external_work[r],
                     chunk.balance_error[r],
                 ],
-                chunk.tool_forces[r],
-                chunk.tool_strokes[r],
+                chunk.tool_forces[tools.clone()].to_vec(),
+                chunk.tool_strokes[tools].to_vec(),
             ));
         }
     }
@@ -208,15 +191,25 @@ fn the_reader_gives_back_the_mesh_the_tools_the_states_and_the_histories() {
         assert_eq!(row.1, e.time_step, "Δt at {:e}", e.time);
         assert_eq!(row.2, e.energies, "energies at {:e}", e.time);
         assert_eq!(row.2[6], e.balance_error);
-        assert_eq!(row.3, e.tool_forces[0], "tool force at {:e}", e.time);
-        assert_eq!(row.4, e.tool_strokes[0], "stroke at {:e}", e.time);
+        assert_eq!(row.3, e.tool_forces, "tool forces at {:e}", e.time);
+        assert_eq!(row.4, e.tool_strokes, "strokes at {:e}", e.time);
     }
     assert_eq!(
         rows[0].1, summary.first_time_step as f32,
         "Δt at t = 0 is the first step"
     );
     assert!(
-        rows.iter().any(|row| row.3[2] > 0.0),
+        rows.iter().any(|row| row.3[0][2] > 0.0),
         "the punch pushes the blank up"
     );
+    assert!(
+        rows[0].3[1][2] < 0.0 && rows.iter().any(|row| row.3[2][2] < 0.0),
+        "the stop presses on the blank from the start, and the pad presses on it"
+    );
+    assert!(
+        rows.iter().all(|row| row.4[1] == 0.0),
+        "the stop does not move"
+    );
+    let strokes = &rows.last().expect("rows").4;
+    assert_eq!(strokes, &vec![1.0, 0.0, 0.1], "the strokes at the end");
 }

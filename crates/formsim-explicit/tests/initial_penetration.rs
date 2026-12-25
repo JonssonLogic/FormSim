@@ -128,7 +128,9 @@ fn a_long_list_names_ten_nodes_and_counts_the_rest() {
 #[test]
 fn a_gap_above_minus_one_percent_of_t0_is_no_penetration() {
     // explicit.md lists a node only below −0.01 t0: a tool 0.495 mm under the plate gives
-    // the gap −0.005 mm, and the run starts, with contact forces from the first pass.
+    // each node the gap g = d − t0/2 = −0.005 mm, and the run starts. The first pass pushes
+    // each node out along the tool's normal +Z with the stiffness of the first step,
+    // 0.1 m/Δt1/2², and step 8 at t = 0 gives a0 = fc/m: the blank is at rest and unstressed.
     let mut s = setup(
         rectangle(0.0, 0.0, 10.0, 10.0, 2.5),
         elastic_material(),
@@ -140,5 +142,19 @@ fn a_gap_above_minus_one_percent_of_t0_is_no_penetration() {
         plate(-5.0, -5.0, 20.0, 4, -0.495, true),
     )];
     let solver = Solver::new(&s).expect("the run starts");
-    assert!(solver.contact_forces().iter().all(|f| f.z > 0.0));
+    let dt = solver.first_time_step();
+    let gap = (0.0 - -0.495) - s.thickness / 2.0;
+    let forces = solver.contact_forces();
+    for (a, (f, acceleration)) in forces.iter().zip(solver.accelerations()).enumerate() {
+        // The lumped mass: a quarter of ρ t0 Ae from each 2.5 × 2.5 mm element at the node.
+        let node = NodeId::new(a as u32);
+        let elements = s.mesh.elements.iter().filter(|e| e.contains(&node)).count();
+        let mass = s.density * s.thickness * 2.5 * 2.5 / 4.0 * elements as f64;
+        let expected = Vec3::z() * (0.1 * mass / (dt * dt) * -gap);
+        assert!(
+            (f - expected).norm() <= 1e-12 * expected.norm(),
+            "the contact force at node {a}: {f:?}, not {expected:?}"
+        );
+        assert_eq!(*acceleration, f / solver.masses()[a], "a0 at node {a}");
+    }
 }

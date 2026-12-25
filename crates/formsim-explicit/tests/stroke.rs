@@ -232,8 +232,8 @@ fn each_stroke_rule_is_reported_in_order() {
         // V is checked before tr.
         assert_eq!(rule_of(30.0, 0.0, bad), SpeedNotPositive);
     }
-    // tr is checked before S >= V tr.
-    assert_eq!(rule_of(30.0, 2000.0, -0.5), RampNegative);
+    // tr is checked before S >= V tr: tr = ∞ breaks both rules, since V tr = ∞ > S.
+    assert_eq!(rule_of(30.0, 2000.0, f64::INFINITY), RampNegative);
     // T = S/V + tr overflows, or S/V underflows to 0 with tr = 0.
     assert_eq!(rule_of(1e300, 1e-300, 0.0), EndOutOfRange);
     assert_eq!(rule_of(1e-300, 1e300, 0.0), EndOutOfRange);

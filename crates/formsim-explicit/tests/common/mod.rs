@@ -14,7 +14,8 @@ use formsim_core::id::NodeId;
 use formsim_core::math::{Vec2, Vec3};
 use formsim_element::ShellParams;
 use formsim_explicit::{
-    Clamp, Control, ExplicitError, Fixed, FormingSetup, NodeVelocity, Progress, RunSummary, run,
+    Clamp, Control, ExplicitError, Fixed, FormingSetup, Motion, NodeVelocity, Progress, RunSummary,
+    Stroke, Tool, run,
 };
 use formsim_geom::{TriMesh, VertexId};
 use formsim_material::{Elastic, Hardening, HardeningTable, VonMises};
@@ -103,6 +104,57 @@ pub fn setup(mesh: QuadMesh, material: VonMises, nip: usize, end_time: f64) -> F
 /// Clamps of `fixed` for each of `nodes`.
 pub fn clamps(nodes: &[NodeId], fixed: Fixed) -> Vec<Clamp> {
     nodes.iter().map(|&node| Clamp { node, fixed }).collect()
+}
+
+/// The end time of the pressed plate, in s: the punch's stroke, 1 mm at 1000 mm/s with ramps
+/// of 0.2 ms, ends there.
+pub const PRESSED_END: f64 = 1.2e-3;
+
+/// A 10 × 10 mm blank about the origin in 4 × 4 elements, t0 1 mm, NIP 3, the BH250 curve,
+/// its boundary clamped in all six degrees of freedom, with three tools that each touch one
+/// node, and three output times, in no order:
+///
+/// 0. the punch: a sphere of radius 4 mm under the centre node, its apex 0.1 mm below the
+///    blank's lower surface, pressed 1 mm along +Z at 1000 mm/s with ramps of 0.2 ms;
+/// 1. a fixed stop: a flat 2.5 × 2.5 mm square, normal −Z, over the node at (2.5, 2.5),
+///    0.005 mm into the blank's upper surface at t = 0 (g = −0.005 mm, above −0.01 t0, so no
+///    initial penetration): the node has a contact force from the start;
+/// 2. a pad: the same square over the node at (−2.5, −2.5), touching the upper surface
+///    (g = 0), pressed 0.1 mm along −Z at 200 mm/s with ramps of 0.2 ms.
+///
+/// The blank yields under the punch, and its time step changes while the tools touch it.
+pub fn pressed_plate() -> FormingSetup {
+    let mesh = rectangle(-5.0, -5.0, 10.0, 10.0, 2.5);
+    let boundary = mesh.boundary_nodes();
+    let mut s = setup(mesh, bh250_material(), 3, PRESSED_END);
+    s.clamps = clamps(&boundary, Fixed::All);
+    s.tools = vec![
+        Tool {
+            name: "punch".into(),
+            mesh: hemisphere(Vec3::new(0.0, 0.0, -4.6), 4.0, 8, 8, true),
+            motion: Motion::prescribed(
+                Vec3::z(),
+                Stroke::new(1.0, 1000.0, 2e-4).expect("a valid stroke"),
+            )
+            .expect("a valid axis"),
+        },
+        Tool {
+            name: "stop".into(),
+            mesh: plate(1.25, 1.25, 2.5, 2, 0.495, false),
+            motion: Motion::Fixed,
+        },
+        Tool {
+            name: "pad".into(),
+            mesh: plate(-3.75, -3.75, 2.5, 2, 0.5, false),
+            motion: Motion::prescribed(
+                Vec3::new(0.0, 0.0, -1.0),
+                Stroke::new(0.1, 200.0, 2e-4).expect("a valid stroke"),
+            )
+            .expect("a valid axis"),
+        },
+    ];
+    s.output_times = vec![0.6e-3, 0.3e-3, 0.9e-3];
+    s
 }
 
 /// The start option with the nodes translating at `velocities`, in mm/s, and not turning.

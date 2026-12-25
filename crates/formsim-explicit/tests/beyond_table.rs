@@ -24,6 +24,7 @@ fn a_run_past_the_table_reports_one_warning() {
         1e-4,
     );
     s.initial_velocities = translating(velocities);
+    s.output_times = vec![2e-5, 5e-5];
 
     let path = results_path("beyond-table");
     let (result, _) = run_to_file(&s, &path, go_on);
@@ -34,16 +35,20 @@ fn a_run_past_the_table_reports_one_warning() {
     assert_eq!(element, ElemId::new(0));
     assert!(step < summary.steps);
 
-    // Every point of the last state, and of the states between, lies past the table: many
-    // points and steps, one warning.
+    // Every point of each state after t = 0, at the two output times and at the end, lies
+    // past the table: many points and steps, one warning.
     let results = Results::open(&path).expect("the results open");
-    let last = results.state(results.n_states() - 1).expect("a state");
-    assert_eq!(last.plastic_strain.len(), 3);
-    assert!(
-        last.plastic_strain.iter().all(|&p| p > 0.001),
-        "{:?}",
-        last.plastic_strain
-    );
+    assert_eq!(results.n_states(), 4, "t = 0, two output times and the end");
+    for i in 1..results.n_states() {
+        let state = results.state(i).expect("a state");
+        assert_eq!(state.plastic_strain.len(), 3);
+        assert!(
+            state.plastic_strain.iter().all(|&p| p > 0.001),
+            "state {i} at {:e} s: {:?}",
+            state.time,
+            state.plastic_strain
+        );
+    }
     assert!(
         summary.steps > step + 10,
         "the run went on past the table for many steps"

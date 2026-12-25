@@ -113,13 +113,16 @@ fn the_first_non_finite_entry_is_found() {
     assert_eq!(first_non_finite(&[1.0, f64::MAX, -0.0]), None);
     assert_eq!(first_non_finite(&[1.0, f64::NAN, f64::INFINITY]), Some(1));
     assert_eq!(first_non_finite(&[f64::NEG_INFINITY]), Some(0));
-    let mut nodes = vec![Vec3::zeros(); 3000];
+    // 20 000 entries, so that the search splits into tasks of at least 4096 entries: entries
+    // in three of them are not finite.
+    let mut nodes = vec![Vec3::zeros(); 20_000];
     assert_eq!(first_non_finite(&nodes), None);
-    nodes[2999].z = f64::NAN;
-    nodes[2500].y = f64::INFINITY;
+    nodes[19_999].z = f64::NAN;
+    nodes[15_000].x = f64::NEG_INFINITY;
+    nodes[7_500].y = f64::INFINITY;
     assert_eq!(
         first_non_finite(&nodes),
-        Some(2500),
+        Some(7_500),
         "the lowest, not the first found"
     );
 }
