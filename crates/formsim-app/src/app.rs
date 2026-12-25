@@ -156,7 +156,7 @@ impl App {
 
 impl eframe::App for App {
     /// The part of a frame that draws nothing, which eframe also calls while the window is
-    /// minimised or hidden, when a repaint is asked for (it then runs no [`ui`](Self::ui)), so
+    /// minimised or hidden, when a repaint is asked for (it then runs no [`ui`](eframe::App::ui)), so
     /// that a lost device and a finished load are handled at once. In this order:
     ///
     /// 1. **A lost device:** if the callback stored a message, the system's message box
@@ -174,14 +174,14 @@ impl eframe::App for App {
     ///    viewer that arrives makes the renderer's scene stale, even at the same state
     ///    index: `uploaded` becomes `None`, so that step 6 uploads the new file's scene, and
     ///    `render_failed` and `out_of_memory` become false, so that the new file's errors show.
-    ///    A dialog joins the queue. While the file opens, `logic` asks for a repaint, since
-    ///    `poll` needs frames.
+    ///    A failed load's dialog joins the queue. While the file opens, `logic` asks for a
+    ///    repaint, since `poll` needs frames.
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         let _ = (ctx, frame);
         todo!("FS-113: the lost device and the load")
     }
 
-    /// The part of a frame that draws, after [`logic`](Self::logic). In this order:
+    /// The part of a frame that draws, after [`logic`](eframe::App::logic). In this order:
     ///
     /// 3. **The menu:** File → Open ([`Labels::menu_file`], [`Labels::menu_open`]) shows rfd's
     ///    file dialog with the filter [`Labels::file_dialog_results`] for `fsres` and the
