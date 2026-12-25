@@ -19,6 +19,10 @@ publish = false
 bytemuck = { version = "1.25", features = ["min_const_generics"] }
 # Benchmarks (ADR-0003). Without the default features, which add plotting and rayon.
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+# The desktop app's window and GUI on wgpu (ADR-0003). The renderer draws with eframe's
+# device, so eframe's wgpu must be the renderer's (FS-113). Without the default features: no
+# clipboard, links, system fonts or web screen reader, which the viewer does not use.
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "wayland", "wgpu", "x11"] }
 # Memory-mapped results files (ADR-0003).
 memmap2 = "0.9"
 nalgebra = "0.35"
@@ -26,6 +30,8 @@ nalgebra = "0.35"
 pollster = "1"
 rayon = "1.12"
 regex = "1.13"
+# The app's file dialogs (ADR-0003, FS-113).
+rfd = "0.18"
 serde = "1"
 # serde 1 under another name, for formsim-core: `::serde` then resolves nowhere in that
 # crate, so a `define_id!` that reached serde through `::serde` instead of `$crate` fails to

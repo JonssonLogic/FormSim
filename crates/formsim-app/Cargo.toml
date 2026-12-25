@@ -8,5 +8,19 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "formsim-app"
+path = "src/main.rs"
+
+[dependencies]
+# The window, the GUI and eframe's wgpu device, which the renderer draws with (FS-113).
+eframe.workspace = true
+# The engine facade: results files, their diagnostics, and the string table (ADR-0011).
+formsim-api = { path = "../formsim-api" }
+# The 3-D view: the blank with its fringe and the tools (FS-109).
+formsim-render = { path = "../formsim-render" }
+# File → Open (FS-113).
+rfd.workspace = true
+
 [lints]
 workspace = true
