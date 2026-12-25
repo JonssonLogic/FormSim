@@ -7,6 +7,53 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-25 · Preparation session, continued (Opus 5.5): FS-108 Ready, FS-113's scaffold in review
+
+The Preparation session continued in a new session, and stopped at the owner's request before
+the usage limit. FS-108's scaffold is merged and FS-108 is Ready. FS-113's scaffold is in
+review (#39). FS-110's readiness is checked.
+
+- **Merged:** #38, FS-108's scaffold (50acf0f), after round 2's approval; board commit
+  `FS-108: Ready`. Follow-ups FS-278 (Ctrl-C), FS-279 (the largest balance error in the log,
+  `contract`) and FS-280 (a failed write of the run folder's path, `needs-owner`).
+- **Started:**
+  - #39, FS-113's scaffold: formsim-app's modules `text`, `dialog`, `scene`, `viewer`,
+    `loader` and `app`, with `todo!()` bodies; the app section of the string table (38
+    entries); eframe 0.38.1 and rfd 0.18; 38 tests, 36 of them ignored. A reference
+    implementation, never committed, passes all 38 and ran by hand on Windows; 89 of 91
+    mutations fail a test, and the 2 that survive are equivalent. `cargo xtask check -q`
+    passes.
+  - A reviewer for #39, round 1, still running when the session stopped.
+- **Decided by the owner:**
+  - FS-113's tests write their results files with formsim-results' `ResultsWriter`, a
+    dev-dependency only (R-API-01 holds for the app's own code).
+  - A lost graphics device: the system's message box with the message ID, the cause and the
+    fix, then the window closes. Reopening it is a follow-up for M5.
+- **Decided by the orchestrator** (FS-113's are listed in #39's body):
+  - The viewer: a library target beside the binary; 10 states per second; Stop by default
+    and Repeat as a choice; the range over all states by default; the camera fitted along
+    (1, 1, −1), with the zoom kept within 1/1000 to 1000 times the fitted distance.
+  - A file without states, and a file whose blank has no nodes, are refused; states that are
+    not finite are not drawn, and one dialog names them.
+  - The branch merged main rather than rebasing onto it: its first commit was pushed, and a
+    rebase needs a force push.
+  - FS-110 stays To Do: workflow.md's readiness rule needs its dependencies Done, not Ready.
+- **Problems:**
+  - FS-113's first mutation run found two gaps in the tests (a blank without nodes, and a
+    negative time of a whole number of states), now closed.
+  - egui's default fonts lack U+2192, so "File → Open" would have shown an empty box; the
+    text changed, and `tests/fonts.rs` checks every character the window shows. The
+    project's diagnostics use U+0304 and U+207F, which the same fonts lack: a follow-up for
+    M5's setup UI.
+  - The auto-mode check denied one compound cleanup command; each step alone was allowed.
+  - The conversation was summarised twice.
+- **For the owner:** nothing to answer now. FS-280 and the fonts follow-up need you when their
+  tasks are detailed.
+- **Next:**
+  1. A session that continues this one: #39's review, its fixes, the merge, `FS-113: Ready`,
+     and the follow-ups in FS-113's note filed as tasks.
+  2. A Work session for FS-108 and FS-113; once both are Done, FS-110 becomes Ready.
+
 ## 2026-12-25 · Preparation session (Opus 5.5): the scaffolds of FS-108 and FS-113
 
 The Preparation session for the rest of M1, stopped at the owner's request before its end.
