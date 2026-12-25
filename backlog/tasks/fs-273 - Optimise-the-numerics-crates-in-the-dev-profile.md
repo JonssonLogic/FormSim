@@ -1,10 +1,11 @@
 ---
 id: FS-273
 title: Optimise the numerics crates in the dev profile
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@implementer-c'
 created_date: '2026-12-25T09:14:32Z'
-updated_date: '2026-12-25T09:14:58Z'
+updated_date: '2026-12-25T09:15:23Z'
 labels:
   - tier-c
   - lane-process
@@ -51,4 +52,6 @@ The test suite spends most of its time in unoptimised numerics: FS-106's dome te
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-25 · Opus 5.5 (orchestrator) · Owner decision of 2026-12-25, from FS-106's handoff (#34): optimise the numerics crates in the dev profile.
+
+2026-12-25 · Opus 5.5 (orchestrator) · Ready without a scaffold (one configuration file, no code). Claimed. Branch: task/FS-273-dev-opt-level. Agent: implementer-c.
 <!-- SECTION:NOTES:END -->
