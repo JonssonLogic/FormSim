@@ -99,15 +99,19 @@ impl Project {
 
     /// Every problem of the project, in document order: the rules of formsim-project v0
     /// (formsim-model's `validate`), the STL files that could not be read, and the facade's
-    /// own rules. Errors stop a run; warnings, such as a density that looks like kg/m³, do
-    /// not. Empty for a project that can run.
+    /// own rules, such as a density that looks like kg/m³ and the rules of the STL paths.
+    ///
+    /// Errors stop the preview of the fields they concern and every run; a project runs when
+    /// it has no errors. Warnings stop nothing, and a run gives them first among its
+    /// diagnostics. Version 0 has no rule that gives a warning.
     pub fn validate(&self) -> Vec<Diagnostic> {
         let problems: Vec<Diagnostic> = self.model.validate().iter().map(map::problem).collect();
         let mut extra = Vec::new();
         let density = self.model.material.density;
+        // The owner's decision on ADR-0011: an error, not a warning.
         if density.is_finite() && density > DENSITY_LIMIT {
             extra.push(
-                Diagnostic::warning(
+                Diagnostic::error(
                     api::PROJECT_DENSITY_UNITS,
                     &[("density", &Num(density)), ("limit", &Num(DENSITY_LIMIT))],
                 )
@@ -169,23 +173,28 @@ impl Project {
             .map_err(|error| map::material_error(&error).in_file(&self.file))
     }
 
-    /// The errors among the project's diagnostics at the fields that start with one of
-    /// `fields`.
+    /// The errors among the project's diagnostics at `fields` or inside them.
     pub(crate) fn errors_at(&self, fields: &[&str]) -> Vec<Diagnostic> {
-        self.validate()
-            .into_iter()
-            .filter(|diagnostic| {
-                diagnostic.is_error()
-                    && diagnostic.location.field.as_deref().is_some_and(|field| {
-                        fields.iter().any(|prefix| {
-                            field
-                                .strip_prefix(prefix)
-                                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-                        })
-                    })
-            })
-            .collect()
+        errors_at(self.validate(), fields)
     }
+}
+
+/// The errors among `diagnostics` at one of `fields`, JSON pointers, or inside one; warnings
+/// stop nothing.
+pub(crate) fn errors_at(diagnostics: Vec<Diagnostic>, fields: &[&str]) -> Vec<Diagnostic> {
+    diagnostics
+        .into_iter()
+        .filter(|diagnostic| {
+            diagnostic.is_error()
+                && diagnostic.location.field.as_deref().is_some_and(|field| {
+                    fields.iter().any(|prefix| {
+                        field
+                            .strip_prefix(prefix)
+                            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+                    })
+                })
+        })
+        .collect()
 }
 
 /// A project file that is not UTF-8.
@@ -217,17 +226,21 @@ pub(crate) fn read_tool(
     };
     let field = format!("/tools/{index}/geometry/file");
     let at = |diagnostic: Diagnostic| diagnostic.at_field(field.clone()).of_tool(index);
-    if file.contains('\\') {
-        return Err(at(Diagnostic::error(
-            api::PROJECT_STL_PATH_BACKSLASH,
-            &[("file", &file)],
-        )));
-    }
-    if is_absolute(file) {
-        return Err(at(Diagnostic::error(
-            api::PROJECT_STL_PATH_ABSOLUTE,
-            &[("file", &file)],
-        )));
+    // A project's files lie in its folder, named from it with / between folders, so that the
+    // folder can be moved to another machine and system (ADR-0011).
+    let broken = if file.is_empty() {
+        Some(api::PROJECT_STL_PATH_EMPTY)
+    } else if file.contains('\\') {
+        Some(api::PROJECT_STL_PATH_BACKSLASH)
+    } else if is_absolute(file) {
+        Some(api::PROJECT_STL_PATH_ABSOLUTE)
+    } else if file.split('/').any(|part| part == "..") {
+        Some(api::PROJECT_STL_PATH_PARENT)
+    } else {
+        None
+    };
+    if let Some(rule) = broken {
+        return Err(at(Diagnostic::error(rule, &[("file", &file)])));
     }
     let path = folder.join(file);
     let bytes = fs::read(&path).map_err(|error| {
@@ -393,6 +406,61 @@ mod tests {
         }
         for file in ["tools/punch.stl", "punch.stl", "../shared/punch.stl", ""] {
             assert!(!is_absolute(file), "{file}");
+        }
+    }
+
+    #[test]
+    fn only_errors_at_or_inside_the_fields_stop_what_uses_them() {
+        let warning = Diagnostic::warning(
+            api::PROJECT_DENSITY_UNITS,
+            &[("density", &Num(1.0)), ("limit", &Num(1e-6))],
+        )
+        .at_field("/material/density");
+        let diagnostics = vec![
+            warning,
+            at("/blank/thickness"),
+            at("/blankholder"),
+            at("/material/density"),
+            at("/tools/0/name"),
+        ];
+        let fields = ["/blank", "/material/density"];
+        // The warning at a field is no error, and "/blankholder" is not inside "/blank".
+        assert_eq!(
+            errors_at(diagnostics, &fields),
+            [at("/blank/thickness"), at("/material/density")]
+        );
+    }
+
+    #[test]
+    fn a_tools_path_lies_in_the_project_folder() {
+        let tool = |file: &str| model::Tool {
+            name: "Punch".to_owned(),
+            role: model::Role::Punch,
+            geometry: ToolGeometry::Stl {
+                file: file.to_owned(),
+                unit: LengthUnit::Mm,
+            },
+            flip_normals: false,
+            motion: model::Motion::Fixed,
+        };
+        let folder = Path::new("no-such-project-folder");
+        for (file, id) in [
+            ("", "api.project.stl_path_empty"),
+            ("tools\\punch.stl", "api.project.stl_path_backslash"),
+            ("/tools/punch.stl", "api.project.stl_path_absolute"),
+            ("../punch.stl", "api.project.stl_path_parent"),
+            ("tools/../punch.stl", "api.project.stl_path_parent"),
+            ("tools/..", "api.project.stl_path_parent"),
+            // Dots that are not a folder's name, and the folder itself, are paths inside.
+            ("tools/..punch.stl", "api.stl.not_found"),
+            ("./tools/punch.stl", "api.stl.not_found"),
+        ] {
+            let error = read_tool(folder, 0, &tool(file)).expect_err(file);
+            assert_eq!(error.id, id, "{file}");
+            assert_eq!(
+                error.location.field.as_deref(),
+                Some("/tools/0/geometry/file")
+            );
         }
     }
 }

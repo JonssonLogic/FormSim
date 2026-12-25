@@ -25,7 +25,7 @@ pub(crate) fn read_error(error: &ReadError, file: &Path) -> Diagnostic {
             api::READ_SYNTAX,
             &[("message", message), ("line", line), ("column", column)],
         )
-        .at_line(*line, *column),
+        .at_line(*line, Some(*column)),
         R::UnknownFormat { found: Some(found) } => Diagnostic::error(
             api::READ_UNKNOWN_FORMAT,
             &[("found", found), ("format", &format), ("version", &version)],
@@ -124,10 +124,7 @@ pub(crate) fn problem(problem: &Problem) -> Diagnostic {
     let path = problem.path.as_str();
     let error = Diagnostic::error;
     let diagnostic = match &problem.kind {
-        K::NotFinite { value } => error(
-            api::PROBLEM_NOT_FINITE,
-            &[("field", &path), ("value", &Num(*value))],
-        ),
+        K::NotFinite { value } => error(api::PROBLEM_NOT_FINITE, &[("value", &Num(*value))]),
         K::ThicknessNotPositive { thickness } => error(
             api::PROBLEM_THICKNESS_NOT_POSITIVE,
             &[("thickness", &Num(*thickness))],
@@ -271,25 +268,28 @@ pub(crate) fn problem(problem: &Problem) -> Diagnostic {
     }
 }
 
-/// The name of the blank's size at `path`: `/blank/shape/width`, `height` or `radius`.
+/// The name of the blank's size at `path`: `/blank/shape/width`, `height` or `radius`; for
+/// a field it does not know, "the value at" the field.
 fn blank_size_name(path: &str) -> String {
-    match path.rsplit('/').next() {
-        Some("width") => api::SIZE_WIDTH,
-        Some("height") => api::SIZE_HEIGHT,
-        _ => api::SIZE_RADIUS,
-    }
-    .render(&[])
+    let entry = match path {
+        "/blank/shape/width" => api::SIZE_WIDTH,
+        "/blank/shape/height" => api::SIZE_HEIGHT,
+        "/blank/shape/radius" => api::SIZE_RADIUS,
+        other => return api::NAME_AT_FIELD.render(&[("field", &other)]),
+    };
+    entry.render(&[])
 }
 
 /// The name of the hourglass coefficient at `path`: `/forming/hourglass/membrane`, `bending`
-/// or `transverse`.
+/// or `transverse`; for a field it does not know, "the value at" the field.
 fn hourglass_name(path: &str) -> String {
-    match path.rsplit('/').next() {
-        Some("membrane") => api::HOURGLASS_MEMBRANE,
-        Some("bending") => api::HOURGLASS_BENDING,
-        _ => api::HOURGLASS_TRANSVERSE,
-    }
-    .render(&[])
+    let entry = match path {
+        "/forming/hourglass/membrane" => api::HOURGLASS_MEMBRANE,
+        "/forming/hourglass/bending" => api::HOURGLASS_BENDING,
+        "/forming/hourglass/transverse" => api::HOURGLASS_TRANSVERSE,
+        other => return api::NAME_AT_FIELD.render(&[("field", &other)]),
+    };
+    entry.render(&[])
 }
 
 /// The tool's index in a pointer `/tools/{i}/…`.

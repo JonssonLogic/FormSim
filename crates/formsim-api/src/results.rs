@@ -98,7 +98,9 @@ impl Results {
         self.inner.end()
     }
 
-    /// The bytes after the file's end record, which FormSim did not write.
+    /// The bytes that were not read: for a closed file, those after its end record, which
+    /// FormSim never writes; for a cut or damaged file, those from the record where reading
+    /// stopped to the end of the file.
     pub fn ignored_bytes(&self) -> u64 {
         self.inner.ignored_bytes()
     }

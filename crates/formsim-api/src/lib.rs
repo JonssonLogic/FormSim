@@ -9,7 +9,9 @@
 //!
 //! let project = Project::open("my-project")?; // formsim-project.json and its STL files
 //! for diagnostic in project.validate() {
-//!     println!("{diagnostic}"); // message ID, cause, fix and location
+//!     // `{field}: {cause}. Fix: {fix}`; the message ID and the rest of the location are
+//!     // the diagnostic's fields.
+//!     println!("{diagnostic}");
 //! }
 //! let preview = project.mesh().map_err(|errors| errors[0].clone())?;
 //! println!("{} elements, Δt = {} s", preview.elements.len(), preview.time_step);

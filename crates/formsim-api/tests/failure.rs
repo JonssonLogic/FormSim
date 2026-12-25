@@ -75,12 +75,17 @@ fn an_element_that_inverts_is_named_with_its_step_and_the_states_before_stay_rea
         .expect("the run starts");
     assert_eq!(run.outcome(), Outcome::Failed);
     assert_eq!(run.summary(), None);
-    let failure = run
-        .diagnostics()
-        .iter()
-        .find(|d| d.is_error())
-        .expect("the failure's diagnostic");
+    // One error: the solver's, not repeated by the results file's finish.
+    let errors: Vec<_> = run.diagnostics().iter().filter(|d| d.is_error()).collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    let failure = errors[0];
     assert_eq!(failure.id, "api.element.invalid_corner", "{failure}");
+    // In the results file, whose states end before the failure.
+    assert_eq!(
+        failure.location.file.as_deref(),
+        Some(run.forming_results()),
+        "{failure:?}"
+    );
     assert_eq!(failure.location.element, Some(0), "{failure}");
     let step = failure.location.step.expect("the failure's step");
     assert!(step > 0);

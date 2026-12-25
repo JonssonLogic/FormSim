@@ -85,7 +85,7 @@ pub enum Outcome {
     /// The progress callback cancelled it.
     Cancelled,
     /// It failed: the run's diagnostics say why. The states written before the failure stay
-    /// readable.
+    /// readable. If the results file could not be created, the run folder has no file.
     Failed,
 }
 
@@ -110,8 +110,10 @@ pub struct Summary {
 }
 
 /// A run that is ready to start: its setup checked, its thread pool built and its folder
-/// made. The caller can install a log subscriber that writes into [`folder`](Self::folder)
-/// before it calls [`run`](Self::run).
+/// made. The caller can install a log subscriber that writes into [`folder`](Self::folder),
+/// and show the project's [`warnings`](Self::warnings), before it calls [`run`](Self::run).
+///
+/// A prepared run that is dropped without `run` leaves its folder, empty.
 #[derive(Debug)]
 pub struct PreparedRun {
     folder: PathBuf,
@@ -120,6 +122,8 @@ pub struct PreparedRun {
     setup: FormingSetup,
     /// The tools' names, for the diagnostics.
     tools: Vec<String>,
+    /// The project's warnings, which the run gives first among its diagnostics.
+    warnings: Vec<Diagnostic>,
 }
 
 /// A finished run: its folder, how it ended, and what the user should know.
@@ -138,7 +142,8 @@ impl Run {
         &self.folder
     }
 
-    /// The forming results, `forming.fsres` in the run folder.
+    /// The forming results, `forming.fsres` in the run folder. The file does not exist if the
+    /// run failed because it could not be created.
     pub fn forming_results(&self) -> &Path {
         &self.forming_results
     }
@@ -153,7 +158,11 @@ impl Run {
         self.summary.as_ref()
     }
 
-    /// The run's diagnostics: the failure of a failed run, and the warnings.
+    /// The run's diagnostics: first the project's warnings, those of [`Project::validate`]
+    /// (also in [`PreparedRun::warnings`]); then the run's own warnings, such as a strain past
+    /// the hardening table's end; and last the failure of a failed run. A run that fails in
+    /// the solver has no warnings of its own here, because formsim-explicit's error does not
+    /// carry them (ADR-0011).
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.diagnostics
     }
@@ -167,20 +176,30 @@ impl Project {
     /// `20261225T101530Z`; a folder that exists already is never reused: the next run of the
     /// same second gets `-2`, then `-3`.
     ///
+    /// The warnings of [`validate`](Self::validate) do not stop a run: the prepared run keeps
+    /// them, and the run gives them first among its diagnostics.
+    ///
     /// # Errors
     ///
     /// Every error of [`validate`](Self::validate); the blank's mesh error; a setup that the
     /// solver refuses, such as nodes that start inside a tool; 0 threads, a pool that cannot
     /// be built, or a run folder that cannot be made. Nothing is written then.
     pub fn prepare_run(&self, options: &RunOptions) -> Result<PreparedRun, Vec<Diagnostic>> {
+        self.prepare(self.validate(), options)
+    }
+
+    /// Prepares a run of the project whose diagnostics are `diagnostics`: their errors stop
+    /// it, and their warnings go with it.
+    fn prepare(
+        &self,
+        diagnostics: Vec<Diagnostic>,
+        options: &RunOptions,
+    ) -> Result<PreparedRun, Vec<Diagnostic>> {
         if options.threads == 0 {
             return Err(vec![Diagnostic::error(api::RUN_NO_THREADS, &[])]);
         }
-        let errors: Vec<Diagnostic> = self
-            .validate()
-            .into_iter()
-            .filter(Diagnostic::is_error)
-            .collect();
+        let (errors, warnings): (Vec<Diagnostic>, Vec<Diagnostic>) =
+            diagnostics.into_iter().partition(Diagnostic::is_error);
         if !errors.is_empty() {
             return Err(errors);
         }
@@ -203,6 +222,7 @@ impl Project {
             pool,
             setup,
             tools,
+            warnings,
         })
     }
 
@@ -228,10 +248,11 @@ impl Project {
         // formsim-explicit does not check the elements' orientation (FS-272); the mesher
         // makes them counterclockwise, which this checks.
         if report.invalid_elements > 0 {
-            return Err(vec![invalid_elements(&report)]);
+            return Err(vec![invalid_elements(&report).in_file(&self.file)]);
         }
         let setup = self.forming_setup(mesh, tools)?;
-        Solver::new(&setup).map_err(|error| vec![map::explicit_error(&error, tools, None)])?;
+        Solver::new(&setup)
+            .map_err(|error| vec![map::explicit_error(&error, tools, None).in_file(&self.file)])?;
         Ok(setup)
     }
 
@@ -334,14 +355,27 @@ impl PreparedRun {
         &self.folder
     }
 
+    /// The project's warnings, those of [`Project::validate`]: the run logs them at its start
+    /// and gives them first among its diagnostics.
+    pub fn warnings(&self) -> &[Diagnostic] {
+        &self.warnings
+    }
+
     /// Runs the forming operation in the run's own pool (FS-106), writing `forming.fsres` in
     /// the run folder, and finishes the file whatever the outcome, so that the states written
     /// before a cancel or a failure stay readable.
     ///
-    /// `progress` runs on a thread of the run's pool, at t = 0, about once per 10⁵ element
-    /// steps, and at the last step; returning [`Control::Cancel`] ends the run after the
-    /// current step. The log subscriber that is the default where `run` is called receives
-    /// the run's log, also from the pool's thread that drives the run.
+    /// `progress` runs on the pool's thread that drives the run, at t = 0, about once per 10⁵
+    /// element steps, and at the last step; returning [`Control::Cancel`] ends the run after
+    /// the current step. The log subscriber that is the default where `run` is called
+    /// receives the run's log: the facade passes it on to the pool's thread that drives the
+    /// run, so that it gets that thread's lines too.
+    ///
+    /// # Panics
+    ///
+    /// A panic in `progress` goes on out of `run`, which then gives no [`Run`]. The results
+    /// file keeps the states written before it, without its end record, so that it reads as a
+    /// run that did not finish.
     pub fn run(self, mut progress: impl FnMut(&Progress) -> Control + Send) -> Run {
         let Self {
             folder,
@@ -349,18 +383,24 @@ impl PreparedRun {
             pool,
             setup,
             tools,
+            warnings,
         } = self;
         let path = folder.join(FORMING_RESULTS);
+        // The project's warnings come first, and are logged here, once.
+        let logged = warnings.len();
         let mut run = Run {
             folder,
             forming_results: path,
             outcome: Outcome::Failed,
             summary: None,
-            diagnostics: Vec::new(),
+            diagnostics: warnings,
         };
         let mut writer = match ResultsWriter::create(&run.forming_results, Header::RESULTS) {
             Ok(writer) => writer,
             Err(error) => {
+                for warning in &run.diagnostics {
+                    tracing::warn!("{warning}");
+                }
                 let diagnostic = map::results_error(&error, Some(&run.forming_results));
                 tracing::error!("{}", log_failed(&diagnostic));
                 run.diagnostics.push(diagnostic);
@@ -377,6 +417,9 @@ impl PreparedRun {
                 setup.end_time
             )
         );
+        for warning in &run.diagnostics {
+            tracing::warn!("{warning}");
+        }
         let dispatch = tracing::dispatcher::get_default(tracing::Dispatch::clone);
         let result = pool.install(|| {
             tracing::dispatcher::with_default(&dispatch, || {
@@ -416,8 +459,12 @@ impl PreparedRun {
                 });
             }
             Err(error) => {
-                run.diagnostics
-                    .push(map::explicit_error(&error, &tools, Some(file)));
+                // In the results file, whose states end before the failure.
+                let diagnostic = map::explicit_error(&error, &tools, Some(file));
+                run.diagnostics.push(match diagnostic.location.file {
+                    Some(_) => diagnostic,
+                    None => diagnostic.in_file(file),
+                });
             }
         }
         if let Err(error) = finished {
@@ -429,7 +476,7 @@ impl PreparedRun {
             run.outcome = Outcome::Failed;
             run.summary = None;
         }
-        for diagnostic in &run.diagnostics {
+        for diagnostic in &run.diagnostics[logged..] {
             if diagnostic.is_error() {
                 tracing::error!("{}", log_failed(diagnostic));
             } else {
@@ -604,5 +651,150 @@ mod tests {
         assert_eq!(third, runs.join("20261225T101530Z-3"));
         assert!(first.is_dir() && second.is_dir() && third.is_dir());
         fs::remove_dir_all(&runs).expect("the test folders are removed");
+    }
+
+    /// A log subscriber that keeps the messages of the events it receives.
+    #[derive(Clone, Default)]
+    struct Messages(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+    impl tracing::Subscriber for Messages {
+        fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+            true
+        }
+        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+        fn event(&self, event: &tracing::Event<'_>) {
+            struct Message<'a>(&'a mut String);
+            impl tracing::field::Visit for Message<'_> {
+                fn record_debug(
+                    &mut self,
+                    field: &tracing::field::Field,
+                    value: &dyn std::fmt::Debug,
+                ) {
+                    if field.name() == "message" {
+                        *self.0 = format!("{value:?}");
+                    }
+                }
+            }
+            let mut message = String::new();
+            event.record(&mut Message(&mut message));
+            self.0.lock().expect("the messages lock").push(message);
+        }
+        fn enter(&self, _: &tracing::span::Id) {}
+        fn exit(&self, _: &tracing::span::Id) {}
+    }
+
+    /// A project of a 10 × 10 mm blank (4 elements) that runs 10 µs against a fixed plane far
+    /// above it, in a new folder.
+    fn project_far_from_its_tool() -> Project {
+        let json = r#"{
+          "format": "formsim-project",
+          "version": 0,
+          "blank": {
+            "shape": { "type": "rectangle", "corner": [0.0, 0.0], "width": 10.0, "height": 10.0 },
+            "z": 0.0,
+            "thickness": 1.0,
+            "element_size": 5.0
+          },
+          "material": {
+            "density": 7.85e-9,
+            "youngs_modulus": 207000.0,
+            "poissons_ratio": 0.3,
+            "yield_function": { "type": "von_mises" },
+            "hardening": { "type": "table", "points": [[0.0, 300.0], [0.2, 480.0]] }
+          },
+          "tools": [
+            {
+              "name": "Plane",
+              "role": "die",
+              "geometry": { "type": "stl", "file": "plane.stl", "unit": "mm" },
+              "flip_normals": false,
+              "motion": { "type": "fixed" }
+            }
+          ],
+          "boundary": { "clamp": "all" },
+          "forming": { "end_time": 1e-5 }
+        }"#;
+        // One triangle 10 mm above the blank, its normal down towards it.
+        let stl = "solid plane\n facet normal 0 0 -1\n  outer loop\n   vertex -20 -20 10\n   \
+                   vertex 0 20 10\n   vertex 20 -20 10\n  endloop\n endfacet\nendsolid plane\n";
+        let plane = formsim_geom::read_stl(stl.as_bytes(), formsim_geom::LengthUnit::Millimetre)
+            .expect("the plane reads")
+            .mesh;
+        let folder = std::env::temp_dir().join(format!(
+            "formsim-api-run-warnings-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        fs::create_dir_all(&folder).expect("the project folder");
+        Project {
+            file: folder.join("formsim-project.json"),
+            folder,
+            model: model::Project::from_json(json).expect("the project reads"),
+            tools: vec![Ok(plane)],
+        }
+    }
+
+    #[test]
+    fn the_projects_warnings_go_with_the_run_into_its_diagnostics_and_its_log() {
+        // Version 0 has no rule that gives a warning, so the test gives one to the run's
+        // preparation, as validate() would.
+        let project = project_far_from_its_tool();
+        assert_eq!(project.validate(), Vec::new());
+        let warning = Diagnostic::warning(
+            api::PROJECT_DENSITY_UNITS,
+            &[("density", &Num(2e-6)), ("limit", &Num(1e-6))],
+        )
+        .at_field("/material/density")
+        .in_file(&project.file);
+        let prepared = project
+            .prepare(vec![warning.clone()], &RunOptions::with_threads(1))
+            .expect("a warning does not stop a run");
+        assert_eq!(prepared.warnings(), std::slice::from_ref(&warning));
+
+        // No other unit test of the crate starts a run, so no other thread reaches the run's
+        // log calls first, which would hide them (tracing caches their interest; see
+        // tests/log.rs).
+        let messages = Messages::default();
+        let run = tracing::subscriber::with_default(messages.clone(), || {
+            prepared.run(|_| Control::Continue)
+        });
+        assert_eq!(run.outcome(), Outcome::Completed, "{:?}", run.diagnostics());
+        assert_eq!(run.diagnostics(), std::slice::from_ref(&warning));
+        let log = messages.0.lock().expect("the messages lock").clone();
+        let shown = warning.to_string();
+        assert_eq!(
+            log.iter().filter(|line| **line == shown).count(),
+            1,
+            "{log:?}"
+        );
+        // The warning comes right after the line that starts the run.
+        let started = log
+            .iter()
+            .position(|line| line.starts_with("run started in"))
+            .expect("the start's line");
+        assert_eq!(log.get(started + 1), Some(&shown), "{log:?}");
+        fs::remove_dir_all(project.folder()).expect("the test folder is removed");
+    }
+
+    #[test]
+    fn a_project_with_errors_is_refused_with_its_errors_only() {
+        let project = project_far_from_its_tool();
+        let warning = Diagnostic::warning(
+            api::PROJECT_DENSITY_UNITS,
+            &[("density", &Num(2e-6)), ("limit", &Num(1e-6))],
+        );
+        let error = Diagnostic::error(api::PROBLEM_NO_TOOLS, &[]).at_field("/tools");
+        let refused = project
+            .prepare(vec![warning, error.clone()], &RunOptions::with_threads(1))
+            .expect_err("an error stops a run");
+        assert_eq!(refused, [error]);
+        assert!(!project.folder().join(RUNS).exists());
+        fs::remove_dir_all(project.folder()).expect("the test folder is removed");
     }
 }

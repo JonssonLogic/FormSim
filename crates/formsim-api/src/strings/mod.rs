@@ -45,8 +45,10 @@ pub mod api;
 pub mod app;
 pub mod cli;
 
-/// An entry of the string table.
+/// An entry of the string table. Every section is in this crate, so only this crate builds
+/// entries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Entry {
     /// The message ID: lowercase words joined by dots, starting with the section's name, such
     /// as `api.stl.not_found`.

@@ -1,5 +1,5 @@
 //! FS-111's run: the caller's log subscriber, installed before the run starts, receives the
-//! run's log, also the lines written on the threads of the run's pool.
+//! run's log, also the lines written on the pool's thread that drives the run.
 //!
 //! This test has a test binary of its own. tracing decides once, when a log call is first
 //! reached, whether any subscriber wants it, and while only one subscriber exists it asks the

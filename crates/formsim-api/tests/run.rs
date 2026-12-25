@@ -22,14 +22,40 @@ fn is_timestamp(name: &str) -> bool {
         && suffix.parse::<u32>().is_ok()
 }
 
+/// What the progress callback saw at one call: whether it ran on a thread of a rayon pool,
+/// that pool's number of threads, and the run's end time.
+#[derive(Debug, PartialEq)]
+struct Seen {
+    in_pool: bool,
+    threads: usize,
+    end_time: f64,
+}
+
 #[test]
 fn a_run_writes_every_state_and_is_the_same_for_one_and_four_threads() {
     let project = Project::open(fixture("run-threads")).expect("the fixture opens");
+    let preview = project.mesh().expect("the fixture meshes");
     let mut files = Vec::new();
     for threads in [1, 4] {
+        let mut seen = Vec::new();
         let run = project
-            .run(&RunOptions::with_threads(threads), |_| Control::Continue)
+            .run(&RunOptions::with_threads(threads), |progress| {
+                seen.push(Seen {
+                    in_pool: rayon::current_thread_index().is_some(),
+                    threads: rayon::current_num_threads(),
+                    end_time: progress.end_time,
+                });
+                Control::Continue
+            })
             .expect("the fixture runs");
+        // The callback ran in the run's own pool of `threads` threads, every time.
+        assert!(!seen.is_empty());
+        let expected = Seen {
+            in_pool: true,
+            threads,
+            end_time: FIXTURE_END_TIME,
+        };
+        assert!(seen.iter().all(|s| *s == expected), "{seen:?}");
         assert_eq!(run.outcome(), Outcome::Completed, "{:?}", run.diagnostics());
         assert!(run.diagnostics().is_empty(), "{:?}", run.diagnostics());
         assert_eq!(
@@ -45,6 +71,11 @@ fn a_run_writes_every_state_and_is_the_same_for_one_and_four_threads() {
         assert_eq!(run.forming_results(), run.folder().join("forming.fsres"));
         let summary = *run.summary().expect("a completed run has a summary");
         assert!(summary.time >= FIXTURE_END_TIME);
+        // The run's first step is the preview's estimate (criterion 3).
+        assert_eq!(
+            summary.first_time_step.to_bits(),
+            preview.time_step.to_bits()
+        );
 
         let results = Results::open(run.forming_results()).expect("the results open");
         assert_eq!(results.end(), &FileEnd::Closed);
@@ -103,9 +134,13 @@ fn cancel_ends_the_run_after_the_current_step() {
     });
     let project = Project::open(file).expect("the project opens");
     let mut cancelled_at = None;
+    let mut calls_after_cancel = 0;
     let run = project
         .run(&RunOptions::with_threads(2), |progress| {
-            if progress.step > 0 {
+            if cancelled_at.is_some() {
+                calls_after_cancel += 1;
+                Control::Cancel
+            } else if progress.step > 0 {
                 cancelled_at = Some((progress.step, progress.time));
                 Control::Cancel
             } else {
@@ -114,6 +149,7 @@ fn cancel_ends_the_run_after_the_current_step() {
         })
         .expect("the project runs");
     let (step, time) = cancelled_at.expect("a progress callback after t = 0");
+    assert_eq!(calls_after_cancel, 0, "the run went on after the cancel");
     assert_eq!(run.outcome(), Outcome::Cancelled, "{:?}", run.diagnostics());
     let summary = run.summary().expect("a cancelled run has a summary");
     assert_eq!((summary.steps, summary.time), (step, time));
@@ -187,5 +223,6 @@ fn a_tool_that_starts_in_the_blank_is_refused_before_anything_is_written() {
     assert_eq!(errors.len(), 1);
     assert_eq!(errors[0].id, "api.run.initial_penetration");
     assert!(errors[0].cause.contains("\"Punch\""), "{}", errors[0]);
+    assert_eq!(errors[0].location.file.as_deref(), Some(file.as_path()));
     assert!(!folder.join("runs").exists());
 }

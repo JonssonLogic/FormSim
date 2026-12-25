@@ -100,10 +100,10 @@ impl Diagnostic {
         self
     }
 
-    /// The diagnostic at a line and a column of its file.
-    pub(crate) fn at_line(mut self, line: usize, column: usize) -> Self {
+    /// The diagnostic at a line of its file, and at a column of the line if it is known.
+    pub(crate) fn at_line(mut self, line: usize, column: Option<usize>) -> Self {
         self.location.line = Some(line);
-        self.location.column = Some(column);
+        self.location.column = column;
         self
     }
 

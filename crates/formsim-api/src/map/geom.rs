@@ -16,7 +16,8 @@ pub(crate) fn geom_error(error: &GeomError, file: &str) -> Diagnostic {
         GeomError::Parse { line, message } => error_at(
             api::STL_PARSE,
             &[("line", line), ("file", &file), ("message", message)],
-        ),
+        )
+        .at_line(*line, None),
         GeomError::NotFinite { triangle } => error_at(
             api::STL_NOT_FINITE,
             &[("triangle", triangle), ("file", &file)],

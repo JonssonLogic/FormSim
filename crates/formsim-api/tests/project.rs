@@ -80,6 +80,16 @@ fn a_missing_and_an_unparsable_stl_file_give_one_diagnostic_each() {
         "{}",
         diagnostics[0]
     );
+    // The parse error's line is in its location too.
+    let line = diagnostics[1]
+        .location
+        .line
+        .expect("the parse error's line");
+    assert!(
+        diagnostics[1].cause.contains(&format!("line {line} ")),
+        "{}",
+        diagnostics[1]
+    );
     // The project cannot run, but its mesh does not need the tools.
     assert!(project.mesh().is_ok());
 }
@@ -103,16 +113,62 @@ fn absolute_paths_and_backslashes_are_refused() {
 }
 
 #[test]
-fn a_density_in_kg_per_m3_is_a_warning() {
+fn parent_folders_and_empty_paths_are_refused() {
+    let file = fixture_with("fixture-parent-paths", |json| {
+        json.replace("tools/punch.stl", "tools/../../punch.stl")
+            .replace("tools/die.stl", "")
+    });
+    // The punch's path names a file that exists, one folder up from the project folder.
+    let folder = file.parent().expect("the project folder");
+    let outside = folder.parent().expect("the folder above").join("punch.stl");
+    fs::write(&outside, common::punch_stl()).expect("the punch is written outside");
+    let project = Project::open(&file).expect("the project opens");
+    let diagnostics = project.validate();
+    assert_eq!(
+        fields_and_ids(&diagnostics),
+        [
+            ("/tools/0/geometry/file", "api.project.stl_path_parent"),
+            ("/tools/1/geometry/file", "api.project.stl_path_empty"),
+        ]
+    );
+    assert_complete(&diagnostics);
+    assert!(diagnostics.iter().all(Diagnostic::is_error));
+    assert_eq!(diagnostics[0].location.tool, Some(0));
+    assert!(
+        diagnostics[0].cause.contains("tools/../../punch.stl"),
+        "{}",
+        diagnostics[0]
+    );
+}
+
+#[test]
+fn a_density_in_kg_per_m3_is_an_error_that_stops_the_preview_and_the_run() {
+    // The owner's decision on ADR-0011: refused, not a warning.
     let file = fixture_with("fixture-density", |json| json.replace("7.85e-9", "7850.0"));
-    let diagnostics = Project::open(&file).expect("the project opens").validate();
+    let project = Project::open(&file).expect("the project opens");
+    let diagnostics = project.validate();
     assert_eq!(
         fields_and_ids(&diagnostics),
         [("/material/density", "api.project.density_units")]
     );
-    assert_eq!(diagnostics[0].severity, Severity::Warning);
-    assert!(!diagnostics[0].is_error());
+    assert_eq!(diagnostics[0].severity, Severity::Error);
+    assert_eq!(
+        diagnostics[0].location.file.as_deref(),
+        Some(file.as_path())
+    );
+    assert!(
+        diagnostics[0].cause.contains("7850.0"),
+        "{}",
+        diagnostics[0]
+    );
+    assert!(diagnostics[0].fix.contains("7.85e-9"), "{}", diagnostics[0]);
     assert_complete(&diagnostics);
+    assert_eq!(project.mesh().expect_err("no preview"), diagnostics);
+    let refused = project
+        .prepare_run(&formsim_api::RunOptions::with_threads(1))
+        .expect_err("no run");
+    assert_eq!(refused, diagnostics);
+    assert!(!project.folder().join("runs").exists());
 }
 
 /// Project A: a rectangle, a table, three tools and the forming settings, with a problem in

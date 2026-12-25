@@ -9,6 +9,7 @@ use formsim_core::id::ToolId;
 use formsim_element::ElementError;
 use formsim_explicit::{ExplicitError, SetupError, StrokeRule, Warning};
 use formsim_material::{MaterialError, TableRule};
+use formsim_model::{Forming, Hourglass};
 
 use super::{components, results_error, shown};
 use crate::diagnostic::Diagnostic;
@@ -194,10 +195,14 @@ pub(crate) fn setup_error(error: &SetupError, tools: &[String]) -> Diagnostic {
         S::Density { value } => {
             error_at(api::SETUP_DENSITY, &[("value", &Num(*value))]).at_field("/material/density")
         }
-        S::TimeStepFactor { value } => {
-            error_at(api::SETUP_TIME_STEP_FACTOR, &[("value", &Num(*value))])
-                .at_field("/forming/time_step_factor")
-        }
+        S::TimeStepFactor { value } => error_at(
+            api::SETUP_TIME_STEP_FACTOR,
+            &[
+                ("value", &Num(*value)),
+                ("default", &Num(Forming::DEFAULT_TIME_STEP_FACTOR)),
+            ],
+        )
+        .at_field("/forming/time_step_factor"),
         S::EndTime { value } => {
             error_at(api::SETUP_END_TIME, &[("value", &Num(*value))]).at_field("/forming/end_time")
         }
@@ -237,6 +242,7 @@ pub(crate) fn setup_error(error: &SetupError, tools: &[String]) -> Diagnostic {
                 ("factor", &Num(*factor)),
                 ("smallest", &Num(*smallest)),
                 ("time_step", &Num(*time_step)),
+                ("default", &Num(Forming::DEFAULT_TIME_STEP_FACTOR)),
             ],
         )
         .at_field("/forming/time_step_factor"),
@@ -255,19 +261,33 @@ pub(crate) fn setup_error(error: &SetupError, tools: &[String]) -> Diagnostic {
 pub(crate) fn element_error(error: &ElementError) -> Diagnostic {
     let error_at = Diagnostic::error;
     match error {
-        ElementError::InvalidNip { nip } => error_at(api::ELEMENT_INVALID_NIP, &[("nip", nip)])
-            .at_field("/forming/thickness_integration_points"),
+        ElementError::InvalidNip { nip } => error_at(
+            api::ELEMENT_INVALID_NIP,
+            &[
+                ("nip", nip),
+                ("min", &Forming::MIN_THICKNESS_INTEGRATION_POINTS),
+                ("max", &Forming::MAX_THICKNESS_INTEGRATION_POINTS),
+                ("default", &Forming::DEFAULT_THICKNESS_INTEGRATION_POINTS),
+            ],
+        )
+        .at_field("/forming/thickness_integration_points"),
         ElementError::InvalidHourglassCoefficient { name, value } => {
-            let field = match *name {
-                "rm" => "/forming/hourglass/membrane",
-                "rb" => "/forming/hourglass/bending",
-                _ => "/forming/hourglass/transverse",
-            };
-            error_at(
+            let diagnostic = error_at(
                 api::ELEMENT_INVALID_HOURGLASS,
-                &[("name", name), ("value", &Num(*value))],
-            )
-            .at_field(field)
+                &[
+                    ("name", name),
+                    ("value", &Num(*value)),
+                    ("default", &Num(Hourglass::DEFAULT_COEFFICIENT)),
+                ],
+            );
+            // formsim-element names the coefficients as the shell chapter does; a name it may
+            // add later gets no field.
+            match *name {
+                "rm" => diagnostic.at_field("/forming/hourglass/membrane"),
+                "rb" => diagnostic.at_field("/forming/hourglass/bending"),
+                "rw" => diagnostic.at_field("/forming/hourglass/transverse"),
+                _ => diagnostic,
+            }
         }
         ElementError::Degenerate { element } => {
             error_at(api::ELEMENT_DEGENERATE, &[("element", &element.0)]).at_element(element.0)
@@ -310,11 +330,25 @@ pub(crate) fn material_error(error: &MaterialError) -> Diagnostic {
             &[("e", &Num(*e)), ("nu", &Num(*nu))],
         )
         .at_field("/material"),
-        MaterialError::InvalidTable { index, rule } => error_at(
-            api::MATERIAL_INVALID_TABLE,
-            &[("index", index), ("rule", &table_rule(*rule))],
-        )
-        .at_field(format!("/material/hardening/points/{index}")),
+        MaterialError::InvalidTable { index, rule } => {
+            let rule = match rule {
+                // `index` is then the number of points given, not a point.
+                TableRule::TooFewPoints => {
+                    return error_at(api::MATERIAL_TOO_FEW_TABLE_POINTS, &[("count", index)])
+                        .at_field("/material/hardening/points");
+                }
+                TableRule::FirstStrainNotZero => api::TABLE_FIRST_STRAIN_NOT_ZERO,
+                TableRule::StrainNotIncreasing => api::TABLE_STRAIN_NOT_INCREASING,
+                TableRule::StressNotPositive => api::TABLE_STRESS_NOT_POSITIVE,
+                TableRule::StressDecreasing => api::TABLE_STRESS_DECREASING,
+                TableRule::NotFinite => api::TABLE_NOT_FINITE,
+            };
+            error_at(
+                api::MATERIAL_INVALID_TABLE,
+                &[("index", index), ("rule", &rule.render(&[]))],
+            )
+            .at_field(format!("/material/hardening/points/{index}"))
+        }
         MaterialError::InvalidSwift { k, eps0, n } => error_at(
             api::MATERIAL_INVALID_SWIFT,
             &[("k", &Num(*k)), ("eps0", &Num(*eps0)), ("n", &Num(*n))],
@@ -324,19 +358,6 @@ pub(crate) fn material_error(error: &MaterialError) -> Diagnostic {
         MaterialError::NotFinite { .. } => error_at(api::MATERIAL_NOT_FINITE, &[]),
         MaterialError::NotConverged { .. } => error_at(api::MATERIAL_NOT_CONVERGED, &[]),
     }
-}
-
-/// The rule of a hardening table that a point breaks, in words.
-fn table_rule(rule: TableRule) -> String {
-    match rule {
-        TableRule::TooFewPoints => api::TABLE_TOO_FEW_POINTS,
-        TableRule::FirstStrainNotZero => api::TABLE_FIRST_STRAIN_NOT_ZERO,
-        TableRule::StrainNotIncreasing => api::TABLE_STRAIN_NOT_INCREASING,
-        TableRule::StressNotPositive => api::TABLE_STRESS_NOT_POSITIVE,
-        TableRule::StressDecreasing => api::TABLE_STRESS_DECREASING,
-        TableRule::NotFinite => api::TABLE_NOT_FINITE,
-    }
-    .render(&[])
 }
 
 /// An error of the contact pass.

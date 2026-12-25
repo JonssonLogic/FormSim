@@ -6,7 +6,8 @@ use formsim_api::Project;
 use formsim_core::math::{Vec2, Vec3};
 use formsim_element::time_steps;
 use formsim_material::Elastic;
-use formsim_mesh::{Rectangle, quality};
+use formsim_mesh::{Circle, Rectangle, quality};
+use formsim_model::Forming;
 
 use common::{fixture, fixture_with};
 
@@ -42,6 +43,69 @@ fn the_preview_is_what_the_mesher_and_the_element_give() {
     assert_eq!(preview.quality.invalid_elements, 0);
     assert_eq!(preview.time_step.to_bits(), (0.9 * smallest).to_bits());
     assert!(preview.time_step > 0.0);
+}
+
+#[test]
+fn the_preview_takes_the_smallest_element_time_step_and_the_projects_factor() {
+    // A circle's elements differ in size, so their time steps differ; and a factor that is
+    // not the default.
+    let file = fixture_with("mesh-preview-circle", |json| {
+        json.replace(
+            r#"{ "type": "rectangle", "corner": [-5.0, -5.0], "width": 10.0, "height": 10.0 }"#,
+            r#"{ "type": "circle", "centre": [0.0, 0.0], "radius": 5.0 }"#,
+        )
+        .replace("\"time_step_factor\": 0.9", "\"time_step_factor\": 0.75")
+    });
+    let project = Project::open(file).expect("the project opens");
+    assert_eq!(project.validate(), Vec::new());
+    let preview = project.mesh().expect("the circle meshes");
+
+    let mesh = Circle {
+        centre: Vec2::new(0.0, 0.0),
+        radius: 5.0,
+    }
+    .mesh(0.0, 2.5)
+    .expect("the blank meshes");
+    let report = quality(&mesh, Vec3::z(), 2.5).expect("the mesh has elements");
+    let elastic = Elastic::new(207000.0, 0.3).expect("the elastic constants are valid");
+    let mut steps = vec![0.0; mesh.elements.len()];
+    time_steps(&mesh.nodes, &mesh.elements, &elastic, 7.85e-9, &mut steps);
+    let smallest = steps.iter().copied().fold(f64::INFINITY, f64::min);
+    let largest = steps.iter().copied().fold(0.0, f64::max);
+    // The premise of the test: the time steps differ, and 0.75 is not the default factor.
+    assert!(smallest < largest, "{smallest} and {largest}");
+    assert_ne!(Forming::DEFAULT_TIME_STEP_FACTOR, 0.75);
+
+    let nodes: Vec<[f64; 3]> = mesh.nodes.iter().map(|x| [x.x, x.y, x.z]).collect();
+    let elements: Vec<[u32; 4]> = mesh.elements.iter().map(|e| e.map(|n| n.0)).collect();
+    assert_eq!(preview.nodes, nodes);
+    assert_eq!(preview.elements, elements);
+    assert_eq!(preview.quality, report);
+    assert_eq!(preview.time_step.to_bits(), (0.75 * smallest).to_bits());
+}
+
+#[test]
+fn the_preview_refuses_a_first_time_step_that_the_run_refuses() {
+    // 1e-320 passes the project's rule (above 0, at most 1), but 1e-320 times Δte is 0 in
+    // f64, so the time would not advance.
+    let file = fixture_with("mesh-subnormal-step", |json| {
+        json.replace("\"time_step_factor\": 0.9", "\"time_step_factor\": 1e-320")
+    });
+    let project = Project::open(&file).expect("the project opens");
+    assert_eq!(project.validate(), Vec::new());
+    let errors = project.mesh().expect_err("no time step");
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].id, "api.setup.first_time_step");
+    assert_eq!(
+        errors[0].location.field.as_deref(),
+        Some("/forming/time_step_factor")
+    );
+    assert_eq!(errors[0].location.file.as_deref(), Some(file.as_path()));
+    // The run refuses it with the same diagnostic.
+    let refused = project
+        .prepare_run(&formsim_api::RunOptions::with_threads(1))
+        .expect_err("no run");
+    assert_eq!(refused, errors);
 }
 
 #[test]

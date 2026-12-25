@@ -93,7 +93,7 @@ section! {
 
     // The rules of the project (formsim-model's ProblemKind).
     PROBLEM_NOT_FINITE = "api.problem.not_finite",
-        "the value at {field} is {value}, which is not a finite number",
+        "the value is {value}, which is not a finite number",
         fix: "give a finite number";
     PROBLEM_THICKNESS_NOT_POSITIVE = "api.problem.thickness_not_positive",
         "the blank's thickness t0 is {thickness} mm, but it must be greater than 0",
@@ -185,7 +185,8 @@ section! {
         "{name} is {value}, but it must be greater than 0 and at most {max}",
         fix: "give a coefficient such as {default}, the default";
     PROBLEM_NO_OUTPUT_STATES = "api.problem.no_output_states",
-        "the number of output states is 0, so the run would keep only its initial state",
+        "the number of output states is 0, so the run would keep only its first and last \
+         states",
         fix: "give at least 1, such as {default}, the default";
 
     // Names of fields, for the rules that several fields share.
@@ -197,6 +198,7 @@ section! {
     HOURGLASS_BENDING = "api.hourglass.bending", "the bending hourglass coefficient rb";
     HOURGLASS_TRANSVERSE = "api.hourglass.transverse",
         "the transverse hourglass coefficient rw";
+    NAME_AT_FIELD = "api.name.at_field", "the value at {field}";
 
     // The facade's own rules of a project.
     PROJECT_DENSITY_UNITS = "api.project.density_units",
@@ -209,10 +211,18 @@ section! {
          project folder, so that the folder can be moved",
         fix: "copy the file into the project folder and give its path from there, such as \
               tools/punch.stl";
+    PROJECT_STL_PATH_EMPTY = "api.project.stl_path_empty",
+        "the tool's STL file has no path",
+        fix: "give the STL file's path from the project folder, such as tools/punch.stl";
     PROJECT_STL_PATH_BACKSLASH = "api.project.stl_path_backslash",
         "the STL file's path \"{file}\" holds a backslash, but a project's paths have / \
          between folders, so that they work on every system",
         fix: "write the path with / between folders, such as tools/punch.stl";
+    PROJECT_STL_PATH_PARENT = "api.project.stl_path_parent",
+        "the STL file's path \"{file}\" goes up a folder with .., but a project's files lie \
+         in the project folder, so that the folder can be moved",
+        fix: "copy the file into the project folder and give its path from there, such as \
+              tools/punch.stl";
 
     // The STL files (and formsim-geom's GeomError).
     STL_NOT_FOUND = "api.stl.not_found",
@@ -270,8 +280,8 @@ section! {
          number",
         fix: "use a larger element size";
     MESH_INVALID_ELEMENTS = "api.mesh.invalid_elements",
-        "{count} elements of the blank's mesh are inverted or not convex; the worst is \
-         element {element}",
+        "the number of inverted or non-convex elements in the blank's mesh is {count}; the \
+         worst is element {element}",
         fix: "report this as a bug in FormSim, with the project file";
 
     // The results files (formsim-results' ResultsError and FileEnd).
@@ -461,7 +471,7 @@ section! {
         fix: "give the density in t/mm³: steel's is 7.85e-9 t/mm³";
     SETUP_TIME_STEP_FACTOR = "api.setup.time_step_factor",
         "the time-step factor {value} is not valid: it must be above 0 and at most 1",
-        fix: "give a factor such as 0.9, the default";
+        fix: "give a factor such as {default}, the default";
     SETUP_END_TIME = "api.setup.end_time",
         "the end time {value} s is not valid: it must be a finite number above 0",
         fix: "give the end time in s";
@@ -480,7 +490,7 @@ section! {
         "the first time step, the time-step factor {factor} times the smallest element time \
          step {smallest} s, is {time_step} s, which is not a normal number above 0, so the \
          time would not advance",
-        fix: "raise the time-step factor (the default is 0.9)";
+        fix: "raise the time-step factor (the default is {default})";
     SETUP_INITIAL_VELOCITY_COUNT = "api.setup.initial_velocity_count",
         "the initial velocities have {found} entries for {nodes} nodes",
         fix: "report this as a bug in FormSim, with the project file";
@@ -491,13 +501,13 @@ section! {
 
     // formsim-element's ElementError.
     ELEMENT_INVALID_NIP = "api.element.invalid_nip",
-        "{nip} integration points through the thickness are not valid: the element takes 3 \
-         to 9",
-        fix: "give 3 to 9 points (the default is 7)";
+        "{nip} integration points through the thickness are not valid: the element takes \
+         {min} to {max}",
+        fix: "give {min} to {max} points (the default is {default})";
     ELEMENT_INVALID_HOURGLASS = "api.element.invalid_hourglass",
         "the hourglass coefficient {name} = {value} is not valid: it must be finite and not \
          negative",
-        fix: "give a coefficient such as 0.05, the default";
+        fix: "give a coefficient such as {default}, the default";
     ELEMENT_DEGENERATE = "api.element.degenerate",
         "element {element} has collapsed (its diagonals are parallel, its side from node 1 \
          to node 2 has no length in the element's plane, or a coordinate is not finite): the \
@@ -517,10 +527,12 @@ section! {
         "Young's modulus E = {e} MPa and Poisson's ratio ν = {nu} are not valid: E must be \
          positive and ν at least 0 and below 0.5, both finite",
         fix: "correct the elastic constants";
+    MATERIAL_TOO_FEW_TABLE_POINTS = "api.material.too_few_table_points",
+        "the hardening table needs at least 2 points, but it has {count}",
+        fix: "give at least two points [ε̄p, σy], the first at ε̄p = 0";
     MATERIAL_INVALID_TABLE = "api.material.invalid_table",
         "point {index} (counted from 0) of the hardening table is not valid: {rule}",
         fix: "correct the hardening table";
-    TABLE_TOO_FEW_POINTS = "api.table.too_few_points", "a table needs at least two points";
     TABLE_FIRST_STRAIN_NOT_ZERO = "api.table.first_strain_not_zero",
         "the first plastic strain must be 0";
     TABLE_STRAIN_NOT_INCREASING = "api.table.strain_not_increasing",

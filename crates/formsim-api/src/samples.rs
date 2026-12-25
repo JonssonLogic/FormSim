@@ -157,6 +157,8 @@ fn problems() -> Vec<Problem> {
             K::BlankSizeNotPositive { size: -2.0 },
         ),
         at("/blank/shape/radius", K::BlankSizeNotPositive { size: 0.0 }),
+        // A field that a later formsim-model may give: named by its pointer.
+        at("/blank/shape/side", K::BlankSizeNotPositive { size: 0.0 }),
         at("/material/density", K::DensityNotPositive { density: 0.0 }),
         at(
             "/material/youngs_modulus",
@@ -256,6 +258,10 @@ fn problems() -> Vec<Problem> {
         ),
         at(
             "/forming/hourglass/transverse",
+            K::HourglassCoefficientOutOfRange { value: -0.1 },
+        ),
+        at(
+            "/forming/hourglass/drilling",
             K::HourglassCoefficientOutOfRange { value: -0.1 },
         ),
         at("/forming/output_states", K::NoOutputStates),
@@ -444,6 +450,11 @@ fn element_errors() -> Vec<ElementError> {
             name: "rw",
             value: f64::INFINITY,
         },
+        // A name that a later formsim-element may give.
+        ElementError::InvalidHourglassCoefficient {
+            name: "rd",
+            value: -1.0,
+        },
         ElementError::Degenerate { element },
         ElementError::InvalidCorner {
             element,
@@ -629,11 +640,14 @@ fn facade_diagnostics() -> Vec<Diagnostic> {
         ),
         run::invalid_elements(&report()),
     ];
-    // A backslash, an absolute path, a file that does not exist, and a folder.
+    // No path, a backslash, an absolute path, a folder up, a file that does not exist, and a
+    // folder.
     let folder = std::env::temp_dir();
     for file in [
+        "",
         "tools\\punch.stl",
         "/tools/punch.stl",
+        "../punch.stl",
         "formsim-api-no-such-file.stl",
         ".",
     ] {
@@ -839,4 +853,89 @@ fn ids_are_unique_and_each_starts_with_its_section() {
             }
         }
     }
+}
+
+#[test]
+fn names_and_fields_come_from_what_the_lower_crates_name() {
+    use ProblemKind as K;
+    // formsim-element's names of the hourglass coefficients give their fields; a name it may
+    // add later gives none, rather than another coefficient's.
+    let field = |name| {
+        map::element_error(&ElementError::InvalidHourglassCoefficient { name, value: -1.0 })
+            .location
+            .field
+    };
+    assert_eq!(field("rm").as_deref(), Some("/forming/hourglass/membrane"));
+    assert_eq!(field("rb").as_deref(), Some("/forming/hourglass/bending"));
+    assert_eq!(
+        field("rw").as_deref(),
+        Some("/forming/hourglass/transverse")
+    );
+    assert_eq!(field("rd"), None);
+
+    // A size or a coefficient at a field that the facade does not know is named by its
+    // pointer, rather than as the radius or the transverse coefficient.
+    let cause = |path: &str, kind| {
+        map::problem(&Problem {
+            path: path.to_owned(),
+            kind,
+        })
+        .cause
+    };
+    let size = || K::BlankSizeNotPositive { size: 0.0 };
+    assert!(cause("/blank/shape/radius", size()).starts_with("the blank's radius R is"));
+    assert!(cause("/blank/shape/side", size()).starts_with("the value at /blank/shape/side is"));
+    let coefficient = || K::HourglassCoefficientOutOfRange { value: 0.2 };
+    assert!(
+        cause("/forming/hourglass/transverse", coefficient())
+            .starts_with("the transverse hourglass coefficient rw is")
+    );
+    assert!(
+        cause("/forming/hourglass/drilling", coefficient())
+            .starts_with("the value at /forming/hourglass/drilling is")
+    );
+
+    // A value that is not finite: its field once in the diagnostic's display.
+    let not_finite = map::problem(&Problem {
+        path: "/blank/z".to_owned(),
+        kind: K::NotFinite { value: f64::NAN },
+    });
+    assert_eq!(
+        not_finite.to_string().matches("/blank/z").count(),
+        1,
+        "{not_finite}"
+    );
+
+    // Too few points in a hardening table: formsim-material's index is then the count.
+    let few = map::material_error(&MaterialError::InvalidTable {
+        index: 1,
+        rule: TableRule::TooFewPoints,
+    });
+    assert_eq!(few.id, "api.material.too_few_table_points");
+    assert_eq!(
+        few.location.field.as_deref(),
+        Some("/material/hardening/points")
+    );
+    assert!(few.cause.ends_with("but it has 1"), "{few}");
+    let point = map::material_error(&MaterialError::InvalidTable {
+        index: 1,
+        rule: TableRule::StressDecreasing,
+    });
+    assert_eq!(
+        point.location.field.as_deref(),
+        Some("/material/hardening/points/1")
+    );
+
+    // An STL file's parse error has its line in the location too.
+    let parse = map::geom_error(
+        &GeomError::Parse {
+            line: 7,
+            message: "expected \"vertex\"".to_owned(),
+        },
+        "tools/punch.stl",
+    );
+    assert_eq!(
+        (parse.location.line, parse.location.column),
+        (Some(7), None)
+    );
 }
