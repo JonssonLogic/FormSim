@@ -17,6 +17,11 @@ publish = false
 # Views of file bytes as f32 and f64 arrays (ADR-0003); `min_const_generics` makes every
 # [T; N] of Pod values Pod, so a reader can view [f32; 3] rows of any width.
 bytemuck = { version = "1.25", features = ["min_const_generics"] }
+# The command line's parser (ADR-0003), through its builder API, so that the help's
+# descriptions come from the string table (FS-108). `string` lets the values' names be owned
+# strings (`Str`); the descriptions take `StyledStr`, which a `String` becomes without it.
+# Without the default features: no colours and no suggestions, which would add crates.
+clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "string"] }
 # Benchmarks (ADR-0003). Without the default features, which add plotting and rayon.
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 # Memory-mapped results files (ADR-0003).
@@ -37,6 +42,9 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 toml = "1.2"
 tracing = "0.1"
+# The command line's log file, log.txt in the run folder (FS-108). Without the default
+# features: no ANSI colours, which a file must not hold, and no bridge from the log crate.
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 # The renderer's GPU API (ADR-0003). The major version is eframe's: the app hands eframe's
 # device to the renderer, so both must use the same wgpu. eframe 0.38 uses wgpu 30, although
 # wgpu 31 is out; move both together (FS-109).

@@ -1,7 +1,15 @@
 //! Integration tests: run the built `formsim` binary and check stdout, stderr and the exit code.
+//!
+//! FS-009's `long_flag_prints_version` and `short_flag_prints_version` stay as they were; FS-108
+//! replaced FS-009's four placeholder tests, which pinned "not implemented yet", with tests of
+//! clap's behaviour for the same inputs (FS-108, criterion 6).
+
+mod common;
 
 use std::ffi::{OsStr, OsString};
 use std::process::{Command, Output};
+
+use common::words;
 
 #[track_caller]
 fn run<S: AsRef<OsStr>>(args: &[S]) -> Output {
@@ -24,20 +32,22 @@ fn assert_version<S: AsRef<OsStr>>(args: &[S]) {
     assert_eq!(out.status.code(), Some(0));
 }
 
+/// A usage error: status 2, nothing on stdout, and clap's message on stderr.
 #[track_caller]
-fn assert_not_implemented<S: AsRef<OsStr>>(args: &[S]) {
+fn assert_usage_error<S: AsRef<OsStr>>(args: &[S]) {
     let out = run(args);
-    let expected = format!(
-        "formsim-cli {}: not implemented yet\n",
-        env!("CARGO_PKG_VERSION")
-    );
     assert!(
         out.stdout.is_empty(),
         "stdout should be empty, got: {}",
         String::from_utf8_lossy(&out.stdout)
     );
-    assert_eq!(String::from_utf8_lossy(&out.stderr), expected);
-    assert_eq!(out.status.code(), Some(1));
+    assert!(!out.stderr.is_empty(), "stderr should say what is wrong");
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 #[test]
@@ -51,22 +61,45 @@ fn short_flag_prints_version() {
 }
 
 #[test]
-fn no_arguments_is_not_implemented() {
-    assert_not_implemented::<&str>(&[]);
+#[ignore = "FS-108"]
+fn no_arguments_is_a_usage_error() {
+    assert_usage_error::<&str>(&[]);
 }
 
 #[test]
-fn other_argument_is_not_implemented() {
-    assert_not_implemented(&["run"]);
-    assert_not_implemented(&["--help"]);
-    assert_not_implemented(&["-v"]);
+#[ignore = "FS-108"]
+fn help_prints_the_help_and_other_arguments_are_usage_errors() {
+    for flag in ["--help", "-h"] {
+        let out = run(&[flag]);
+        let help = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(out.status.code(), Some(0), "{flag}");
+        assert!(out.stderr.is_empty(), "{flag}");
+        assert!(
+            words(&help).contains(&words(formsim_api::strings::cli::ABOUT.text)),
+            "{flag}: {help}"
+        );
+        assert!(words(&help).contains(" run "), "{flag}: {help}");
+        // The usage line names the program `formsim`, not its file, formsim.exe on Windows.
+        assert!(words(&help).contains(" formsim "), "{flag}: {help}");
+        assert!(!help.contains("formsim.exe"), "{flag}: {help}");
+        // clap's lines stay lines: the help is not escaped as one line, which would write its
+        // newlines as `\n`.
+        assert!(
+            help.lines().count() > 3 && !help.contains("\\n"),
+            "{flag}: {help}"
+        );
+    }
+    assert_usage_error(&["run"]);
+    assert_usage_error(&["-v"]);
 }
 
 #[test]
-fn version_flag_with_extra_arguments_is_not_implemented() {
-    assert_not_implemented(&["--version", "extra"]);
-    assert_not_implemented(&["-V", "--version"]);
-    assert_not_implemented(&["run", "-V"]);
+#[ignore = "FS-108"]
+fn the_version_flag_ends_the_parsing() {
+    assert_version(&["--version", "extra"]);
+    assert_version(&["-V", "--version"]);
+    // The subcommand has no version flag.
+    assert_usage_error(&["run", "-V"]);
 }
 
 /// An argument that is not valid Unicode: a lone surrogate on Windows, a lone 0xFF byte on Unix.
@@ -82,7 +115,8 @@ fn non_unicode_argument() -> OsString {
 }
 
 #[test]
-fn non_unicode_argument_is_not_implemented() {
-    assert_not_implemented(&[non_unicode_argument()]);
-    assert_not_implemented(&[OsString::from("--version"), non_unicode_argument()]);
+#[ignore = "FS-108"]
+fn a_non_unicode_argument_is_a_usage_error_unless_the_version_comes_first() {
+    assert_usage_error(&[non_unicode_argument()]);
+    assert_version(&[OsString::from("--version"), non_unicode_argument()]);
 }
