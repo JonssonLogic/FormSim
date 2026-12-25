@@ -50,6 +50,9 @@ fn a_huge_frame_time_keeps_the_animation_exact_with_repeat() {
 #[test]
 fn a_huge_frame_time_stops_at_the_last_state_without_repeat() {
     let mut viewer = common::viewer(&common::good_file("edges-huge-dt-stop"));
+    // From state 1, not 0: a sum current + steps that does not saturate overflows only from a
+    // state past 0.
+    viewer.set_current(1);
     viewer.play();
     viewer.advance(f64::MAX);
     assert_eq!(viewer.current(), 2);

@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn start_runs_its_job_on_the_named_worker_thread() {
-        // A `start` that opens the file on the calling thread has no worker.
+        // A `start` that does not go through `spawn` has no worker.
         let missing = std::env::temp_dir()
             .join("formsim-app-unit")
             .join(format!("not-started-{}.fsres", std::process::id()));
