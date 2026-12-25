@@ -5,8 +5,9 @@
 //!
 //! Where its output goes:
 //!
-//! - stdout: the run folder's path, as soon as the folder is made, and nothing else, so that a
-//!   script can read it; clap's help and version also go there.
+//! - stdout: the run folder's path, once the run's log file is open and before the run starts,
+//!   and nothing else, so that a script can read it; nothing when the log file cannot be
+//!   created. clap's help and version also go there.
 //! - stderr: the progress, the diagnostics, each with its message ID, cause and fix (R-UX-01),
 //!   the line after the run, and clap's usage errors.
 //! - `log.txt` in the run folder: the run's log, formsim-api's lines through `tracing`.
@@ -15,7 +16,7 @@
 //!
 //! - 0, [`SUCCESS`]: the run completed, or the help or the version was printed;
 //! - 1, [`RUN_FAILED`]: the run started and did not complete; its results are readable up to
-//!   where it stopped;
+//!   where it stopped, unless the results file could not be created;
 //! - 2, [`NOT_STARTED`]: no run started: a usage error, a project that the facade refused, or a
 //!   log file that could not be created. No results file was written.
 
@@ -105,12 +106,32 @@ mod tests {
         (status, text(out), text(err))
     }
 
+    /// Whether `help` keeps clap's lines: several, and no newline written as `\n`, which a
+    /// message escaped as one line would show.
+    fn has_its_lines(help: &str) -> bool {
+        help.lines().count() > 3 && !help.contains("\\n")
+    }
+
+    /// A writer whose every write and flush fails, as a closed pipe or a full disk does.
+    struct Failing;
+
+    impl Write for Failing {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("the reader is gone"))
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Err(std::io::Error::other("the reader is gone"))
+        }
+    }
+
     #[test]
     #[ignore = "FS-108"]
     fn clap_messages_go_to_stdout_or_stderr_with_their_status() {
         let (status, out, err) = call(&["formsim", "--help"]);
         assert_eq!(status, SUCCESS);
         assert!(words(&out).contains(&words(cli::ABOUT.text)), "{out}");
+        assert!(has_its_lines(&out), "{out}");
         assert_eq!(err, "");
 
         let (status, out, err) = call(&["formsim", "--version"]);
@@ -123,6 +144,7 @@ mod tests {
         assert_eq!(status, NOT_STARTED);
         assert_eq!(out, "");
         assert!(words(&err).contains(&words(cli::ABOUT.text)), "{err}");
+        assert!(has_its_lines(&err), "{err}");
 
         // A usage error repeats the argument, with its control characters escaped.
         let (status, out, err) = call(&["formsim", "run", "dome", "--threads", "\u{1b}[31m"]);
@@ -130,6 +152,31 @@ mod tests {
         assert_eq!(out, "");
         assert!(!err.contains('\u{1b}'), "{err:?}");
         assert!(err.contains("\\u{1b}[31m"), "{err}");
+    }
+
+    #[test]
+    #[ignore = "FS-108"]
+    fn errors_in_writing_the_output_are_ignored() {
+        // The version on stdout, a usage error on stderr, and a project that is refused before
+        // the run: the statuses are those of the commands, whatever the writes give.
+        assert_eq!(
+            cli(["formsim", "--version"], &mut Failing, &mut Failing),
+            SUCCESS
+        );
+        assert_eq!(
+            cli(["formsim", "run"], &mut Failing, &mut Failing),
+            NOT_STARTED
+        );
+        let missing = std::env::temp_dir()
+            .join("formsim-cli-unit")
+            .join(format!("no-such-project-{}", std::process::id()));
+        assert!(!missing.exists());
+        let args = [
+            OsString::from("formsim"),
+            OsString::from("run"),
+            missing.into(),
+        ];
+        assert_eq!(cli(args, &mut Failing, &mut Failing), NOT_STARTED);
     }
 
     #[test]

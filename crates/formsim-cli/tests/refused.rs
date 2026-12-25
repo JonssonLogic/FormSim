@@ -37,11 +37,13 @@ fn expected_lines(diagnostic: &Diagnostic) -> Vec<String> {
     lines
 }
 
-/// Runs `formsim run` on `project` and checks what a refused project gives: status 2, nothing
-/// on stdout, no `runs` folder in `folder`. Returns stderr's lines.
+/// Runs `formsim run` on `project`, with `options` after it, and checks what a refused project
+/// gives: status 2, nothing on stdout, no `runs` folder in `folder`. Returns stderr's lines.
 #[track_caller]
-fn refused(project: &Path, folder: &Path) -> Vec<String> {
-    let output = formsim(&[OsStr::new("run"), project.as_os_str()]);
+fn refused(project: &Path, folder: &Path, options: &[&str]) -> Vec<String> {
+    let mut args = vec![OsStr::new("run"), project.as_os_str()];
+    args.extend(options.iter().map(OsStr::new));
+    let output = formsim(&args);
     let stderr = text(&output.stderr);
     assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert_eq!(text(&output.stdout), "", "{stderr}");
@@ -66,9 +68,11 @@ fn every_error_of_an_invalid_project_is_printed_in_the_facades_order() {
         "{diagnostics:?}"
     );
 
-    let lines = refused(&file, &folder);
+    let lines = refused(&file, &folder, &[]);
     let expected: Vec<String> = diagnostics.iter().flat_map(expected_lines).collect();
     assert_eq!(lines, expected);
+    // --quiet keeps every error.
+    assert_eq!(refused(&file, &folder, &["--quiet"]), expected);
     // Each with its cause and its fix.
     for diagnostic in &diagnostics {
         assert!(!diagnostic.fix.is_empty());
@@ -86,7 +90,7 @@ fn a_missing_project_is_refused() {
     let folder = project_folder("refused-missing");
     let missing = folder.join("elsewhere");
     let diagnostic = Project::open(&missing).expect_err("there is no project");
-    assert_eq!(refused(&missing, &folder), expected_lines(&diagnostic));
+    assert_eq!(refused(&missing, &folder, &[]), expected_lines(&diagnostic));
     assert!(!missing.exists());
 }
 
@@ -101,7 +105,7 @@ fn a_syntax_error_names_its_line_and_column() {
     let diagnostic = Project::open(&file).expect_err("the project file is not JSON");
     assert_eq!(diagnostic.id, "api.read.syntax");
     assert!(diagnostic.location.line.is_some() && diagnostic.location.column.is_some());
-    let lines = refused(&file, &folder);
+    let lines = refused(&file, &folder, &[]);
     assert_eq!(lines, expected_lines(&diagnostic));
     assert!(lines[1].ends_with(&format!(
         ", line {}, column {}",
@@ -128,7 +132,7 @@ fn an_stl_syntax_error_names_its_line() {
         diagnostic.location.line.is_some() && diagnostic.location.column.is_none(),
         "{diagnostic:?}"
     );
-    let printed = refused(&file, &folder);
+    let printed = refused(&file, &folder, &[]);
     assert_eq!(printed, expected_lines(diagnostic));
     assert!(printed[1].ends_with(&format!(
         ", line {}",
@@ -154,7 +158,7 @@ fn control_characters_from_the_project_are_escaped() {
         "{diagnostics:?}"
     );
 
-    let lines = refused(&file, &folder);
+    let lines = refused(&file, &folder, &[]);
     assert_eq!(lines, expected_lines(&diagnostics[0]));
     assert!(lines[0].contains(r"Punch\u{1b}[31m\nX"), "{lines:?}");
     assert!(lines.iter().all(|line| !line.chars().any(char::is_control)));

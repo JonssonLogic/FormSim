@@ -12,8 +12,9 @@ use formsim_api::strings::cli;
 use formsim_api::{EndTime, FileEnd, Project, Results};
 
 use common::{
-    FIXTURE_ELEMENTS, FIXTURE_NODES, FIXTURE_STATES, api_text, fixture, fixture_with, formsim,
-    is_timestamp, log_messages, names, printed_folder, replace_once, template_values, text,
+    FIXTURE_ELEMENTS, FIXTURE_NODES, FIXTURE_STATES, api_text, facade_summary, fixture,
+    fixture_with, formsim, formsim_interleaved, is_timestamp, log_messages, names, printed_folder,
+    replace_once, short, template_values, text,
 };
 
 /// The fixture's end time, from the facade.
@@ -28,7 +29,7 @@ fn end_time(file: &Path) -> f64 {
 
 /// The run folder that the run printed, checked: in `runs/` of the project folder, named by a
 /// timestamp, holding the results and the log and nothing else; the results open and are
-/// complete. Returns the folder and the log's text.
+/// complete. Returns the log's text.
 #[track_caller]
 fn check_run_folder(project_folder: &Path, folder: &Path, states: usize) -> String {
     assert_eq!(folder.parent(), Some(project_folder.join("runs").as_path()));
@@ -91,26 +92,63 @@ fn a_run_of_a_project_file_writes_its_results_and_log_and_prints_its_folder() {
         folder.join("forming.fsres").display().to_string()
     );
 
-    // After the progress, stderr's last line sums the run up: the steps of the log's line, and
-    // the time of the last state, which the last step may take past the end time, to 4
-    // significant digits.
+    // After the progress, stderr's last line sums the run up with the figures of the facade's
+    // own run of a copy of the fixture, which are those of this run (R-EXP-02), to 4
+    // significant digits: the steps, the time at the end, which the last step takes past the
+    // end time, the states, and the largest energy balance error in %.
+    let summary = facade_summary(&fixture("run-project-file-facade"), 2);
     let last = stderr.lines().last().unwrap_or_default();
     let values = template_values(cli::COMPLETED.text, last)
         .unwrap_or_else(|| panic!("the last line sums the run up: {stderr}"));
+    assert_eq!(values[0], summary.steps.to_string(), "{last}");
     assert_eq!(values[0], completed[0], "{last}");
-    let results = Results::open(folder.join("forming.fsres")).expect("the results open");
-    let end = results
-        .state(results.n_states() - 1)
-        .expect("the last state")
-        .time;
-    let time: f64 = values[1].parse().expect("the time is a number");
-    assert!(
-        (time - end).abs() <= 5e-4 * end,
-        "{last}: the run ended at {end:?} s"
+    assert_eq!(values[1], short(summary.time), "{last}");
+    assert_eq!(values[2], summary.states.to_string(), "{last}");
+    assert_eq!(
+        values[3],
+        short(100.0 * summary.largest_balance_error),
+        "{last}"
     );
-    assert_eq!(values[2], FIXTURE_STATES.to_string(), "{last}");
-    let balance: f64 = values[3].parse().expect("the balance error is a number");
-    assert!(balance.is_finite() && balance >= 0.0, "{last}");
+    // The figures that a mistake would print instead differ from these: the end time, and the
+    // balance error at the end.
+    assert_ne!(short(summary.time), short(end_time(&file)));
+    assert_ne!(
+        short(summary.largest_balance_error),
+        short(summary.balance_error)
+    );
+}
+
+#[test]
+#[ignore = "FS-108"]
+fn the_run_folder_is_named_before_the_run_starts() {
+    // stdout and stderr in one file: the run folder's line comes before the progress line at
+    // t = 0, which the run reports as it starts, and before the summary.
+    let file = fixture("run-folder-first");
+    let project_folder = file.parent().expect("the project folder").to_path_buf();
+    let (code, output) =
+        formsim_interleaved("run-folder-first", &[OsStr::new("run"), file.as_os_str()]);
+    assert_eq!(code, Some(0), "{output}");
+    let lines: Vec<&str> = output.lines().collect();
+    assert!(lines.len() >= 3, "{output}");
+    let folder = Path::new(lines[0]);
+    assert_eq!(
+        folder.parent(),
+        Some(project_folder.join("runs").as_path()),
+        "{output}"
+    );
+    check_run_folder(&project_folder, folder, FIXTURE_STATES);
+    let progress = template_values(cli::PROGRESS.text, lines[1])
+        .unwrap_or_else(|| panic!("the progress line at t = 0: {output}"));
+    assert_eq!(
+        (progress[0].as_str(), progress[2].as_str()),
+        ("0.0", "0"),
+        "{output}"
+    );
+    let last = lines.last().copied().unwrap_or_default();
+    assert!(
+        template_values(cli::COMPLETED.text, last).is_some(),
+        "{output}"
+    );
 }
 
 #[test]
@@ -218,11 +256,14 @@ fn progress_lines_give_the_time_and_the_percentage_of_the_end_time() {
         let time: f64 = values[0].parse().expect("the time is a number");
         assert_eq!(values[1], "0.01", "{line}");
         let percent: u64 = values[2].parse().expect("the percentage is a whole number");
-        // The time is rounded to 4 significant digits; the percentage is that of the time.
+        // The percentage is ⌊100 · t / T⌋ of the time before its rounding to 4 significant
+        // digits, which moves 100 · t / T by less than 0.01: hence the margin of 0.01 on each
+        // side. A percentage rounded up still fails, unless 100 · t / T lies within 0.01 of a
+        // whole number.
         let exact = 100.0 * time / 0.01;
+        let whole = percent as f64;
         assert!(
-            (exact - 0.05..exact + 0.05).contains(&(percent as f64 + 0.5))
-                || percent as f64 <= exact && exact < percent as f64 + 1.0 + 1e-3,
+            whole - 0.01 <= exact && exact < whole + 1.0 + 0.01,
             "{line}"
         );
         assert!(previous.is_none_or(|p| percent > p), "{stderr}");

@@ -82,6 +82,12 @@ fn help_prints_the_help_and_other_arguments_are_usage_errors() {
         // The usage line names the program `formsim`, not its file, formsim.exe on Windows.
         assert!(words(&help).contains(" formsim "), "{flag}: {help}");
         assert!(!help.contains("formsim.exe"), "{flag}: {help}");
+        // clap's lines stay lines: the help is not escaped as one line, which would write its
+        // newlines as `\n`.
+        assert!(
+            help.lines().count() > 3 && !help.contains("\\n"),
+            "{flag}: {help}"
+        );
     }
     assert_usage_error(&["run"]);
     assert_usage_error(&["-v"]);

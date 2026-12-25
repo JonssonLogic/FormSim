@@ -6,13 +6,14 @@ mod common;
 use std::f64::consts::FRAC_1_SQRT_2;
 use std::ffi::OsStr;
 use std::fs;
+use std::path::Path;
 
 use formsim_api::strings::cli;
 use formsim_api::{FileEnd, Results};
 
 use common::{
-    ascii_stl, box_triangles, formsim, log_messages, names, printed_folder, project_folder,
-    template_values, text, write_project,
+    ascii_stl, box_triangles, formsim, formsim_interleaved, log_messages, names, printed_folder,
+    project_folder, template_values, text, write_project,
 };
 
 /// formsim-api's project of a failing run (FS-111's `tests/failure.rs`): a 10 × 10 mm blank
@@ -109,28 +110,45 @@ fn a_solver_failure_exits_with_status_1_and_leaves_the_results_readable() {
     assert_eq!(level, "ERROR", "{log}");
     assert!(message.contains("element 0 "), "{log}");
 
-    // Without --quiet, the same error comes after the progress, and no summary line.
-    let output = formsim(&[OsStr::new("run"), file.as_os_str()]);
-    let stderr = text(&output.stderr);
-    assert_eq!(output.status.code(), Some(1), "{stderr}");
-    let lines: Vec<&str> = stderr.lines().collect();
-    assert!(lines.len() >= 3, "the progress, then the error: {stderr}");
-    let (progress, error) = lines.split_at(lines.len() - 2);
+    // Without --quiet, stdout and stderr in one file: first the run folder, which is named
+    // before the run starts, then the progress from t = 0, then the same error, and no
+    // summary line.
+    let (code, output) = formsim_interleaved(
+        "failure-inverted-element",
+        &[OsStr::new("run"), file.as_os_str()],
+    );
+    assert_eq!(code, Some(1), "{output}");
+    let lines: Vec<&str> = output.lines().collect();
+    assert!(
+        lines.len() >= 4,
+        "the folder, the progress, then the error: {output}"
+    );
+    let run = Path::new(lines[0]);
+    assert_eq!(
+        run.parent(),
+        Some(folder.join("runs").as_path()),
+        "{output}"
+    );
+    let (progress, error) = lines[1..].split_at(lines.len() - 3);
     assert!(
         error[0].starts_with("error [api.element.invalid_corner]: "),
-        "{stderr}"
+        "{output}"
     );
     assert_eq!(
         error[1],
-        format!(
-            "  in {}",
-            printed_folder(&output).join("forming.fsres").display()
-        )
+        format!("  in {}", run.join("forming.fsres").display())
+    );
+    let first = template_values(cli::PROGRESS.text, progress[0])
+        .unwrap_or_else(|| panic!("the progress line at t = 0: {output}"));
+    assert_eq!(
+        (first[0].as_str(), first[2].as_str()),
+        ("0.0", "0"),
+        "{output}"
     );
     for line in progress {
         assert!(
             template_values(cli::PROGRESS.text, line).is_some(),
-            "{line:?} in {stderr}"
+            "{line:?} in {output}"
         );
     }
 }

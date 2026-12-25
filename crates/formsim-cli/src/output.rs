@@ -5,7 +5,8 @@
 //! The lines that hold text from the project or from the user, the diagnostics and clap's
 //! messages, have their control characters escaped ([`escape_controls`]): a project's names
 //! and values come from its file, and a terminal would act on an escape sequence among them
-//! (FS-101's note).
+//! (FS-101's note). The one exception is the run folder's path on stdout, which
+//! [`crate::run::run`] writes as it is, so that a script reads the path itself.
 
 use std::path::Path;
 
@@ -81,7 +82,8 @@ pub(crate) fn error_lines(
 /// `message`, at `location`, each with its control characters escaped ([`escape_controls`]):
 ///
 /// 1. [`cli::ERROR`] for an error or [`cli::WARNING`] for a warning, with `id` and
-///    `message`: `error [api.stl.not_found]: the STL file tools/die.stl does not exist. Fix: …`;
+///    `message`: `error [api.stl.not_found]: /tools/1/geometry/file: the STL file
+///    tools/die.stl does not exist. Fix: …`;
 /// 2. if the location names a file, two spaces and then where:
 ///    - [`cli::IN_FILE_LINE_COLUMN`] with the file, the line and the column, when it has a
 ///      line and a column: `  in C:\p\formsim-project.json, line 3, column 7`;
@@ -144,9 +146,11 @@ impl ProgressLines {
 }
 
 /// The line after a completed run: [`cli::COMPLETED`] with the steps, the time in s as
-/// [`short`] writes it, the states, and the largest energy balance error in %, 100 times the
-/// relative error, as [`short`] writes it: `completed: 840 steps to t = 0.00035 s, 21 states,
-/// largest energy balance error 0.0285 %`.
+/// [`short`] writes it, the states, and the largest energy balance error in %, as [`short`]
+/// writes it: 100 times `largest_balance_error`, which is a fraction, as the facade's
+/// `Summary::largest_balance_error` gives it. For example, `completed_line(840, 0.00035, 21,
+/// 2.85e-4)` gives `completed: 840 steps to t = 0.00035 s, 21 states, largest energy balance
+/// error 0.0285 %`.
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn completed_line(
     steps: u64,

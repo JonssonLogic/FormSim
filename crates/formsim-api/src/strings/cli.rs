@@ -9,6 +9,11 @@
 //! ```text
 //! NAME = "cli.id", "text with {placeholders}", fix: "the fix of a diagnostic";
 //! ```
+//!
+//! The run's figures in the progress and summary lines (the times and the balance error) are
+//! rounded to 4 significant digits before they are written in the shortest form: an exception
+//! to ADR-0011's rule that numbers are written in the shortest form that reads back as the
+//! same f64, which the diagnostics keep.
 
 section! {
     pub,
@@ -24,9 +29,11 @@ section! {
         "The project folder, which holds formsim-project.json, or the project file";
     VALUE_PROJECT = "cli.value.project", "PROJECT";
     ARG_THREADS = "cli.arg.threads",
-        "The number of threads, at least 1 [default: one per core]";
+        "The number of threads, at least 1 [default: as many as the machine runs at once]";
     VALUE_THREADS = "cli.value.threads", "N";
-    ARG_QUIET = "cli.arg.quiet", "Print only errors: no progress, no warnings, no summary";
+    ARG_QUIET = "cli.arg.quiet",
+        "Print only errors on stderr, with no progress, warnings or summary; stdout still \
+         names the run folder";
 
     // How a diagnostic, or an error of the command line's own, is shown: its first line, then
     // the file it concerns, if it names one, on a line of its own.

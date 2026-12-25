@@ -1,7 +1,11 @@
 //! FS-108, criterion 7: formsim-cli depends on formsim-api and on no other FormSim crate
-//! (R-API-01), in every kind of dependency and on every target.
+//! (R-API-01), in every kind of dependency and on every target. And its sources keep nothing
+//! of the scaffold, so that the dead-code lint shows any helper that the command line does not
+//! use: the test that every entry of the CLI section is used relies on the helpers.
 
 use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 /// The crates that a dependency table names: each key, or the `package` it renames.
 fn crates(table: Option<&toml::Value>) -> Vec<String> {
@@ -65,6 +69,44 @@ fn formsim_cli_depends_on_formsim_api_and_no_other_formsim_crate() {
         found.contains(&("dependencies".to_owned(), "formsim-api".to_owned())),
         "{found:?}"
     );
+}
+
+/// The Rust files in `folder` and its subfolders.
+fn rust_files(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        let entries = fs::read_dir(&folder)
+            .unwrap_or_else(|error| panic!("{} reads: {error}", folder.display()));
+        for entry in entries {
+            let path = entry.expect("an entry reads").path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                files.push(path);
+            }
+        }
+    }
+    files
+}
+
+#[test]
+#[ignore = "FS-108"]
+fn the_sources_keep_nothing_of_the_scaffold() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let files = rust_files(&src);
+    assert!(files.len() >= 4, "{files:?}");
+    for file in files {
+        let text = fs::read_to_string(&file).expect("a source file reads");
+        for left in [
+            "scaffold for FS-108",
+            "ignore = \"FS-108\"",
+            "todo!(",
+            "unimplemented!(",
+        ] {
+            assert!(!text.contains(left), "{} holds {left:?}", file.display());
+        }
+    }
 }
 
 #[test]

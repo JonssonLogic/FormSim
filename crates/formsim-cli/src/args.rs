@@ -22,7 +22,7 @@ pub(crate) struct RunArgs {
     /// The project folder or the project file, as given.
     pub(crate) project: PathBuf,
     /// The number of threads that `--threads` gives, or `None` without it: then the run has
-    /// one thread per core (`RunOptions::default()`).
+    /// as many threads as the machine runs at once (`RunOptions::default()`).
     pub(crate) threads: Option<NonZeroUsize>,
     /// Whether `--quiet` was given.
     pub(crate) quiet: bool,
@@ -131,6 +131,38 @@ mod tests {
         assert_eq!(
             parsed(&["formsim", "run", "dome", "--threads=1", "--quiet"]),
             run_args("dome", Some(1), true)
+        );
+    }
+
+    /// An argument that is not valid Unicode: a lone surrogate on Windows, a lone 0xFF byte on
+    /// Unix.
+    fn non_unicode_argument() -> OsString {
+        #[cfg(windows)]
+        {
+            std::os::windows::ffi::OsStringExt::from_wide(&[0xD800])
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::ffi::OsStringExt::from_vec(vec![0xFF])
+        }
+    }
+
+    #[test]
+    #[ignore = "FS-108"]
+    fn a_project_path_that_is_not_valid_unicode_is_kept_as_it_is() {
+        let project = non_unicode_argument();
+        let args = [
+            OsString::from("formsim"),
+            OsString::from("run"),
+            project.clone(),
+        ];
+        assert_eq!(
+            parse(args).expect("a valid command line"),
+            Command::Run(RunArgs {
+                project: PathBuf::from(project),
+                threads: None,
+                quiet: false,
+            })
         );
     }
 

@@ -5,11 +5,13 @@
 
 use std::ffi::OsStr;
 use std::fmt::Write as _;
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::process::{self, Command, Output};
+use std::process::{self, Command, Output, Stdio};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use formsim_api::{Control, Outcome, Project, RunOptions, Summary};
 
 /// The fixture of formsim-api's tests (FS-111): a 10 × 10 mm blank of 1 mm steel, meshed at
 /// h = 2.5 mm (4 × 4 = 16 elements, 5 × 5 = 25 nodes), clamped at its edge; a box punch 0.1 mm
@@ -80,10 +82,53 @@ pub fn formsim<S: AsRef<OsStr>>(args: &[S]) -> Output {
         .expect("the formsim binary starts")
 }
 
+/// Runs the built `formsim` with `args`, with stdout and stderr both written to one file, the
+/// output file `name` in the temporary folder, so that the order of their lines shows.
+/// Returns the exit code and the file's text.
+#[track_caller]
+pub fn formsim_interleaved<S: AsRef<OsStr>>(name: &str, args: &[S]) -> (Option<i32>, String) {
+    let path = temp_dir().join(format!("{name}.out"));
+    let file = File::create(&path).expect("the output file can be created");
+    let stdout = file
+        .try_clone()
+        .expect("the output file's handle can be cloned");
+    let status = Command::new(env!("CARGO_BIN_EXE_formsim"))
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(stdout))
+        .stderr(Stdio::from(file))
+        .status()
+        .expect("the formsim binary starts");
+    let output = fs::read(&path).expect("the output file reads");
+    (status.code(), text(&output))
+}
+
 /// stdout or stderr as text.
 #[track_caller]
 pub fn text(bytes: &[u8]) -> String {
     String::from_utf8(bytes.to_vec()).expect("formsim writes UTF-8")
+}
+
+/// `value` as the command line writes a run's figures (formsim-cli's `output::short`): rounded
+/// to 4 significant digits, then in Rust's shortest form of that f64.
+#[track_caller]
+pub fn short(value: f64) -> String {
+    let rounded: f64 = format!("{value:.3e}")
+        .parse()
+        .expect("a number in exponent form parses");
+    format!("{rounded:?}")
+}
+
+/// The figures of the facade's own run of the project file `file` with `threads` threads,
+/// which must complete. Its figures are those of any run of the same project (R-EXP-02).
+#[track_caller]
+pub fn facade_summary(file: &Path, threads: usize) -> Summary {
+    let project = Project::open(file).expect("the project opens");
+    let run = project
+        .run(&RunOptions::with_threads(threads), |_| Control::Continue)
+        .expect("the project runs");
+    assert_eq!(run.outcome(), Outcome::Completed, "{run:?}");
+    run.summary().expect("a completed run has figures").clone()
 }
 
 /// The run folder that `formsim run` printed: stdout must hold its path, a newline, and
