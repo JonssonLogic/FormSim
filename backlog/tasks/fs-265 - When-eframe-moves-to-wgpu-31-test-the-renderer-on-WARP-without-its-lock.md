@@ -4,7 +4,7 @@ title: 'When eframe moves to wgpu 31: test the renderer on WARP without its lock
 status: To Do
 assignee: []
 created_date: '2026-12-24T21:06:49Z'
-updated_date: '2026-12-24T22:53:16Z'
+updated_date: '2026-12-25T21:14:33Z'
 labels:
   - tier-c
   - lane-results
@@ -54,4 +54,6 @@ FS-109's scaffold (#23) found that WARP, the software adapter that wgpu 30 uses 
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-109's review (#29): a reviewing agent once saw a segfault in 1 of 7 runs of 41 sequential render_to_image calls on the desktop NVIDIA GPU, which it could not reproduce. Keep it in mind when testing WARP without the lock on wgpu 31.
+
+2026-12-25 · Opus 5.5 (orchestrator) · From FS-108's implementation (#40): one full `cargo xtask check` on the owner's machine (desktop GPU, the lock in place) ended in tests/pixels.rs with STATUS_ACCESS_VIOLATION; the file passed alone (31/31) and in the rerun of the full check. A second sighting of the rare crash with the lock, beside FS-109's review note.
 <!-- SECTION:NOTES:END -->

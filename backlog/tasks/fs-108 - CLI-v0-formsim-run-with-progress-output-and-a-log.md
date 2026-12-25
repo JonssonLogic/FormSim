@@ -1,11 +1,11 @@
 ---
 id: FS-108
 title: 'CLI v0: formsim run, with progress output and a log'
-status: Review
+status: Done
 assignee:
   - '@implementer-c'
 created_date: '2026-12-13T18:08:11Z'
-updated_date: '2026-12-25T20:37:20Z'
+updated_date: '2026-12-25T21:14:34Z'
 labels:
   - tier-c
   - lane-api
@@ -84,25 +84,25 @@ pub(crate) fn log_dispatch(file: File) -> tracing::Dispatch;
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 formsim run on the scaffold's small test project exits with status 0, creates runs/<timestamp>/forming.fsres and log.txt next to the project file, prints the run folder's path on stdout and nothing else there, and the results open with formsim-api's Results::open
-- [ ] #2 An invalid project exits with status 2, prints each diagnostic with its cause and fix on stderr, and creates no run folder
-- [ ] #3 A run that fails in the solver exits with status 1, prints the diagnostic on stderr and leaves the results file readable up to the failure
-- [ ] #4 The option --threads 3 runs the forming in a pool of 3 threads; --threads 0 and --threads x are usage errors with status 2
-- [ ] #5 Progress lines on stderr give the time and the percentage of the end time; --quiet prints only errors
-- [ ] #6 formsim --version and -V print the version: FS-009's long_flag_prints_version and short_flag_prints_version pass unchanged. FS-009's four placeholder tests give way to the scaffold's tests of their inputs: --help prints the help on stdout with status 0; no arguments, run without a project file, -v, run -V and a non-Unicode argument are usage errors with status 2 and nothing on stdout; --version extra, -V --version and --version followed by a non-Unicode argument print the version with status 0, because clap stops at the version flag
-- [ ] #7 formsim-cli depends on formsim-api and on no other formsim crate (a test reads its Cargo.toml); every message it prints, apart from clap's own texts, comes from the CLI section of the string table, and every ID in that section is used by formsim-cli (a test)
-- [ ] #8 cargo xtask check passes
+- [x] #1 formsim run on the scaffold's small test project exits with status 0, creates runs/<timestamp>/forming.fsres and log.txt next to the project file, prints the run folder's path on stdout and nothing else there, and the results open with formsim-api's Results::open
+- [x] #2 An invalid project exits with status 2, prints each diagnostic with its cause and fix on stderr, and creates no run folder
+- [x] #3 A run that fails in the solver exits with status 1, prints the diagnostic on stderr and leaves the results file readable up to the failure
+- [x] #4 The option --threads 3 runs the forming in a pool of 3 threads; --threads 0 and --threads x are usage errors with status 2
+- [x] #5 Progress lines on stderr give the time and the percentage of the end time; --quiet prints only errors
+- [x] #6 formsim --version and -V print the version: FS-009's long_flag_prints_version and short_flag_prints_version pass unchanged. FS-009's four placeholder tests give way to the scaffold's tests of their inputs: --help prints the help on stdout with status 0; no arguments, run without a project file, -v, run -V and a non-Unicode argument are usage errors with status 2 and nothing on stdout; --version extra, -V --version and --version followed by a non-Unicode argument print the version with status 0, because clap stops at the version flag
+- [x] #7 formsim-cli depends on formsim-api and on no other formsim crate (a test reads its Cargo.toml); every message it prints, apart from clap's own texts, comes from the CLI section of the string table, and every ID in that section is used by formsim-cli (a test)
+- [x] #8 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
-- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
-- [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+- [x] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -122,3 +122,9 @@ pub(crate) fn log_dispatch(file: File) -> tracing::Dispatch;
 
 2026-12-25 · Haiku 5.5 (implementer-c) · `formsim run` in `formsim-cli`: `args.rs` (clap builder grammar and parse), `output.rs` (escaping, the number format, the diagnostic, progress and summary lines), `run.rs` (the run in the facade's two phases, `create_log`, `log_dispatch`), `main.rs` (`cli` and `main`), CHANGELOG line · all 45 `formsim-cli` tests pass, none ignored; `cargo xtask check` as in Checks · follow-up work, for the orchestrator to file: FS-278 (Ctrl-C cancels a run; `Cancelled` is handled in `run.rs` but never asked for), FS-279 (the largest balance error in `log.txt`; a contract change), FS-280 (a failed write of the run folder's path on stdout; for the owner), and a test on FS-275 (the scaffold's surviving mutation: a project warning shown twice, which needs a project warning that `validate` never gives in v0) · open questions: none for the implementer; the mutation that a `log.txt` which cannot be created gives status 1 instead of 2 is covered only by reading, because no test can make the run folder's log creation fail after the folder is made · `cargo test -p formsim-cli`; `cargo run -p formsim-cli -- run <project folder>`
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as 398c12c (#40). formsim run validates, meshes and runs a project with progress, diagnostics with cause and fix, a log and exit statuses 0, 1 and 2; approved in review round 2. Follow-ups: FS-287, FS-288.
+<!-- SECTION:FINAL_SUMMARY:END -->
