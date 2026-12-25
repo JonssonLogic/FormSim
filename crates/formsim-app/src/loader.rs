@@ -179,7 +179,7 @@ mod tests {
         let mut loader = Loader::start(missing.clone());
         assert_eq!(loader.path(), missing);
         assert_eq!(loader.label(), format!("Opening {}", missing.display()));
-        let error = outcome(&mut loader).err().expect("there is no such file");
+        let error = outcome(&mut loader).expect_err("there is no such file");
         assert_eq!(error.id, "api.results.open_not_found");
         assert!(error.message.contains(&missing.display().to_string()));
     }
