@@ -84,15 +84,18 @@ their own, and test that every entry of their section is used.
 3. **A file only:** the app's "open folder" adds the file name itself.
 
 **STL paths** are relative to the project folder, with `/` between folders
-(docs/formats/project.md). For an absolute path or one with a backslash (FS-101's note), and
-for one that goes up out of the project folder with `..`:
+(docs/formats/project.md). For an absolute path or one with a backslash (FS-101's note), for
+one that goes up out of the project folder with `..`, and for an empty path, which
+formsim-model accepts:
 
-1. **Errors,** whose fixes say to copy the file into the project folder or to write `/`: a
-   project folder then holds all its files, and moves between machines and between Windows
-   and Linux.
+1. **Errors,** whose fixes say to copy the file into the project folder, to write `/`, or to
+   give the file's path: a project folder then holds all its files, and moves between
+   machines and between Windows and Linux, and an empty path is named as such.
 2. **Accepted,** a backslash on Windows only: the project then works only where it was made.
 3. **Absolute paths and backslashes refused, `..` accepted:** projects could share a file,
    such as `../shared/punch.stl`, but a project folder moved alone would lose it.
+4. **No rule for an empty path:** it falls through to the error of a missing or unreadable
+   file, whose text then names no file.
 
 **A density that looks like kg/m³** (ρ > 1e-6 t/mm³, which no metal reaches; FS-101's note):
 
@@ -254,11 +257,11 @@ follow-up task. The API, version 0:
   states written before it, without the END record.
 - `Run` gives `folder()`, `forming_results()`, `outcome()`, `summary()` and `diagnostics()`.
   `Outcome` is `Completed`, `Cancelled` or `Failed`. A failure after the start is not an
-  `Err`: the run has its folder and its file, so `Run` gives the failure as a diagnostic, and
-  the states written before it stay readable. `Summary` has the steps, the time, the first time
-  step, the states written, the energies, the balance error and the largest balance error.
-  `Completed` does not certify the result, as a diverging run can reach a modest end time
-  (FS-271); the largest balance error tells.
+  `Err`: the run has its folder and, once it is created, its file, so `Run` gives the failure
+  as a diagnostic, and the states written before it stay readable. `Summary` has the steps,
+  the time, the first time step, the states written, the energies, the balance error and the
+  largest balance error. `Completed` does not certify the result, as a diverging run can
+  reach a modest end time (FS-271); the largest balance error tells.
 - `diagnostics()` gives first the project's warnings, then the run's own warnings, such as a
   strain past the hardening table's end, and last the failure of a failed run. A run that
   fails in the solver has no warnings of its own there: formsim-explicit's error does not
@@ -349,5 +352,8 @@ structs with public fields (`Diagnostic`, `Location`, `RunOptions`, `Progress`, 
 
 ## Approval
 
-Accepted by the owner on 2026-12-25, in the orchestrator's session: a density above
-1e-6 t/mm³ and `..` in an STL path are errors; the other points as written.
+Accepted by the owner on 2026-12-25, in the orchestrator's session, in two answers: first, a
+density above 1e-6 t/mm³ and `..` in an STL path are errors, and the other points as written;
+then, after review round 1, the round's API changes (`PreparedRun::warnings()`, the project's
+warnings first in `Run::diagnostics()`, `strings::Entry` `#[non_exhaustive]`, an empty STL
+path as an error, the string table's changes) and option 1 of the three new questions.
