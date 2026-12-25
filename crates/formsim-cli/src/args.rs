@@ -226,8 +226,13 @@ mod tests {
             "{help}"
         );
         assert!(help.contains("--quiet"), "{help}");
-        // The usage line names the program `formsim`, not its file.
-        assert!(help.contains("formsim run"), "{help}");
+        // The usage line names the program `formsim`, whatever the program's file is called:
+        // without a name of its own, clap takes the file's name from the first argument.
+        let help = parse([r"C:\FormSim\bin\formsim.exe", "run", "--help"])
+            .expect_err("the help")
+            .render()
+            .to_string();
+        assert!(words(&help).contains("formsim run"), "{help}");
         assert!(!help.contains("formsim.exe"), "{help}");
     }
 }

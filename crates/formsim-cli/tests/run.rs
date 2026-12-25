@@ -156,9 +156,22 @@ fn threads_that_are_not_a_number_above_0_are_usage_errors() {
             OsStr::new("--threads"),
             OsStr::new(threads),
         ]);
-        assert_eq!(output.status.code(), Some(2), "--threads {threads:?}");
+        let stderr = text(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "--threads {threads:?}: {stderr}"
+        );
         assert_eq!(text(&output.stdout), "", "--threads {threads:?}");
-        assert!(!output.stderr.is_empty(), "--threads {threads:?}");
+        // clap's usage error, which names the option, not the facade's refusal of 0 threads.
+        assert!(
+            stderr.contains("--threads"),
+            "--threads {threads:?}: {stderr}"
+        );
+        assert!(
+            !stderr.contains("error ["),
+            "--threads {threads:?}: {stderr}"
+        );
     }
     assert!(!project_folder.join("runs").exists());
 }

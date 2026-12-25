@@ -18,9 +18,9 @@ publish = false
 # [T; N] of Pod values Pod, so a reader can view [f32; 3] rows of any width.
 bytemuck = { version = "1.25", features = ["min_const_generics"] }
 # The command line's parser (ADR-0003), through its builder API, so that the help's
-# descriptions come from the string table (FS-108). Without the default features: no colours
-# and no suggestions, which would add crates.
-clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context"] }
+# descriptions come from the string table (FS-108); `string` lets them be owned strings.
+# Without the default features: no colours and no suggestions, which would add crates.
+clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "string"] }
 # Benchmarks (ADR-0003). Without the default features, which add plotting and rayon.
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 # Memory-mapped results files (ADR-0003).
