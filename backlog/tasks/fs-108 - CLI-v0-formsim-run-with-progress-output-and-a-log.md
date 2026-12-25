@@ -4,7 +4,7 @@ title: 'CLI v0: formsim run, with progress output and a log'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:11Z'
-updated_date: '2026-12-25T09:29:41Z'
+updated_date: '2026-12-25T12:04:13Z'
 labels:
   - tier-c
   - lane-api
@@ -74,4 +74,6 @@ The headless runner `formsim` in `formsim-cli`, on top of `formsim-api` and noth
 2026-12-23 · Opus 5.5 (orchestrator) · From FS-102 (#18, merged as ad9c8d4; ADR-0010 accepted): process::exit or panic = "abort" loses up to 4 queued records: call finish(), or drop the writer, before exiting.
 
 2026-12-25 · Opus 5.5 (orchestrator) · From FS-111 (#36, merged as 8505258; ADR-0011 accepted): (1) the CLI renders the entries of its own string-table section with Entry::render and Entry::render_fix and shows them with their id; Diagnostic's constructors stay inside formsim-api (ADR-0011, 'The clients' own messages'); the CLI's own tests record the IDs it uses and check that every entry of its section is used. (2) Run in two phases: Project::prepare_run makes the run folder, the CLI installs its log subscriber writing log.txt into it, then PreparedRun::run; the project's warnings come first in Run::diagnostics. (3) Log tests need a test binary of their own: while one tracing subscriber exists, tracing decides a call site's interest by the first thread that reaches it, so a parallel test without a subscriber hides the lines (formsim-api's tests/log.rs). (4) The progress callback must be Send; a panic in it goes on out of run, and the results file reads as a run that did not finish.
+
+2026-12-25 · Opus 5.5 (orchestrator) · Scaffold in #38 (task/FS-108-scaffold): formsim-cli's modules args, output and run with todo!() bodies, the CLI section of the string table (17 entries), clap and tracing-subscriber, and 39 tests, 35 of them ignored. A reference implementation, never committed, passes all 39; 62 of 63 mutations fail a test, and the survivor (a project warning shown twice) needs a project warning, which v0's validate never gives. Round 1 of its review started. At Ready the description gets: the merged scaffold as the interface; stdout names the run folder of every run that started, also one that fails; exit status 2 also when log.txt cannot be created; shared files: the scaffold added clap, tracing-subscriber and the dev-dependency toml, so the implementer adds only a CHANGELOG line.
 <!-- SECTION:NOTES:END -->

@@ -7,6 +7,49 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-25 · Preparation session (Opus 5.5): the scaffolds of FS-108 and FS-113
+
+The Preparation session for the rest of M1, stopped at the owner's request before its end.
+FS-108's scaffold is in review (#38). FS-113's scaffold has only its dependencies so far, on its
+branch; its design is in the task's note. Nothing merged.
+
+- **Started:**
+  - FS-108's scaffold, #38: formsim-cli's modules `args`, `output` and `run` with `todo!()`
+    bodies, the CLI section of the string table (17 entries), clap and tracing-subscriber,
+    and 39 tests, 35 of them ignored. A reference implementation, never committed, passes all
+    39; 62 of 63 mutations fail a test.
+  - A reviewer for #38, round 1.
+  - FS-113's scaffold on `task/FS-113-scaffold`: eframe 0.38.1 and rfd 0.18, Cargo.lock
+    fetched; no code and no pull request yet.
+- **Decided by the owner:**
+  - `RenderError::NoAdapter` and `OutOfMemory` get no `reason` field in M1 (FS-113's note).
+  - The orchestrator writes both scaffolds itself, one after the other, FS-108 first.
+- **Decided by the orchestrator** (FS-108's are listed in #38's body):
+  - `formsim run` takes the project folder or the project file. stdout names the run folder
+    as soon as it exists, also for a run that then fails, and exit status 2 covers a log file
+    that cannot be created.
+  - Each diagnostic is `error [<id>]: <message>`, with a second line `  in <file>, line L,
+    column C` when it names a file. Control characters are escaped, numbers have 4
+    significant digits, a progress line comes at each new whole percentage, and `--quiet`
+    keeps only the errors.
+  - clap without its default features (no colours, no suggestions); the help's texts come
+    from the string table.
+  - FS-113: eframe without its clipboard, links, system fonts and web screen reader.
+- **Problems:**
+  - The reference run found three mistakes in the first tests: the summary's time (the last
+    step passes the end time), clap's message for `--threads -1` (it does not name the
+    option), and a missing usage error for `-t`.
+  - One mutation survives: a project warning shown twice. v0's `validate` gives no warnings,
+    so no test can show it yet; #38 lists the test as a follow-up.
+  - The session's conversation was summarised once.
+- **For the owner:** nothing to answer now. The next session brings two choices from FS-113's
+  note, with a recommendation each: how the tests write their results files, and what the app
+  does when the graphics device is lost.
+- **Next:**
+  1. A Preparation session that continues this one: #38's review and merge, then
+     `FS-108: Ready`; FS-113's scaffold from its note, rebased onto main once FS-108 merges.
+  2. Once FS-108 and FS-113 are Done, FS-110 becomes Ready (the M1 demo).
+
 ## 2026-12-25 · Work session (Opus 5.5): FS-106 and FS-111
 
 The Work session for FS-106's review and the owner's decisions it waited for. Three tasks
