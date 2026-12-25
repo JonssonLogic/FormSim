@@ -1,14 +1,8 @@
-//! The FormSim desktop app: setup, mesh preview, run manager and results viewer.
-//!
-//! Part of FormSim. Nothing is implemented yet: the code arrives with this crate's tasks.
+//! `formsim-app [results file]`: the FormSim desktop app, version 0, a results viewer (FS-113).
+//! Everything but this function is in the library, so that the tests reach it.
 
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    eprintln!(
-        "{} {}: not implemented yet",
-        env!("CARGO_PKG_NAME"),
-        env!("CARGO_PKG_VERSION")
-    );
-    ExitCode::FAILURE
+    formsim_app::app::run(std::env::args_os())
 }
