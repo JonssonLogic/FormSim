@@ -463,14 +463,14 @@ pub fn not_finite_file(name: &str) -> PathBuf {
     path
 }
 
-/// A file whose die has its vertex 1 at x = `vertex_x`, and whose two states, [`STATES`]\[0\]
-/// and \[1\], put the die at x = `die_x`; finished. The tests give it a vertex that is not
-/// finite, or a finite vertex and position whose sum in f32 is infinite, so that none of its
-/// states can be drawn.
-pub fn die_vertex_file(name: &str, vertex_x: f32, die_x: f32) -> PathBuf {
+/// A file whose die is changed by `change`, and whose two states, [`STATES`]\[0\] and \[1\],
+/// put the die at x = `die_x`; finished. The tests give the die a vertex that is not finite, a
+/// finite vertex whose sum with a finite position is infinite in f32, or no vertices and a
+/// position that is not finite, so that none of the file's states can be drawn.
+pub fn die_file(name: &str, change: fn(&mut ToolRecord), die_x: f32) -> PathBuf {
     let path = file_path(name);
     let mut tools = tools();
-    tools[1].vertices[1][0] = vertex_x;
+    change(&mut tools[1]);
     let mut states = records();
     states.truncate(2);
     for state in &mut states {

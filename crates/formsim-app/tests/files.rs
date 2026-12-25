@@ -12,6 +12,7 @@ use formsim_api::{Results, Severity};
 use formsim_app::dialog::Dialog;
 use formsim_app::scene::summarise;
 use formsim_app::viewer::RangeMode;
+use formsim_results::ToolMesh as ToolRecord;
 
 use common::{End, RANGES};
 
@@ -220,16 +221,26 @@ fn the_note_comes_before_the_dialog_of_the_states() {
 
 #[test]
 #[ignore = "FS-113"]
-fn a_tool_vertex_that_is_not_finite_leaves_nothing_to_draw() {
-    // The die's vertex is in every state, so no state can be drawn: a vertex of +∞, one of
-    // NaN, and a finite vertex whose sum with the die's finite position overflows f32 in the
-    // scene (f32::MAX + f32::MAX = +∞).
-    for (case, vertex_x, die_x) in [
-        ("infinite", f32::INFINITY, 0.0),
-        ("nan", f32::NAN, 0.0),
-        ("overflow", f32::MAX, f32::MAX),
-    ] {
-        let path = common::die_vertex_file(&format!("files-vertex-{case}"), vertex_x, die_x);
+fn a_tool_that_is_not_finite_leaves_nothing_to_draw() {
+    // The die is in every state, so no state can be drawn: a vertex of +∞, one of NaN, and a
+    // finite vertex whose sum with the die's finite position overflows f32 in the scene
+    // (f32::MAX + f32::MAX = +∞).
+    let cases: [(&str, fn(&mut ToolRecord), f32); 4] = [
+        ("infinite", |die| die.vertices[1][0] = f32::INFINITY, 0.0),
+        ("nan", |die| die.vertices[1][0] = f32::NAN, 0.0),
+        ("overflow", |die| die.vertices[1][0] = f32::MAX, f32::MAX),
+        // A die without vertices draws nothing, but its position is a value of the state.
+        (
+            "no-vertices",
+            |die| {
+                die.vertices.clear();
+                die.triangles.clear();
+            },
+            f32::NAN,
+        ),
+    ];
+    for (case, change, die_x) in cases {
+        let path = common::die_file(&format!("files-die-{case}"), change, die_x);
         let mut viewer = common::viewer(&path);
         assert_eq!(viewer.n_states(), 2, "{case}");
         for (k, state) in viewer.states().iter().enumerate() {
