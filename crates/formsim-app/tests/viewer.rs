@@ -63,9 +63,10 @@ fn the_viewer_reports_each_state_its_range_and_its_tools() {
 #[test]
 #[ignore = "FS-113"]
 fn the_range_is_over_the_nodes_weighted_by_area_and_over_every_state() {
-    // The uneven file: three elements in a row, the middle one stretched in state 1, an element
-    // that gets thicker, and the extremes of the range and the box in the middle state
-    // (common::UNEVEN_NODAL has the working).
+    // The uneven file: three elements in a row, the middle one stretched in state 1, elements
+    // that get thicker (in state 0 all of them, so that its range is below 0), both ends of
+    // the range and the box's x maximum and z minimum in the middle state, its z maximum in
+    // state 0, and no box that holds the origin (common::UNEVEN_NODAL has the working).
     let mut viewer = common::viewer(&common::uneven_file("viewer-uneven"));
     assert_eq!(viewer.n_states(), 3);
     assert!(viewer.dialogs().is_empty(), "{:?}", viewer.dialogs());
@@ -252,6 +253,8 @@ fn with_repeat_the_animation_goes_on_from_the_first_state() {
 fn a_file_of_one_state_stays_at_it() {
     let mut viewer = common::viewer(&common::one_state_file("viewer-one-state"));
     assert_eq!(viewer.n_states(), 1);
+    // The range over all states is the one state's, (12.5, 25), which does not hold 0.
+    assert_eq!(viewer.global_range(), Some(RANGES[1]));
     viewer.step(1);
     viewer.step(-1);
     assert_eq!(viewer.current(), 0);

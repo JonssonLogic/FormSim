@@ -259,15 +259,16 @@ mod tests {
              is damaged. Fix: run the simulation again, and report it as a bug in FormSim if it \
              happens again"
         );
-        // One state of 6, the last (index 5), at t = 0.0035 s: the entry of one state.
-        let one = Dialog::not_finite(1, 6, 5, 0.0035);
+        // One state of 6 takes the entry of one state: here a state that is not the last, so
+        // that its number is not the count, at a time with more than 4 significant digits.
+        let one = Dialog::not_finite(1, 6, 2, 0.005512345);
         assert_eq!(one.id, "app.state.not_finite_one");
         assert_eq!(one.severity, Severity::Error);
         assert_eq!(
             one.message,
-            "a position or a value is not finite in state 6 of 6, at t = 0.0035 s, so it is not \
-             drawn: the run diverged, or the results file is damaged. Fix: run the simulation \
-             again, and report it as a bug in FormSim if it happens again"
+            "a position or a value is not finite in state 3 of 6, at t = 0.005512 s, so that \
+             state is not drawn: the run diverged, or the results file is damaged. Fix: run the \
+             simulation again, and report it as a bug in FormSim if it happens again"
         );
         // Two states take the entry of several.
         assert_eq!(Dialog::not_finite(2, 6, 0, 0.0).id, "app.state.not_finite");

@@ -166,26 +166,28 @@ pub const UNEVEN_X: [[f32; 4]; 3] = [
     [0.0, 1.0, 2.0, 3.0],
 ];
 
-/// The z of the whole uneven blank in each state, in mm.
-pub const UNEVEN_Z: [f32; 3] = [0.0, -0.25, -0.5];
+/// The z of the whole uneven blank in each state, in mm: above z = 0, as are the tools, so
+/// that no box of the uneven file holds the origin and a box that starts from it is wrong.
+pub const UNEVEN_Z: [f32; 3] = [4.0, 3.75, 3.5];
 
 /// The thicknesses of e0, e1 and e2 in each state of the uneven file, in mm (t0 = 2). The
-/// elements' thinning, 100·(t0 − t)/t0, is (0, 0, 0), (0, 50, −25) and (0, 25, 12.5) %: e2
-/// gets thicker in state 1.
-pub const UNEVEN_THICKNESS: [[f32; 3]; 3] = [[2.0, 2.0, 2.0], [2.0, 1.0, 2.5], [2.0, 1.5, 1.75]];
+/// elements' thinning, 100·(t0 − t)/t0, is (−12.5, −12.5, −12.5), (0, 50, −25) and
+/// (0, 25, 12.5) %: the whole blank is thicker in state 0, so that its range is below 0 and a
+/// range that starts from 0 is wrong, and e2 gets thicker in state 1.
+pub const UNEVEN_THICKNESS: [[f32; 3]; 3] = [[2.25, 2.25, 2.25], [2.0, 1.0, 2.5], [2.0, 1.5, 1.75]];
 
 /// The punch's and the die's positions in each state of the uneven file, in mm: the die is
 /// lowest in state 1, the middle one.
 pub const UNEVEN_TOOLS: [[[f32; 3]; 2]; 3] = [
-    [[0.5, 0.0, 1.0], [0.0, -0.5, -1.0]],
-    [[0.5, 0.0, 0.5], [0.0, -0.5, -2.0]],
-    [[0.5, 0.0, 0.25], [0.0, -0.5, -1.5]],
+    [[0.5, 0.0, 5.0], [0.0, -0.5, 3.0]],
+    [[0.5, 0.0, 4.5], [0.0, -0.5, 2.0]],
+    [[0.5, 0.0, 4.25], [0.0, -0.5, 2.5]],
 ];
 
 /// The thinning at each node of the uneven file in %, per state: the area-weighted mean of the
 /// elements' thinning at the node (ADR-0005), with the areas of the state.
 ///
-/// - State 0: 0 everywhere.
+/// - State 0: −12.5 everywhere.
 /// - State 1, with the areas (1, 3, 1) mm²: nodes 0 and 4 have only e0, 0; nodes 1 and 5
 ///   (1·0 + 3·50)/4 = 37.5; nodes 2 and 6 (3·50 + 1·(−25))/4 = 31.25; nodes 3 and 7 only e2,
 ///   −25. A plain mean would give 25 and 12.5, and the elements' range is (−25, 50), not the
@@ -193,13 +195,13 @@ pub const UNEVEN_TOOLS: [[[f32; 3]; 2]; 3] = [
 /// - State 2, with equal areas: 0, (0 + 25)/2 = 12.5, (25 + 12.5)/2 = 18.75 and 12.5. The
 ///   elements' range is (0, 25), the nodes' (0, 18.75).
 pub const UNEVEN_NODAL: [[f32; 8]; 3] = [
-    [0.0; 8],
+    [-12.5; 8],
     [0.0, 37.5, 31.25, -25.0, 0.0, 37.5, 31.25, -25.0],
     [0.0, 12.5, 18.75, 12.5, 0.0, 12.5, 18.75, 12.5],
 ];
 
 /// The thinning range (min, max) in % of each state of the uneven file, over its nodes.
-pub const UNEVEN_RANGES: [(f32, f32); 3] = [(0.0, 0.0), (-25.0, 37.5), (0.0, 18.75)];
+pub const UNEVEN_RANGES: [(f32, f32); 3] = [(-12.5, -12.5), (-25.0, 37.5), (0.0, 18.75)];
 
 /// The uneven file's thinning range over its three states: both ends from state 1, the middle
 /// one, so that a range that keeps the first or the last state's end is wrong.
@@ -209,14 +211,14 @@ pub const UNEVEN_GLOBAL_RANGE: (f32, f32) = (-25.0, 37.5);
 /// (5 in state 1), beyond the die (0 to 2) and the punch (0.5 to 1.5); in y the die spans −0.5
 /// to 1.5; in z the punch is the top and the die the bottom.
 pub const UNEVEN_STATE_BOUNDS: [([f32; 3], [f32; 3]); 3] = [
-    ([0.0, -0.5, -1.0], [3.0, 1.5, 1.0]),
-    ([0.0, -0.5, -2.0], [5.0, 1.5, 0.5]),
-    ([0.0, -0.5, -1.5], [3.0, 1.5, 0.25]),
+    ([0.0, -0.5, 3.0], [3.0, 1.5, 5.0]),
+    ([0.0, -0.5, 2.0], [5.0, 1.5, 4.5]),
+    ([0.0, -0.5, 2.5], [3.0, 1.5, 4.25]),
 ];
 
 /// The box around the uneven file's three states: the x maximum and the z minimum from state
 /// 1, the z maximum from state 0, so that a box that keeps one state's corner is wrong.
-pub const UNEVEN_BOUNDS: ([f32; 3], [f32; 3]) = ([0.0, -0.5, -2.0], [5.0, 1.5, 1.0]);
+pub const UNEVEN_BOUNDS: ([f32; 3], [f32; 3]) = ([0.0, -0.5, 2.0], [5.0, 1.5, 5.0]);
 
 /// The uneven file's node positions in state `k`.
 pub fn uneven_nodes_at(k: usize) -> Vec<[f32; 3]> {
@@ -428,9 +430,12 @@ pub fn uneven_file(name: &str) -> PathBuf {
 ///     −1e37, finite in f32, but in % it is −1e39 at nodes 2 and 5 and −5e38 at nodes 1 and
 ///     4, beyond f32's largest value, about 3.4e38: −∞. So a check of the thinning for NaN
 ///     alone is caught, though the thicknesses are finite;
-/// 14. [`STATES`]\[1\] at t = 0.014, with the range [`RANGES`]\[1\].
+/// 14. an infinite σ11 of e1, at t = 0.014;
+/// 15. a NaN plastic strain in e0, at t = 0.015;
+/// 16. a NaN transverse shear σ23 of e0, at t = 0.016;
+/// 17. [`STATES`]\[1\] at t = 0.017, with the range [`RANGES`]\[1\].
 ///
-/// States 1 to 14 have the values of [`STATES`]\[1\] apart from their own change.
+/// States 1 to 17 have the values of [`STATES`]\[1\] apart from their own change.
 pub fn not_finite_records() -> Vec<StateRecord> {
     let later = record(&STATES[1]);
     let changed = |time: f64, change: fn(&mut StateRecord)| {
@@ -457,7 +462,10 @@ pub fn not_finite_records() -> Vec<StateRecord> {
         changed(0.011, |s| s.plastic_strain[1] = f32::NEG_INFINITY),
         changed(0.012, |s| s.transverse_shear[1][1] = f32::INFINITY),
         changed(0.013, |s| s.thickness[1] = 1e37),
-        changed(0.014, |_| {}),
+        changed(0.014, |s| s.stress[1][0] = f32::INFINITY),
+        changed(0.015, |s| s.plastic_strain[0] = f32::NAN),
+        changed(0.016, |s| s.transverse_shear[0][0] = f32::NAN),
+        changed(0.017, |_| {}),
     ]
 }
 

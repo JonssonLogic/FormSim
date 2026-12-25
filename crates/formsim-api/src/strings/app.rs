@@ -13,9 +13,10 @@
 //!
 //! Two kinds of numbers are exceptions to ADR-0011's rule that numbers are written in the
 //! shortest form that reads back as the same f64, which the diagnostics keep: the times of the
-//! states (in the state's label and in the dialogs of states that are not drawn) are rounded to
-//! 4 significant digits before they are written in the shortest form, as the command line's
-//! progress lines are, and the colour bar's values are written with 2 decimals.
+//! states (in the time label, `app.state.time`, and in the dialogs of states that are not
+//! drawn) are rounded to 4 significant digits before they are written in the shortest form, as
+//! the command line's progress lines are, and the colour bar's values are written with 2
+//! decimals.
 
 section! {
     pub,
@@ -72,7 +73,7 @@ section! {
     // The app's own errors.
     STATE_NOT_FINITE_ONE = "app.state.not_finite_one",
         "a position or a value is not finite in state {number} of {count}, at t = {time} s, so \
-         it is not drawn: the run diverged, or the results file is damaged",
+         that state is not drawn: the run diverged, or the results file is damaged",
         fix: "run the simulation again, and report it as a bug in FormSim if it happens again";
     STATE_NOT_FINITE = "app.state.not_finite",
         "a position or a value is not finite in {bad} of the {count} states, first in state \

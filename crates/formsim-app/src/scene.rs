@@ -30,8 +30,9 @@ pub struct StateSummary {
     ///   only the thinning, but a value that is not finite means a bug or a damaged file
     ///   wherever it is;
     /// - a coordinate of a tool's position;
-    /// - the thinning at a node ([`nodal_thinning_percent`]): NaN at a node whose elements
-    ///   have no area, even when every value of the file is finite;
+    /// - the thinning at a node ([`nodal_thinning_percent`]), even when every value of the
+    ///   file is finite: NaN at a node whose elements have no area, and ±∞ where the thinning
+    ///   in % is beyond f32 (a finite thickness of 1e37 mm with t0 = 1 mm is −1e39 %);
     /// - a coordinate of a tool's vertex moved by the tool's position, as the scene holds it
     ///   ([`tool_meshes`]): `vertex + position` in f32 is infinite when the sum of two finite
     ///   values overflows, and NaN or infinite when the vertex is.
