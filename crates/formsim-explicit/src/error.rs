@@ -118,7 +118,9 @@ pub enum ExplicitError {
         first: f64,
     },
 
-    /// The contact pass failed: a node crossed a tool surface, or its position is not finite.
+    /// The contact pass failed: a node crossed a tool surface. Its other error, a position
+    /// that is not finite, does not reach a run: the setup checks the mesh's positions, and in
+    /// a step the element pass fails on such a position first.
     #[error("in step {step} (t = {time:e} s): {error}")]
     Contact {
         /// The step, counted from 1; 0 for the pass at the start.
@@ -341,20 +343,42 @@ pub enum SetupError {
         nodes: usize,
     },
 
-    /// The axis of a tool's prescribed motion is not finite.
+    /// The axis of a tool's prescribed motion is not a unit vector: its length is not 1 within
+    /// 1e-12, or not finite (explicit.md, "Tool motion"). [`Motion::prescribed`] normalises
+    /// the axis, but the enum's fields are public.
+    ///
+    /// [`Motion::prescribed`]: crate::Motion::prescribed
     #[error(
-        "the axis {} of tool {tool} (counted from 0) is not finite: build the motion with \
-         Motion::prescribed, which checks it",
-        Components(.axis)
+        "the axis {} of tool {tool} (counted from 0) has the length {}, but it must be a unit \
+         vector, of length 1 within 1e-12: build the motion with Motion::prescribed, which \
+         normalises the axis",
+        Components(.axis),
+        .axis.norm()
     )]
     ToolAxis {
         /// The first such tool, counted from 0.
         tool: usize,
-        /// Its axis.
+        /// Its axis, as given.
         axis: Vec3,
     },
 
-    /// The initial velocities do not have one entry per node.
+    /// The first time step Δt1/2 = factor · min Δte(x0) is not a normal number above 0: the
+    /// factor is so small that the product underflows, and the time would not advance.
+    #[error(
+        "the first time step Δt1/2, the time-step factor {factor:e} times the smallest element \
+         time step {smallest:e} s, is {time_step:e} s, which is not a normal number above 0, \
+         so the time would not advance: raise the time-step factor (the default is 0.9)"
+    )]
+    FirstTimeStep {
+        /// The time-step factor as given.
+        factor: f64,
+        /// The smallest Δte at x0, in s.
+        smallest: f64,
+        /// Their product, in s.
+        time_step: f64,
+    },
+
+    /// The start option does not have one entry per node.
     #[error(
         "the initial velocities have {found} entries for {nodes} nodes: give one per node, or \
          none for a blank at rest"
@@ -366,9 +390,10 @@ pub enum SetupError {
         nodes: usize,
     },
 
-    /// A node's initial velocity is not finite.
+    /// A node's initial velocity or angular velocity has a component that is not finite.
     #[error(
-        "the initial velocity of node {} is not finite: give finite velocities",
+        "the initial velocity or angular velocity of node {} has a component that is not \
+         finite: give finite velocities",
         .node.0
     )]
     InitialVelocity {

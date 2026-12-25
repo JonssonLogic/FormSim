@@ -46,7 +46,9 @@ pub struct Progress {
 /// How a run ended without an error.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// It reached the end time.
+    /// It reached the end time. That does not certify the result: a run that diverges can
+    /// reach a modest end time before a failure check fires, because its Δt grows with its
+    /// elements. [`RunSummary::largest_balance_error`] tells.
     Completed,
     /// The progress callback cancelled it.
     Cancelled,
@@ -318,7 +320,8 @@ mod tests {
     use formsim_results::{FileEnd, Header, Results};
 
     use super::*;
-    use crate::solver::Fault;
+    use crate::NodeVelocity;
+    use crate::solver::{Fault, FaultInto};
 
     /// A new path in the system's temporary folder (unit tests have no Cargo temporary
     /// folder); the test removes the file.
@@ -339,10 +342,10 @@ mod tests {
         }
         .mesh(0.0, 2.5)
         .expect("a valid rectangle");
-        let velocities = mesh
+        let start = mesh
             .nodes
             .iter()
-            .map(|x| Vec3::new(0.0, 0.0, 100.0 * (x.x / 10.0)))
+            .map(|x| NodeVelocity::translation(Vec3::new(0.0, 0.0, 100.0 * (x.x / 10.0))))
             .collect();
         FormingSetup {
             mesh,
@@ -360,19 +363,33 @@ mod tests {
             end_time: 1e-4,
             time_step_factor: 0.9,
             output_times: (1..=50).map(|k| 2e-6 * f64::from(k)).collect(),
-            initial_velocities: Some(velocities),
+            initial_velocities: Some(start),
         }
     }
 
-    #[test]
-    fn a_non_finite_acceleration_stops_the_run_and_keeps_the_states_before() {
-        // No public input reaches a non-finite acceleration before an earlier check fails
-        // (finite masses, forces and positions), so the test injects a NaN into node 7's
-        // acceleration in step 30, before the check.
+    /// A NaN in step 30, into node `node`'s acceleration or angular acceleration.
+    fn nan_at(node: usize, into: FaultInto) -> Fault {
+        Fault {
+            step: 30,
+            node,
+            into,
+        }
+    }
+
+    /// Runs the moving plate with `faults` injected, finishes the writer, checks that the
+    /// results file holds the states before the failed step and none of it, and returns the
+    /// run's error, which must be a non-finite acceleration in step 30.
+    ///
+    /// The check of step 8 is the backstop for the forces and moments, which the element pass
+    /// does not check for finite values (FS-262). No test input is known that reaches it
+    /// before an earlier check fails, so the faults put the NaN in just before the check.
+    fn fail_with(name: &str, faults: &[Fault]) -> ExplicitError {
         let setup = moving_plate();
         let mut solver = Solver::new(&setup).expect("a valid setup");
-        solver.inject(Fault { step: 30, node: 7 });
-        let path = temp_path("nan-acceleration");
+        for &fault in faults {
+            solver.inject(fault);
+        }
+        let path = temp_path(name);
         let _ = std::fs::remove_file(&path);
         let mut writer = ResultsWriter::create(&path, Header::RESULTS).expect("a new file");
         let error = drive(solver, &setup, &mut writer, |_: &Progress| {
@@ -383,11 +400,12 @@ mod tests {
         let ExplicitError::Acceleration { step, time, node } = error else {
             panic!("not a non-finite acceleration: {error}");
         };
-        assert_eq!((step, node), (30, NodeId::new(7)));
+        assert_eq!(step, 30);
         assert!(
             error.to_string().starts_with(&format!(
-                "in step 30 (t = {time:e} s), node 7 got an acceleration that is not a finite \
-                 number"
+                "in step 30 (t = {time:e} s), node {} got an acceleration that is not a finite \
+                 number",
+                node.0
             )),
             "{error}"
         );
@@ -401,6 +419,49 @@ mod tests {
         assert!(results.history().n_rows() >= results.n_states());
         drop(results);
         let _ = std::fs::remove_file(&path);
+        error
+    }
+
+    /// The node that a non-finite acceleration names.
+    fn node_of(error: &ExplicitError) -> NodeId {
+        match error {
+            ExplicitError::Acceleration { node, .. } => *node,
+            other => panic!("not a non-finite acceleration: {other}"),
+        }
+    }
+
+    #[test]
+    fn a_non_finite_acceleration_stops_the_run_and_keeps_the_states_before() {
+        let error = fail_with("nan-acceleration", &[nan_at(7, FaultInto::Acceleration)]);
+        assert_eq!(node_of(&error), NodeId::new(7));
+    }
+
+    #[test]
+    fn a_non_finite_angular_acceleration_stops_the_run_too() {
+        let error = fail_with(
+            "nan-angular-acceleration",
+            &[nan_at(12, FaultInto::AngularAcceleration)],
+        );
+        assert_eq!(node_of(&error), NodeId::new(12));
+    }
+
+    #[test]
+    fn the_lowest_node_with_a_non_finite_acceleration_is_named() {
+        // Whichever of the two accelerations holds it.
+        for (a, alpha) in [(9, 4), (3, 8)] {
+            let error = fail_with(
+                &format!("nan-lowest-{a}-{alpha}"),
+                &[
+                    nan_at(a, FaultInto::Acceleration),
+                    nan_at(alpha, FaultInto::AngularAcceleration),
+                ],
+            );
+            assert_eq!(
+                node_of(&error),
+                NodeId::new(a.min(alpha) as u32),
+                "a at {a}, ω̇ at {alpha}"
+            );
+        }
     }
 
     #[test]

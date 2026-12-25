@@ -46,10 +46,32 @@ pub struct FormingSetup {
     /// time, in any order. Each gives the state of the first step at or after it, once per
     /// step; the run also writes the states at t = 0 and at the end (explicit.md, "Output").
     pub output_times: Vec<f64>,
-    /// The velocities v0 of the nodes at t = 0, in mm/s, one per node, for tests of energy
-    /// and stability; `None` starts the blank at rest, as forming does. The project file
-    /// does not expose them. A clamped degree of freedom starts at 0, whatever its entry.
-    pub initial_velocities: Option<Vec<Vec3>>,
+    /// The start option: each node's velocity v0 and angular velocity ω0 at t = 0, one entry
+    /// per node, for tests of energy and stability; `None` starts the blank at rest, as
+    /// forming does. The project file does not expose it. A clamped degree of freedom starts
+    /// at 0, whatever its entry.
+    pub initial_velocities: Option<Vec<NodeVelocity>>,
+}
+
+/// One node's entry of the start option ([`FormingSetup::initial_velocities`]): its velocity
+/// and angular velocity at t = 0.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NodeVelocity {
+    /// The velocity v0, in mm/s.
+    pub velocity: Vec3,
+    /// The angular velocity ω0, in rad/s, in global components by the right-hand rule
+    /// (shell.md, "Nodal variables and element state").
+    pub angular_velocity: Vec3,
+}
+
+impl NodeVelocity {
+    /// A node that translates at `velocity`, in mm/s, and does not turn: ω0 = 0.
+    pub fn translation(velocity: Vec3) -> Self {
+        Self {
+            velocity,
+            angular_velocity: Vec3::zeros(),
+        }
+    }
 }
 
 /// The clamped degrees of freedom of one node: their velocities and accelerations stay
@@ -87,8 +109,8 @@ pub struct Tool {
 pub(crate) struct Checked {
     /// The node-to-slot table of the gather, slot 4e + I for node I of element e.
     pub adjacency: Adjacency,
-    /// Each element's Δte at x0, in s.
-    pub time_steps: Vec<f64>,
+    /// The first step Δt1/2 = factor · min Δte(x0), in s: a normal number above 0.
+    pub first_time_step: f64,
     /// The nodes whose translations are clamped, ascending.
     pub fixed_translations: Vec<usize>,
     /// The nodes whose rotations are clamped, ascending.
@@ -96,12 +118,13 @@ pub(crate) struct Checked {
 }
 
 /// Checks `setup` against the rules of [`SetupError`], in this order: the scalars, the mesh,
-/// the elements at x0, the output times, the clamps, the tools and the initial velocities.
-/// Returns the first rule broken.
+/// the elements at x0, the first time step, the output times, the clamps, the tools and the
+/// start option. Returns the first rule broken.
 pub(crate) fn check(setup: &FormingSetup) -> Result<Checked, SetupError> {
     check_scalars(setup)?;
     let adjacency = check_mesh(&setup.mesh)?;
     let time_steps = check_elements(setup)?;
+    let first_time_step = check_first_time_step(&time_steps, setup.time_step_factor)?;
     check_output_times(&setup.output_times, setup.end_time)?;
     let n_nodes = setup.mesh.nodes.len();
     let (fixed_translations, fixed_rotations) = check_clamps(&setup.clamps, n_nodes)?;
@@ -109,7 +132,7 @@ pub(crate) fn check(setup: &FormingSetup) -> Result<Checked, SetupError> {
     check_initial_velocities(setup.initial_velocities.as_deref(), n_nodes)?;
     Ok(Checked {
         adjacency,
-        time_steps,
+        first_time_step,
         fixed_translations,
         fixed_rotations,
     })
@@ -228,6 +251,23 @@ fn check_elements(setup: &FormingSetup) -> Result<Vec<f64>, SetupError> {
     Ok(dte)
 }
 
+/// The first step Δt1/2 = factor · min Δte(x0) (explicit.md, "Central differences", "Start"),
+/// which must be a normal number above 0: a factor so small that the product is 0 or
+/// subnormal would keep the time from advancing, and the check of the collapsing time step,
+/// Δt < 0.01 Δt1/2, could not fire.
+fn check_first_time_step(time_steps: &[f64], factor: f64) -> Result<f64, SetupError> {
+    let smallest = time_steps.iter().copied().fold(f64::INFINITY, f64::min);
+    let time_step = factor * smallest;
+    if !(time_step.is_normal() && time_step > 0.0) {
+        return Err(SetupError::FirstTimeStep {
+            factor,
+            smallest,
+            time_step,
+        });
+    }
+    Ok(time_step)
+}
+
 /// Each output time lies from 0 to the end time.
 fn check_output_times(times: &[f64], end_time: f64) -> Result<(), SetupError> {
     match times
@@ -266,29 +306,45 @@ fn check_clamps(clamps: &[Clamp], n_nodes: usize) -> Result<(Vec<usize>, Vec<usi
     Ok((translations, rotations))
 }
 
-/// A prescribed motion's axis must be finite: the contact pass panics on a translation that
-/// is not. [`Motion::prescribed`] checks it, but the enum's fields are public.
+/// How far the length of a prescribed motion's axis may lie from 1.
+const AXIS_TOLERANCE: f64 = 1e-12;
+
+/// A prescribed motion's axis must be a unit vector, of length 1 within 1e-12 (explicit.md,
+/// "Tool motion"): [`Motion::prescribed`] normalises it, but the enum's fields are public. A
+/// longer axis would move the tool by more than the stroke that the histories record. The
+/// check also bounds |s(t) a| by S (1 + 1e-12), so the translations stay finite: the contact
+/// pass panics on one that is not.
 fn check_tools(tools: &[Tool]) -> Result<(), SetupError> {
     for (tool, t) in tools.iter().enumerate() {
-        let axis = t.motion.axis();
-        if !finite(&axis) {
-            return Err(SetupError::ToolAxis { tool, axis });
+        if let Motion::Prescribed { axis, .. } = t.motion {
+            // A NaN length fails the comparison, and an axis that overflows has the length ∞.
+            let unit = (axis.norm() - 1.0).abs() <= AXIS_TOLERANCE;
+            if !unit {
+                return Err(SetupError::ToolAxis { tool, axis });
+            }
         }
     }
     Ok(())
 }
 
-fn check_initial_velocities(velocities: Option<&[Vec3]>, n_nodes: usize) -> Result<(), SetupError> {
-    let Some(velocities) = velocities else {
+/// The start option has one entry per node, each finite.
+fn check_initial_velocities(
+    start: Option<&[NodeVelocity]>,
+    n_nodes: usize,
+) -> Result<(), SetupError> {
+    let Some(start) = start else {
         return Ok(());
     };
-    if velocities.len() != n_nodes {
+    if start.len() != n_nodes {
         return Err(SetupError::InitialVelocityCount {
-            found: velocities.len(),
+            found: start.len(),
             nodes: n_nodes,
         });
     }
-    if let Some(node) = velocities.iter().position(|v| !finite(v)) {
+    if let Some(node) = start
+        .iter()
+        .position(|v| !(finite(&v.velocity) && finite(&v.angular_velocity)))
+    {
         return Err(SetupError::InitialVelocity {
             node: node_id(node),
         });

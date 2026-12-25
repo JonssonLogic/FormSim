@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{go_on, rectangle, results_path, run_to_file, setup, table_material};
+use common::{go_on, rectangle, results_path, run_to_file, setup, table_material, translating};
 use formsim_core::id::ElemId;
 use formsim_core::math::Vec3;
 use formsim_explicit::{Outcome, Warning};
@@ -23,7 +23,7 @@ fn a_run_past_the_table_reports_one_warning() {
         3,
         1e-4,
     );
-    s.initial_velocities = Some(velocities);
+    s.initial_velocities = translating(velocities);
 
     let path = results_path("beyond-table");
     let (result, _) = run_to_file(&s, &path, go_on);

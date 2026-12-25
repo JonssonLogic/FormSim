@@ -5,7 +5,7 @@ mod common;
 
 use common::{clamps, elastic_material, plate, rectangle, setup};
 use formsim_core::math::Vec3;
-use formsim_explicit::{Clamp, Fixed, Motion, Solver, Stroke, Tool};
+use formsim_explicit::{Clamp, Fixed, Motion, NodeVelocity, Solver, Stroke, Tool};
 
 /// Steps of each run.
 const STEPS: u64 = 300;
@@ -15,19 +15,27 @@ fn plus_zero(v: &Vec3) -> bool {
     v.x.to_bits() == 0 && v.y.to_bits() == 0 && v.z.to_bits() == 0
 }
 
+/// The start of node `i` of the plate: a velocity and an angular velocity, different at each
+/// node.
+fn start_of(i: usize) -> NodeVelocity {
+    NodeVelocity {
+        velocity: Vec3::new(10.0, -20.0, 300.0 + i as f64),
+        angular_velocity: Vec3::new(-5.0 + i as f64, 7.0, 2.0),
+    }
+}
+
 /// A 4 × 4 plate of 10 × 10 mm with its boundary nodes clamped by `fixed`, started with a
-/// velocity at every node, the clamped ones too, and pushed from below by a flat tool that
-/// rises at 1000 mm/s from 0.01 mm under the blank's lower surface: the clamped nodes get
-/// contact forces and internal forces, and their accelerations must still be zero.
+/// velocity and an angular velocity at every node, the clamped ones too, and pushed from below
+/// by a flat tool that rises at 1000 mm/s from 0.01 mm under the blank's lower surface: the
+/// clamped nodes get contact forces and internal forces, and their accelerations must still
+/// be zero.
 fn plate_solver(fixed: Fixed) -> (Solver, Vec<usize>) {
     let mesh = rectangle(0.0, 0.0, 10.0, 10.0, 2.5);
     let boundary = mesh.boundary_nodes();
-    let velocities = (0..mesh.nodes.len())
-        .map(|i| Vec3::new(10.0, -20.0, 300.0 + i as f64))
-        .collect();
+    let start = (0..mesh.nodes.len()).map(start_of).collect();
     let mut s = setup(mesh, elastic_material(), 3, 1.0);
     s.clamps = clamps(&boundary, fixed);
-    s.initial_velocities = Some(velocities);
+    s.initial_velocities = Some(start);
     s.tools = vec![Tool {
         name: "lower".into(),
         mesh: plate(-5.0, -5.0, 20.0, 4, -0.51, true),
@@ -48,12 +56,26 @@ fn check_every_step(fixed: Fixed) -> (bool, bool) {
     let x0: Vec<Vec3> = solver.positions().to_vec();
     let rotations_clamped = fixed == Fixed::All;
     let (mut pushed, mut turned) = (false, false);
-    for node in &clamped {
-        assert!(plus_zero(&solver.velocities()[*node]), "v0 at node {node}");
-        assert!(
-            plus_zero(&solver.accelerations()[*node]),
-            "a0 at node {node}"
-        );
+    // The start: clamped degrees of freedom at +0.0 whatever the start option gives them, the
+    // others at the start option's values.
+    for node in 0..x0.len() {
+        let start = start_of(node);
+        let (v0, omega0) = (solver.velocities()[node], solver.angular_velocities()[node]);
+        if clamped.contains(&node) {
+            assert!(plus_zero(&v0), "v0 at node {node}");
+            assert!(
+                plus_zero(&solver.accelerations()[node]),
+                "a0 at node {node}"
+            );
+            if rotations_clamped {
+                assert!(plus_zero(&omega0), "ω0 at node {node}");
+            } else {
+                assert_eq!(omega0, start.angular_velocity, "ω0 at node {node}");
+            }
+        } else {
+            assert_eq!(v0, start.velocity, "v0 at node {node}");
+            assert_eq!(omega0, start.angular_velocity, "ω0 at node {node}");
+        }
     }
     for _ in 0..STEPS {
         solver.step().expect("the plate does not fail");
@@ -127,7 +149,13 @@ fn all_six_clamped_degrees_of_freedom_stay_zero_bit_for_bit() {
 fn a_node_clamped_twice_has_the_union_of_its_clamps() {
     let mesh = rectangle(0.0, 0.0, 10.0, 10.0, 5.0);
     let node = mesh.boundary_nodes()[0];
-    let velocities = vec![Vec3::new(1.0, 2.0, 3.0); mesh.nodes.len()];
+    let start = vec![
+        NodeVelocity {
+            velocity: Vec3::new(1.0, 2.0, 3.0),
+            angular_velocity: Vec3::new(4.0, -5.0, 6.0),
+        };
+        mesh.nodes.len()
+    ];
     let mut s = setup(mesh, elastic_material(), 3, 1.0);
     s.clamps = vec![
         Clamp {
@@ -143,8 +171,10 @@ fn a_node_clamped_twice_has_the_union_of_its_clamps() {
             fixed: Fixed::Translations,
         },
     ];
-    s.initial_velocities = Some(velocities);
+    s.initial_velocities = Some(start);
     let mut solver = Solver::new(&s).expect("a valid setup");
+    assert!(plus_zero(&solver.velocities()[node.index()]));
+    assert!(plus_zero(&solver.angular_velocities()[node.index()]));
     for _ in 0..20 {
         solver.step().expect("no failure");
         assert!(plus_zero(&solver.velocities()[node.index()]));

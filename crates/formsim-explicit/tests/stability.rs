@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{elastic_material, go_on, rectangle, results_path, run_to_file, setup};
+use common::{elastic_material, go_on, rectangle, results_path, run_to_file, setup, translating};
 use formsim_core::math::Vec3;
 use formsim_explicit::{ExplicitError, FormingSetup, Solver};
 
@@ -16,7 +16,7 @@ fn square(factor: f64) -> FormingSetup {
     let velocities = mesh.nodes.iter().map(|x| (x - centre) * 100.0).collect();
     let mut s = setup(mesh, elastic_material(), 3, 1.0);
     s.time_step_factor = factor;
-    s.initial_velocities = Some(velocities);
+    s.initial_velocities = translating(velocities);
     s
 }
 

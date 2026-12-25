@@ -176,8 +176,9 @@ pub enum Motion {
     /// The tool follows `stroke` along `axis`, starting at t = 0.
     Prescribed {
         /// The direction a of the motion in the global frame, of unit length: whatever builds
-        /// the motion checks or normalises it ([`Motion::prescribed`] does), never the time
-        /// loop.
+        /// the motion normalises it ([`Motion::prescribed`] does), never the time loop. The
+        /// setup's check rejects an axis whose length is not 1 within 1e-12
+        /// ([`SetupError::ToolAxis`](crate::SetupError::ToolAxis)).
         axis: Vec3,
         /// The stroke s(t).
         stroke: Stroke,

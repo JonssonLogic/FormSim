@@ -14,7 +14,7 @@ use formsim_core::id::NodeId;
 use formsim_core::math::{Vec2, Vec3};
 use formsim_element::ShellParams;
 use formsim_explicit::{
-    Clamp, Control, ExplicitError, Fixed, FormingSetup, Progress, RunSummary, run,
+    Clamp, Control, ExplicitError, Fixed, FormingSetup, NodeVelocity, Progress, RunSummary, run,
 };
 use formsim_geom::{TriMesh, VertexId};
 use formsim_material::{Elastic, Hardening, HardeningTable, VonMises};
@@ -103,6 +103,16 @@ pub fn setup(mesh: QuadMesh, material: VonMises, nip: usize, end_time: f64) -> F
 /// Clamps of `fixed` for each of `nodes`.
 pub fn clamps(nodes: &[NodeId], fixed: Fixed) -> Vec<Clamp> {
     nodes.iter().map(|&node| Clamp { node, fixed }).collect()
+}
+
+/// The start option with the nodes translating at `velocities`, in mm/s, and not turning.
+pub fn translating(velocities: Vec<Vec3>) -> Option<Vec<NodeVelocity>> {
+    Some(
+        velocities
+            .into_iter()
+            .map(NodeVelocity::translation)
+            .collect(),
+    )
 }
 
 /// The folder of this test process's files under Cargo's temporary folder, made at the

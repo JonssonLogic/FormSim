@@ -31,5 +31,5 @@ pub use pieces::{
     work_increment,
 };
 pub use run::{Control, Outcome, Progress, RunSummary, Warning, run};
-pub use setup::{Clamp, Fixed, FormingSetup, Tool};
+pub use setup::{Clamp, Fixed, FormingSetup, NodeVelocity, Tool};
 pub use solver::Solver;

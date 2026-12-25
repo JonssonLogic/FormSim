@@ -7,7 +7,8 @@ use common::{elastic_material, go_on, plate, rectangle, results_path, run_to_fil
 use formsim_core::id::{ElemId, NodeId};
 use formsim_core::math::Vec3;
 use formsim_explicit::{
-    Clamp, ExplicitError, Fixed, FormingSetup, Motion, SetupError, Solver, Stroke, Tool,
+    Clamp, ExplicitError, Fixed, FormingSetup, Motion, NodeVelocity, SetupError, Solver, Stroke,
+    Tool,
 };
 use formsim_material::{Elastic, Hardening, HardeningTable, VonMises};
 use formsim_mesh::QuadMesh;
@@ -218,7 +219,7 @@ fn output_times_lie_from_0_to_the_end_time() {
 }
 
 #[test]
-fn clamps_tools_and_initial_velocities_are_checked() {
+fn clamps_and_the_start_option_are_checked() {
     let mut s = valid();
     s.clamps = vec![
         Clamp {
@@ -239,38 +240,132 @@ fn clamps_tools_and_initial_velocities_are_checked() {
         }
     );
 
-    // A motion built without Motion::prescribed, with an axis that is not finite.
     let mut s = valid();
-    s.tools = vec![Tool {
-        name: "punch".into(),
-        mesh: plate(-5.0, -5.0, 20.0, 2, -2.0, true),
-        motion: Motion::Prescribed {
-            axis: Vec3::new(f64::NAN, 0.0, 1.0),
-            stroke: Stroke::new(1.0, 1000.0, 0.0).expect("a valid stroke"),
-        },
-    }];
-    let error = error_of(&s);
-    assert!(
-        matches!(error, SetupError::ToolAxis { tool: 0, .. }),
-        "{error}"
-    );
-
-    let mut s = valid();
-    s.initial_velocities = Some(vec![Vec3::zeros(); 8]);
+    s.initial_velocities = Some(vec![NodeVelocity::default(); 8]);
     assert_eq!(
         error_of(&s),
         SetupError::InitialVelocityCount { found: 8, nodes: 9 }
     );
+    // A velocity or an angular velocity that is not finite.
+    for (velocity, angular_velocity) in [
+        (Vec3::new(0.0, 0.0, f64::INFINITY), Vec3::zeros()),
+        (Vec3::zeros(), Vec3::new(f64::NAN, 0.0, 0.0)),
+        (Vec3::zeros(), Vec3::new(0.0, f64::NEG_INFINITY, 0.0)),
+    ] {
+        let mut s = valid();
+        let mut start = vec![NodeVelocity::default(); 9];
+        start[6] = NodeVelocity {
+            velocity,
+            angular_velocity,
+        };
+        s.initial_velocities = Some(start);
+        assert_eq!(
+            error_of(&s),
+            SetupError::InitialVelocity {
+                node: NodeId::new(6)
+            },
+            "v0 = {velocity:?}, ω0 = {angular_velocity:?}"
+        );
+    }
+}
+
+/// The valid setup with one tool of the motion `motion`.
+fn with_tool(motion: Motion) -> FormingSetup {
     let mut s = valid();
-    let mut velocities = vec![Vec3::zeros(); 9];
-    velocities[6].z = f64::INFINITY;
-    s.initial_velocities = Some(velocities);
+    s.tools = vec![Tool {
+        name: "punch".into(),
+        mesh: plate(-5.0, -5.0, 20.0, 2, -2.0, true),
+        motion,
+    }];
+    s
+}
+
+/// A motion along `axis` built without `Motion::prescribed`, which would normalise it.
+fn along(axis: Vec3) -> Motion {
+    Motion::Prescribed {
+        axis,
+        stroke: Stroke::new(1.0, 1000.0, 0.0).expect("a valid stroke"),
+    }
+}
+
+#[test]
+fn a_prescribed_axis_must_have_unit_length() {
+    // Not finite, of no length, twice as long (the tool would move by 2 s(t) while the
+    // histories record s(t)), and so long that s(t)·a overflows in the contact pass.
+    for axis in [
+        Vec3::new(f64::NAN, 0.0, 1.0),
+        Vec3::new(0.0, f64::INFINITY, 1.0),
+        Vec3::zeros(),
+        Vec3::new(0.0, 0.0, 2.0),
+        Vec3::new(0.0, 0.0, 1e300),
+        Vec3::new(0.0, 0.0, 1.0 + 1e-11),
+        Vec3::new(0.0, 0.0, 1.0 - 1e-11),
+    ] {
+        let error = error_of(&with_tool(along(axis)));
+        let SetupError::ToolAxis {
+            tool,
+            axis: reported,
+        } = error
+        else {
+            panic!("{axis:?}: not an axis error: {error}");
+        };
+        assert_eq!(tool, 0);
+        assert!(
+            reported
+                .iter()
+                .zip(axis.iter())
+                .all(|(a, b)| a.to_bits() == b.to_bits()),
+            "{axis:?} reported as {reported:?}"
+        );
+    }
     assert_eq!(
-        error_of(&s),
-        SetupError::InitialVelocity {
-            node: NodeId::new(6)
-        }
+        error_of(&with_tool(along(Vec3::new(0.0, 0.0, 2.0)))).to_string(),
+        "the axis (0, 0, 2) of tool 0 (counted from 0) has the length 2, but it must be a unit \
+         vector, of length 1 within 1e-12: build the motion with Motion::prescribed, which \
+         normalises the axis"
     );
+    // Unit length within 1e-12, and what Motion::prescribed gives; a fixed tool has no axis.
+    let stroke = Stroke::new(1.0, 1000.0, 0.0).expect("a valid stroke");
+    for motion in [
+        along(Vec3::z()),
+        along(Vec3::new(0.0, 0.0, -1.0 - 1e-13)),
+        along(Vec3::new(0.6, 0.0, -0.8)),
+        Motion::prescribed(Vec3::new(3.0, 1e-7, -4.0), stroke).expect("a valid axis"),
+        Motion::Fixed,
+    ] {
+        assert!(Solver::new(&with_tool(motion)).is_ok(), "{motion:?}");
+    }
+}
+
+#[test]
+fn the_first_time_step_must_be_a_normal_number() {
+    // Δte = 5 mm / c ≈ 9.35e-7 s for the valid setup's elements: a factor of 1e-320 gives
+    // Δt1/2 = 0, so the time would not advance, and 1e-310 a subnormal Δt1/2.
+    for factor in [1e-320, 1e-310] {
+        let mut s = valid();
+        s.time_step_factor = factor;
+        let error = error_of(&s);
+        assert!(
+            matches!(error, SetupError::FirstTimeStep { factor: f, time_step, .. }
+                if f == factor && !time_step.is_normal()),
+            "factor {factor:e}: {error}"
+        );
+    }
+    let mut s = valid();
+    s.time_step_factor = 1e-320;
+    assert!(
+        error_of(&s).to_string().starts_with(
+            "the first time step Δt1/2, the time-step factor 1e-320 times the smallest element \
+             time step"
+        ),
+        "{}",
+        error_of(&s)
+    );
+    // A small factor whose Δt1/2 is a normal number starts.
+    let mut s = valid();
+    s.time_step_factor = 1e-300;
+    let solver = Solver::new(&s).expect("a valid setup");
+    assert!(solver.first_time_step().is_normal());
 }
 
 #[test]

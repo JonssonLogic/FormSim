@@ -2,13 +2,18 @@
 
 mod common;
 
-use common::{elastic_material, rectangle, results_path, run_to_file, setup};
+use common::{elastic_material, rectangle, results_path, run_to_file, setup, translating};
 use formsim_core::math::Vec3;
 use formsim_explicit::{Control, FormingSetup, Outcome, Progress};
 use formsim_results::{FileEnd, Results};
 
-/// A free elastic 10 × 10 mm plate of 4 × 4 elements in motion, with an end time that the
-/// tests do not reach and a state due every 10⁻⁴ s.
+/// The end time of the moving plate, in s: past the second progress call, which comes after
+/// max(1, 10⁵/16) = 6250 steps of about 4.2e-7 s, at about 2.6e-3 s. So a run that ignores
+/// Cancel ends here, after about 12 000 steps, and the test fails instead of running on.
+const END: f64 = 5e-3;
+
+/// A free elastic 10 × 10 mm plate of 4 × 4 elements in motion, with a state due every
+/// 10⁻⁴ s.
 fn moving_plate() -> FormingSetup {
     let mesh = rectangle(0.0, 0.0, 10.0, 10.0, 2.5);
     let velocities = mesh
@@ -16,9 +21,9 @@ fn moving_plate() -> FormingSetup {
         .iter()
         .map(|x| Vec3::new(0.0, 0.0, 10.0 * (x.x / 10.0)))
         .collect();
-    let mut s = setup(mesh, elastic_material(), 3, 1.0);
-    s.initial_velocities = Some(velocities);
-    s.output_times = (1..=100).map(|k| 1e-4 * f64::from(k)).collect();
+    let mut s = setup(mesh, elastic_material(), 3, END);
+    s.initial_velocities = translating(velocities);
+    s.output_times = (1..=50).map(|k| 1e-4 * f64::from(k)).collect();
     s
 }
 
@@ -48,6 +53,11 @@ fn progress_comes_at_a_bounded_rate_and_cancel_ends_the_run_after_the_step() {
         cancel.step >= 100,
         "the second call comes after {} steps",
         cancel.step
+    );
+    assert!(
+        cancel.time < END,
+        "the cancel comes before the end time, at {:e} s",
+        cancel.time
     );
 
     // The run ended after the step of the call, which carried that step's values.

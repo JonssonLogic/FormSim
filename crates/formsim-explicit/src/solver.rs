@@ -87,9 +87,9 @@ pub struct Solver {
     contact_next: ContactForces,
     strokes_next: Vec<f64>,
 
-    /// A fault that a unit test injects.
+    /// The faults that a unit test injects.
     #[cfg(test)]
-    fault: Option<Fault>,
+    faults: Vec<Fault>,
 }
 
 /// The work terms summed over the steps, in N·mm (explicit.md, "Energies").
@@ -105,8 +105,10 @@ struct Work {
     tool: f64,
 }
 
-/// A NaN that a unit test puts into a node's acceleration in one step, to test the check
-/// that no public input reaches without an earlier check failing.
+/// A NaN that a unit test puts into a node's acceleration or angular acceleration in one step,
+/// just before the check of step 8. That check is the backstop for the forces and moments,
+/// which the element pass does not check for finite values (FS-262); no test input is known
+/// that reaches it before an earlier check fails, so the unit tests reach it this way.
 #[cfg(test)]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Fault {
@@ -114,6 +116,18 @@ pub(crate) struct Fault {
     pub step: u64,
     /// The node.
     pub node: usize,
+    /// Which of the node's accelerations gets the NaN.
+    pub into: FaultInto,
+}
+
+/// The acceleration that a [`Fault`] makes NaN.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum FaultInto {
+    /// an+1, in its y component.
+    Acceleration,
+    /// ω̇n+1, in its x component.
+    AngularAcceleration,
 }
 
 impl Solver {
@@ -126,26 +140,27 @@ impl Solver {
     /// 4. the initial-penetration check, and the contact pass at x0 with the penalty
     ///    stiffness from Δt1/2; then a0 and ω̇0 = 0, zero on clamped degrees of freedom.
     ///
-    /// The velocities start at the setup's initial velocities, or at rest, and the angular
-    /// velocities at rest; clamped degrees of freedom start at zero.
+    /// The velocities and the angular velocities start at the setup's start option
+    /// ([`FormingSetup::initial_velocities`]), or at rest; clamped degrees of freedom start at
+    /// zero.
     ///
     /// # Errors
     ///
     /// [`ExplicitError::Setup`] for the first rule of [`SetupError`](crate::SetupError) that
     /// the setup breaks, and [`ExplicitError::InitialPenetration`] if nodes start inside a
     /// tool. The contact pass and the accelerations at x0 are checked too, as
-    /// [`ExplicitError::Contact`] and [`ExplicitError::Acceleration`] in step 0, but the
-    /// checks before them leave no input that fails there.
+    /// [`ExplicitError::Contact`] and [`ExplicitError::Acceleration`] in step 0. The checks
+    /// before the pass leave it no input that fails: the setup's positions are finite, and a
+    /// node behind a tool's surface is an initial penetration. Only an extreme setup reaches
+    /// the acceleration's check, such as a first step so small that the penalty stiffness
+    /// 0.1 m/Δt1/2² overflows for a node in contact.
     pub fn new(setup: &FormingSetup) -> Result<Self, ExplicitError> {
         let checked = setup::check(setup)?;
         let nodes = &setup.mesh.nodes;
         let n = nodes.len();
         let elements = setup.mesh.elements.clone();
         let (mass, inertia) = lumped_mass(nodes, &elements, setup.density, setup.thickness);
-        let (_, smallest) = smallest_time_step(&checked.time_steps).unwrap_or_else(|_| {
-            unreachable!("the setup's check rejects every Δte that is not finite and positive")
-        });
-        let first_time_step = setup.time_step_factor * smallest;
+        let first_time_step = checked.first_time_step;
 
         let surfaces: Vec<ToolSurface> = setup
             .tools
@@ -179,11 +194,13 @@ impl Solver {
         }
 
         let zeros = vec![Vec3::zeros(); n];
-        let mut v = setup
-            .initial_velocities
-            .clone()
-            .unwrap_or_else(|| zeros.clone());
-        let mut omega = zeros.clone();
+        let (mut v, mut omega): (Vec<Vec3>, Vec<Vec3>) = match &setup.initial_velocities {
+            Some(start) => start
+                .iter()
+                .map(|node| (node.velocity, node.angular_velocity))
+                .unzip(),
+            None => (zeros.clone(), zeros.clone()),
+        };
         zero(&mut v, &checked.fixed_translations);
         zero(&mut omega, &checked.fixed_rotations);
         let mut a = zeros.clone();
@@ -251,7 +268,7 @@ impl Solver {
             m_int_next: zeros,
             gathered: vec![[0.0; 6]; n],
             #[cfg(test)]
-            fault: None,
+            faults: Vec::new(),
         })
     }
 
@@ -276,13 +293,16 @@ impl Solver {
     /// Each names the step and its time tn+1, and the element, node or tool (explicit.md,
     /// "Central differences", "Failure checks"), in the order of the steps above:
     ///
-    /// - [`ExplicitError::Element`] if the element pass fails (step 5);
+    /// - [`ExplicitError::Element`] if the element pass fails (step 5), which includes a node
+    ///   whose position xn+1 is not finite: every node belongs to an element, and such an
+    ///   element has no frame;
     /// - [`ExplicitError::ElementTimeStep`] if an element's Δte is not a finite number above
     ///   0, and [`ExplicitError::TimeStepCollapse`] if Δtn+3/2 falls below 1 % of Δt1/2
     ///   (step 6);
-    /// - [`ExplicitError::Contact`] if the contact pass fails: a node crossed a tool surface,
-    ///   or its position is not finite (step 7);
-    /// - [`ExplicitError::Acceleration`] if a node's an+1 or ω̇n+1 is not finite (step 8).
+    /// - [`ExplicitError::Contact`] if a node crossed a tool surface (step 7);
+    /// - [`ExplicitError::Acceleration`] if a node's an+1 or ω̇n+1 is not finite (step 8):
+    ///   the backstop for the forces and moments, which the element pass does not check for
+    ///   finite values (FS-262).
     ///
     /// After an error the state mixes two times and is no state of the model: the solver
     /// keeps the error and returns it from every later call.
@@ -372,8 +392,11 @@ impl Solver {
         zero(&mut self.a, &self.fixed_translations);
         zero(&mut self.alpha, &self.fixed_rotations);
         #[cfg(test)]
-        if let Some(fault) = self.fault.filter(|fault| fault.step == step) {
-            self.a[fault.node].y = f64::NAN;
+        for fault in self.faults.iter().filter(|fault| fault.step == step) {
+            match fault.into {
+                FaultInto::Acceleration => self.a[fault.node].y = f64::NAN,
+                FaultInto::AngularAcceleration => self.alpha[fault.node].x = f64::NAN,
+            }
         }
         if let Some(node) = lowest(first_non_finite(&self.a), first_non_finite(&self.alpha)) {
             return Err(ExplicitError::Acceleration {
@@ -470,10 +493,10 @@ impl Solver {
         }
     }
 
-    /// Makes `fault` happen in its step, in a unit test.
+    /// Makes `fault` happen in its step, in a unit test, besides the faults injected before.
     #[cfg(test)]
     pub(crate) fn inject(&mut self, fault: Fault) {
-        self.fault = Some(fault);
+        self.faults.push(fault);
     }
 
     /// The number of steps taken.

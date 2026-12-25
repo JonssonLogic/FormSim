@@ -3,20 +3,27 @@
 //! that crosses a tool each stop the run with an error that names the element or node (and
 //! the tool) and the step; the results file then holds every state written before.
 //!
-//! The fourth check, a non-finite acceleration, has no public input that reaches it before an
-//! earlier check fails; a unit test in `src/run.rs` injects one.
+//! The fourth check, a non-finite acceleration, is the backstop for the forces and moments,
+//! which the element pass does not check for finite values (FS-262). No test input is known
+//! that reaches it before an earlier check fails, so unit tests in `src/run.rs` put a NaN into
+//! an acceleration and into an angular acceleration.
 
 mod common;
 
 use std::path::Path;
 
-use common::{clamps, go_on, plate, rectangle, results_path, run_to_file, setup, table_material};
+use common::{
+    clamps, go_on, plate, rectangle, results_path, run_to_file, setup, table_material, translating,
+};
 use formsim_contact::ContactError;
 use formsim_core::id::{ElemId, NodeId, ToolId};
 use formsim_core::math::Vec3;
 use formsim_element::{ElementError, ShellParams};
-use formsim_explicit::{ExplicitError, Fixed, FormingSetup, Motion, Stroke, Tool};
+use formsim_explicit::{ExplicitError, Fixed, FormingSetup, Motion, Solver, Stroke, Tool};
 use formsim_results::{FileEnd, Results};
+
+/// The most steps that the collapsing square may take before its time step collapses.
+const COLLAPSE_CAP: u64 = 1000;
 
 /// A von Mises material that flows at 1 MPa: it offers almost no resistance.
 fn soft() -> formsim_material::VonMises {
@@ -74,7 +81,7 @@ fn an_inverted_element_stops_the_run() {
     let mut s = setup(mesh, soft(), 3, 1e-3);
     s.shell = ShellParams::new(3, 0.0, 0.0, 0.0).expect("valid parameters");
     s.clamps = clamps(&others, Fixed::All);
-    s.initial_velocities = Some(velocities);
+    s.initial_velocities = translating(velocities);
     s.output_times = every(1e-5, 1e-3);
 
     let path = results_path("inverted");
@@ -110,9 +117,30 @@ fn a_collapsing_time_step_stops_the_run() {
     let centre = Vec3::new(5.0, 5.0, 0.0);
     let velocities = mesh.nodes.iter().map(|x| (x - centre) * -3e4).collect();
     let mut s = setup(mesh, soft(), 3, 1e-3);
-    s.initial_velocities = Some(velocities);
+    s.initial_velocities = translating(velocities);
     s.output_times = every(1e-5, 1e-3);
 
+    // First a solver with a cap on the steps: the square shrinks by about the same ratio in
+    // each step, so its time never reaches the end time, and without the check a run would
+    // not end.
+    let mut solver = Solver::new(&s).expect("a valid setup");
+    let failure = loop {
+        if let Err(error) = solver.step() {
+            break error;
+        }
+        assert!(
+            solver.steps() < COLLAPSE_CAP,
+            "no failure within {COLLAPSE_CAP} steps; the time step is {:e} s, the first {:e} s",
+            solver.next_time_step(),
+            solver.first_time_step()
+        );
+    };
+    assert!(
+        matches!(failure, ExplicitError::TimeStepCollapse { .. }),
+        "{failure}"
+    );
+
+    // Then through run, which writes the states before the failure.
     let path = results_path("collapse");
     let (result, written) = run_to_file(&s, &path, go_on);
     let error = result.expect_err("the time step collapses");
@@ -131,6 +159,11 @@ fn a_collapsing_time_step_stops_the_run() {
     let message = error.to_string();
     assert!(message.contains(&format!("in step {step} ")), "{message}");
     assert!(message.contains("at element 0"), "{message}");
+    assert_eq!(
+        message,
+        failure.to_string(),
+        "the same failure as the solver's"
+    );
     check_states_before(&path, written.states, *time);
 }
 
