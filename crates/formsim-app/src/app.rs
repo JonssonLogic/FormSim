@@ -55,7 +55,7 @@ pub fn native_description(dialog: &Dialog) -> String {
 
 /// Shows `dialog` in the system's message box, through rfd, and waits until the user closes
 /// it: with an error's or a warning's icon, the dialog's title, [`native_description`], and
-/// the system's OK button; with the window as its parent (`set_parent`) when there is one, so
+/// the system's OK button; with `parent` as its parent (`set_parent`) when it is `Some`, so
 /// that the window, which does not draw while it waits, cannot cover the box. It needs no
 /// graphics device, so it serves when the window did not open or the device was lost; every
 /// other dialog is drawn in the window. `parent` is `None` when the window did not open, and
@@ -149,10 +149,14 @@ impl App {
     ///   `ctx` for a repaint, which calls [`logic`](eframe::App::logic) even while the window
     ///   is minimised. The callback does not set `failed`. Every reason is a loss: wgpu-core 30
     ///   reports `Destroyed` after `Device::destroy`, which neither the app nor eframe calls,
-    ///   and, with an empty message, to a callback set on a device that was already lost, but
-    ///   only from `Device::poll`, which nothing here calls. So a loss between eframe's
-    ///   creation of the device and `App::new` is not reported through the callback: rare, and
-    ///   accepted;
+    ///   and, with an empty message, to a callback set on a device that was already lost;
+    /// - one `device.poll(wgpu::PollType::Poll)` after the callback is set, whose result is
+    ///   ignored. It does not block, and it is there for a loss between eframe's creation of
+    ///   the device and `App::new`: wgpu 30 drops every error of the type `DeviceLost`, so such
+    ///   a loss reaches no error scope and no error handler, and without the poll the window
+    ///   would never draw, show no message, and [`run`] would return success. In wgpu-core 30
+    ///   the poll reports it to the callback, either as `Destroyed` with an empty message
+    ///   (`maintain`) or as a loss when the fence query fails;
     /// - a [`Loader`] for `file`, if there is one.
     ///
     /// `failed` is set by step 1 of [`logic`](eframe::App::logic) when it handles a lost
@@ -177,9 +181,9 @@ impl eframe::App for App {
     ///
     /// 1. **A lost device:** if `failed` is already set (a loss handled in an earlier pass),
     ///    `logic` returns at once. Otherwise, if the callback stored a message, step 1 takes
-    ///    it out (`Option::take`) and sets `failed`, so that
-    ///    the message box shows once: eframe runs `ui` after `logic` in the same pass, and one
-    ///    more pass before the window closes. Then the system's message box ([`show_native`])
+    ///    it out (`Option::take`) and sets `failed`, so that the message box shows once:
+    ///    eframe runs `ui` after `logic` in the same pass, and one more pass before the
+    ///    window closes. Then the system's message box ([`show_native`])
     ///    shows [`Dialog::device_lost`] with the message, or, if the 3-D view's last error was
     ///    an out of memory (`out_of_memory`), that error's dialog instead, whose cause and fix
     ///    are the true ones: wgpu-core 30 loses the device after an out-of-memory upload, and

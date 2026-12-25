@@ -19,11 +19,11 @@ pub const THREAD_NAME: &str = "formsim-load";
 /// A results file that opens on a worker thread. The UI thread starts it, shows its
 /// [`label`](Self::label) while it runs, and calls [`poll`](Self::poll) in each frame until
 /// the outcome comes. Dropping a loader before then returns at once, without waiting for its
-/// thread, which finishes on its own and whose outcome is then dropped: a new File → Open
-/// replaces the load in progress, and closing the window drops it too, and the UI thread does
-/// not wait for the old one. The worker ignores a failed send of its outcome, which only means
-/// that its loader was dropped: it must not panic for it, which would print a panic message
-/// for a load the user replaced or left.
+/// thread, whose outcome is then dropped: a new File → Open replaces the load in progress, and
+/// closing the window drops it; in neither case does the UI thread wait for the worker, which
+/// after a close ends with the process. The worker ignores a failed send of its outcome, which
+/// only means that its loader was dropped: it must not panic for it, which would print a panic
+/// message for a load the user replaced or left.
 ///
 /// The private fields are the scaffold's plan; the implementation may change them.
 #[expect(dead_code, reason = "scaffold for FS-113")]

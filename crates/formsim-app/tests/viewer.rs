@@ -66,8 +66,8 @@ fn the_range_is_over_the_nodes_weighted_by_area_and_over_every_state() {
     // The uneven file: three elements in a row, the middle one stretched in state 1, elements
     // that get thicker (in state 0 all of them, so that its range is below 0), both ends of
     // the range and the box's x maximum and z minimum in the middle state, its z maximum in
-    // state 0, and no box that holds the origin: z above 0 and y below (common::UNEVEN_NODAL
-    // has the working).
+    // state 0, and no box that holds the origin: z above 0 and y below. common::UNEVEN_NODAL
+    // has the thinning's working.
     let mut viewer = common::viewer(&common::uneven_file("viewer-uneven"));
     assert_eq!(viewer.n_states(), 3);
     assert!(viewer.dialogs().is_empty(), "{:?}", viewer.dialogs());

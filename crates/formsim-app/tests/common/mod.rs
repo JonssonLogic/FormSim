@@ -42,10 +42,10 @@ pub const ELEMENTS: [[u32; 4]; 2] = [[0, 1, 4, 3], [1, 2, 5, 4]];
 /// The initial thickness t0 of both elements, in mm.
 pub const T0: f32 = 1.0;
 
-/// The uneven file's mesh record, the blank before its states, in mm: 3 × 1 square elements of
-/// 1 mm in the plane z = 0, at y = −3 to −2, so that each inner node has two elements and the
-/// elements' extremes are not the nodes' extremes. The states keep its y and set their own x
-/// ([`UNEVEN_X`]) and z ([`UNEVEN_Z`]).
+/// The nodes of the uneven file's mesh record, the blank before its states, in mm: 3 × 1
+/// square elements of 1 mm in the plane z = 0, at y = −3 to −2, so that each inner node has
+/// two elements and the elements' extremes are not the nodes' extremes. The states keep their
+/// y and set their own x ([`UNEVEN_X`]) and z ([`UNEVEN_Z`]).
 ///
 /// ```text
 /// 4 ---- 5 ---- 6 ---- 7
@@ -160,7 +160,7 @@ pub const UNEVEN_TIMES: [f64; 3] = [0.0, 0.001, 0.002];
 
 /// The x of the uneven file's nodes 0 to 3 and 4 to 7 in each state. In state 1 the middle
 /// element e1 is stretched to 3 mm along x, so that its area is 3 mm² while e0's and e2's stay
-/// 1 mm²; in states 0 and 2 its x are the mesh's.
+/// 1 mm²; in states 0 and 2 every node's x is the mesh's.
 pub const UNEVEN_X: [[f32; 4]; 3] = [
     [0.0, 1.0, 2.0, 3.0],
     [0.0, 1.0, 4.0, 5.0],
@@ -180,8 +180,8 @@ pub const UNEVEN_Z: [f32; 3] = [4.0, 3.75, 3.5];
 pub const UNEVEN_THICKNESS: [[f32; 3]; 3] = [[2.25, 2.25, 2.25], [2.0, 1.0, 2.5], [2.0, 1.5, 1.75]];
 
 /// The punch's and the die's positions in each state of the uneven file, in mm: the die is
-/// lowest in state 1, the middle one; in y the punch is level with the blank, and the die
-/// 0.5 mm below it.
+/// lowest in state 1, the middle one. In y the punch's position is −3, so that it spans −3 to
+/// −2 as the blank does, and the die's is −3.5, so that it spans −3.5 to −1.5.
 pub const UNEVEN_TOOLS: [[[f32; 3]; 2]; 3] = [
     [[0.5, -3.0, 5.0], [0.0, -3.5, 3.0]],
     [[0.5, -3.0, 4.5], [0.0, -3.5, 2.0]],
