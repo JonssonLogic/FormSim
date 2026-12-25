@@ -7,6 +7,77 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-25 · Work session (Opus 5.5): FS-106 and FS-111
+
+The Work session for FS-106's review and the owner's decisions it waited for. Three tasks
+merged: FS-106 (the explicit time loop), FS-111 (formsim-api v0, a contract, with ADR-0011
+accepted) and FS-273 (the dev profile); ADR-0012 records the owner's choice for FS-106's
+energy test. M1 now waits for the scaffolds of FS-108 and FS-113.
+
+- **Started:**
+  - implementers: FS-106's fix round (implementer-a: the previous session's implementer could
+    not be resumed), FS-111 (implementer-a) and FS-273 (implementer-c);
+  - a verifier for FS-106's new criterion 4, on the existing branch of #33;
+  - reviewers: one each for FS-106 (#34 and #33), FS-111 (#36) and FS-273 (#37), resumed with
+    SendMessage for later rounds.
+- **Merged:**
+  - #35, ADR-0012 (345ce02): FS-106's energy test starts with Kirchhoff rotation rates.
+  - #33, FS-106's reference values (b02c417), after two rounds; round 2 checked the new start
+    (Ekin(0) = 1.0096227e-3 N·mm with its rotary part; deviation 2.07e-4, balance error
+    2.85e-4).
+  - #34, FS-106 (cfb6baa), after two rounds. Round 1 found the solver's contact path
+    untested: two wrong solvers (step 7's stiffness from the wrong Δt, Wtool from one end of
+    the step) passed all 59 tests. Criterion 3 now runs through `Solver::step`, and a replay
+    test checks the contact and tool work of each step.
+  - #36, FS-111 (8505258), after three rounds. Round 1 found that the project's warnings never
+    reached a run, and that the tests of criteria 3 and 4 could not fail (equal squares at the
+    default factor; a run that ignored its own pool). Round 3 checked only ADR-0011's text.
+  - #37, FS-273 (af5d621), after one round: opt-level 2 for the numerics crates in the dev
+    profile. The test step falls from about 225 s to 85 to 100 s, and the results files are
+    byte-identical at both levels.
+- **Decided by the owner:**
+  - FS-106's criterion 4: the plate starts with the Kirchhoff rotation rates, and its limits
+    (1e-3) and factor (0.2) stay (ADR-0012);
+  - a stop for a diverging run that passes its end time is a follow-up task (FS-271);
+  - the orchestrator may delete a finished agent's `target/` folder once its commits are
+    pushed, without asking (a note on FS-016 to write it into CLAUDE.md and orchestrator.md);
+  - ADR-0011, in two answers: a density above 1e-6 t/mm³ and `..` in an STL path are errors,
+    and the other points stand as written; then round 1's API changes, and option 1 of the
+    three new questions (clients render their own entries, the run carries the project's
+    warnings, a panic in the progress callback goes on out of `run`);
+  - `output_states` gets no bound in the schema: FS-270's fallible reservations cover it;
+  - the numerics crates are optimised in the dev profile (FS-273).
+- **Decided by the orchestrator:**
+  - ADR-0012 took the next free number, since FS-111's task reserved ADR-0011.
+  - The verifier's update ran beside round 1's review, and FS-106's fix round took round 1's
+    points and the amended criterion 4 together.
+  - The owner's answers in the session were ADR-0011's approval, on condition that a review
+    which changed the API beyond them asked again; round 1's fixes did, and the owner answered.
+  - FS-273 was set Ready without a scaffold (one configuration file, no code). Its one-line
+    Should fix went into a follow-up task (FS-277) instead of another round.
+- **Filed:** FS-270 (the solver refuses a run that does not fit in memory), FS-271 (a diverging
+  run stops), FS-272 (element orientation), FS-273, FS-274 (formsim-explicit follow-ups from
+  FS-111), FS-275 (STL import diagnostics), FS-276 (formsim-api follow-ups) and FS-277 (dev
+  profile follow-ups); notes on FS-016, FS-108, FS-113, FS-224, FS-230, FS-235, FS-262, FS-264,
+  FS-269 and FS-270.
+- **Problems:**
+  - Agents do not carry over between sessions: the previous session's implementer and
+    verifier for FS-106 could not be resumed. Their branches were freed and new agents
+    continued them; nothing was lost.
+  - Main's CI run for a merge is cancelled when a board commit follows within minutes; the
+    board commit's run tests the same code, so the orchestrator waits for that one.
+  - One of FS-273's DoD items was removed by the wrong index and put back.
+- **For the owner:**
+  - FS-271's stop limits are tolerances: an ADR when the task is detailed.
+  - Physical bounds on blank sizes in project validation (FS-264's note; a contract question).
+  - Whether `RenderError::NoAdapter` and `OutOfMemory` keep wgpu's cause in a `reason` field
+    (FS-113's note; a public type).
+  - The three papers in STATUS.md.
+- **Next:**
+  1. A Preparation session: the scaffolds of FS-108 (the CLI) and FS-113 (the app's results
+     viewer), so that they and then FS-110, the M1 demo, become Ready.
+  2. A Work session for FS-108 and FS-113, and the small follow-ups once they are detailed.
+
 ## 2026-12-25 · Work session (Opus 5.5), from 2026-12-24
 
 The Work session for M1's ready tasks. Seven tasks merged. FS-106, the explicit time loop, is
