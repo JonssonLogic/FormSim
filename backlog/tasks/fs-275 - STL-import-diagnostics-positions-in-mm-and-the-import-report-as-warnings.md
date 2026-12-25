@@ -4,6 +4,7 @@ title: 'STL import diagnostics: positions in mm, and the import report as warnin
 status: To Do
 assignee: []
 created_date: '2026-12-25T09:29:26Z'
+updated_date: '2026-12-25T13:50:56Z'
 labels:
   - tier-b
   - lane-geometry
@@ -38,3 +39,9 @@ The STL import's diagnostics, from FS-107's note and FS-111's review (#36):
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-25 · Opus 5.5 (orchestrator) · From FS-108's scaffold (#38, merged as 50acf0f): once validate() gives warnings, add a test to crates/formsim-cli/tests/ that formsim run shows a project warning once without --quiet and not at all with it. run's steps 5 and 7 show the project's warnings first and the run's diagnostics after them in run.diagnostics(), whose first entries are those warnings again; no test can check that while no project warning exists (the scaffold's mutation survivor).
+<!-- SECTION:NOTES:END -->

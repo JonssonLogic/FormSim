@@ -4,7 +4,7 @@ title: 'Skeleton demo: the M1 dome stretch, end to end, in the validation log'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:15Z'
-updated_date: '2026-12-13T18:09:36Z'
+updated_date: '2026-12-25T14:09:39Z'
 labels:
   - tier-a
   - lane-validation
@@ -65,3 +65,9 @@ M1's milestone demo: a dome-stretch test that runs end to end (project file, STL
 - [ ] #4 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 - [ ] #5 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-25 · Opus 5.5 (orchestrator) · Readiness checked against main (07cbc0d), all holding: the theory anchors exist (explicit.md#energies, #contact-in-m1, #tool-motion; mesh.md#reference-values; ARCHITECTURE.md "Testing and validation"); mesh.md's table gives 2753 nodes and 2688 elements for R = 50 mm, h = 2 mm; T = S/V + tr = 20/2000 + 0.001 = 11 ms (explicit.md#tool-motion); the apex 0.1 mm below the blank's lower surface is a gap, and only g < −0.01 t0 at t = 0 stops a run (explicit.md#contact-in-m1); the schema has "clamp": "all", thickness_integration_points, hourglass and output_states (docs/formats/project.md); BH250's table is crates/formsim-material/tests/data/bh250.csv, continued linearly past its last point with one warning per run (material.md); Results::history gives per row the balance error, the energies, each tool's force and its stroke. The task needs no scaffold (tier A). It becomes Ready when FS-108 and FS-113 are Done (workflow.md, readiness rule 1), not when they are Ready.
+<!-- SECTION:NOTES:END -->
