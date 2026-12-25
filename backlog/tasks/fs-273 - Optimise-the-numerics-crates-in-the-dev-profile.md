@@ -1,11 +1,11 @@
 ---
 id: FS-273
 title: Optimise the numerics crates in the dev profile
-status: In Progress
+status: Review
 assignee:
   - '@implementer-c'
 created_date: '2026-12-25T09:14:32Z'
-updated_date: '2026-12-25T09:15:23Z'
+updated_date: '2026-12-25T09:41:01Z'
 labels:
   - tier-c
   - lane-process
@@ -54,4 +54,14 @@ The test suite spends most of its time in unoptimised numerics: FS-106's dome te
 2026-12-25 · Opus 5.5 (orchestrator) · Owner decision of 2026-12-25, from FS-106's handoff (#34): optimise the numerics crates in the dev profile.
 
 2026-12-25 · Opus 5.5 (orchestrator) · Ready without a scaffold (one configuration file, no code). Claimed. Branch: task/FS-273-dev-opt-level. Agent: implementer-c.
+
+2026-12-25 · Haiku 5.5 · Added the six `[profile.dev.package.<crate>]` sections with
+`opt-level = 2` to the root `Cargo.toml` (formsim-core, -material, -element, -contact, -geom,
+-explicit). The change is nothing else. · All four acceptance criteria are met: 666 tests pass,
+including the determinism and bit-exact tests; the test step drops from about 227 s to 85 s
+warm, and a cold build grows from about 94 s to 116 s on the shared machine; `cargo xtask check`
+green · Follow-up work: none needed. The owner may want the timings re-measured on a machine
+without other builds · none · `cargo xtask check -q`; for the flag check,
+`cargo test -p formsim-element --all-features --locked --no-run -v` after touching
+`crates/formsim-element/src/lib.rs`
 <!-- SECTION:NOTES:END -->
