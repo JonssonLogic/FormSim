@@ -57,8 +57,9 @@ pub fn native_description(dialog: &Dialog) -> String {
 /// it: with an error's or a warning's icon, the dialog's title, [`native_description`], and
 /// the system's OK button; with the window as its parent (`set_parent`) when there is one, so
 /// that the window, which does not draw while it waits, cannot cover the box. It needs no
-/// graphics device, so it serves when the window did not open (`parent` is `None`) or the
-/// device was lost; every other dialog is drawn in the window.
+/// graphics device, so it serves when the window did not open or the device was lost; every
+/// other dialog is drawn in the window. `parent` is `None` when the window did not open, and
+/// while it is minimised (step 1 of [`logic`](eframe::App::logic)).
 pub fn show_native(dialog: &Dialog, parent: Option<&eframe::Frame>) {
     let _ = (rfd::MessageDialog::new, parent);
     todo!("FS-113: the message box for {}", dialog.id)
@@ -82,7 +83,8 @@ pub fn show_native(dialog: &Dialog, parent: Option<&eframe::Frame>) {
 /// terminal, it stays there; started from the file manager, whether it can be read depends on
 /// the console host, and the classic console host closes its window when the app ends, so the
 /// message goes with it. Hiding the console (`windows_subsystem = "windows"`) would lose the
-/// message in every case, so it waits for panics shown in a message box (a follow-up).
+/// message whenever stderr is not redirected (`2> file`), so it waits for panics shown in a
+/// message box (a follow-up).
 pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
     let _ = args.into_iter();
     todo!("FS-113: run the app with file_argument, App::new and show_native")
@@ -128,10 +130,11 @@ pub struct App {
     /// such as a driver reset, is shown as an out of memory too: rare, and accepted. False
     /// again when a frame draws, as `render_failed` is, and whenever a new viewer arrives.
     out_of_memory: bool,
-    /// wgpu's message when the device was lost, set by the device-lost callback and taken out
-    /// by step 1.
+    /// wgpu's message when the device was lost, or the reason's name when the message is
+    /// empty, set by the device-lost callback and taken out by step 1.
     device_lost: Arc<Mutex<Option<String>>>,
-    /// Set when the device was lost, for [`run`]'s exit status.
+    /// Set by step 1 of [`logic`](eframe::App::logic) when it handles a lost device, never by
+    /// the device-lost callback, for [`run`]'s exit status.
     failed: Arc<AtomicBool>,
 }
 
@@ -144,12 +147,17 @@ impl App {
     ///   upload, which loses the device in wgpu-core 30). The callback stores wgpu's message,
     ///   or the reason's name (`format!("{reason:?}")`) when the message is empty, and asks
     ///   `ctx` for a repaint, which calls [`logic`](eframe::App::logic) even while the window
-    ///   is minimised. Every reason is a loss: wgpu-core 30 reports `Destroyed` after
-    ///   `Device::destroy`, which neither the app nor eframe calls, but also, with an empty
-    ///   message, to a callback set on a device that is already lost;
+    ///   is minimised. The callback does not set `failed`. Every reason is a loss: wgpu-core 30
+    ///   reports `Destroyed` after `Device::destroy`, which neither the app nor eframe calls,
+    ///   and, with an empty message, to a callback set on a device that was already lost, but
+    ///   only from `Device::poll`, which nothing here calls. So a loss between eframe's
+    ///   creation of the device and `App::new` is not reported through the callback: rare, and
+    ///   accepted;
     /// - a [`Loader`] for `file`, if there is one.
     ///
-    /// `failed` is set when the device was lost, for [`run`]'s exit status.
+    /// `failed` is set by step 1 of [`logic`](eframe::App::logic) when it handles a lost
+    /// device, never by the callback, for [`run`]'s exit status: a callback that set it would
+    /// make step 1 return before the message box and the close, and leave the window blank.
     pub fn new(
         ctx: &egui::Context,
         render_state: egui_wgpu::RenderState,
@@ -167,8 +175,9 @@ impl eframe::App for App {
     /// [`ui`](eframe::App::ui)), so that a lost device and a finished load are handled at once.
     /// In this order:
     ///
-    /// 1. **A lost device:** once `failed` is set, `logic` does nothing more. If the callback
-    ///    stored a message, step 1 takes it out (`Option::take`) and sets `failed`, so that
+    /// 1. **A lost device:** if `failed` is already set (a loss handled in an earlier pass),
+    ///    `logic` returns at once. Otherwise, if the callback stored a message, step 1 takes
+    ///    it out (`Option::take`) and sets `failed`, so that
     ///    the message box shows once: eframe runs `ui` after `logic` in the same pass, and one
     ///    more pass before the window closes. Then the system's message box ([`show_native`])
     ///    shows [`Dialog::device_lost`] with the message, or, if the 3-D view's last error was
@@ -195,7 +204,7 @@ impl eframe::App for App {
     }
 
     /// The part of a frame that draws, after [`logic`](eframe::App::logic). Once step 1 has
-    /// run (`failed` is set), it draws nothing: the device is lost. Otherwise, in this order:
+    /// handled a lost device (`failed` is set), it draws nothing. Otherwise, in this order:
     ///
     /// 3. **The menu:** File → Open ([`Labels::menu_file`], [`Labels::menu_open`]) shows rfd's
     ///    file dialog with the filter [`Labels::file_dialog_results`] for `fsres` and the
@@ -232,15 +241,16 @@ impl eframe::App for App {
     ///      (`create_texture`) is made inside an out-of-memory error scope
     ///      (`push_error_scope(ErrorFilter::OutOfMemory)`), as the renderer makes its depth
     ///      texture of the same size: without one, an out-of-memory error goes to wgpu's
-    ///      default error handler, which panics. The scope's `pop()` future is ready at once
-    ///      on native: poll it once with `Waker::noop()`; `Poll::Pending` would break wgpu's
-    ///      promise, a bug (`unreachable!`). A failed scope is `RenderError::OutOfMemory`, and
-    ///      nothing is made from the texture: in wgpu-core 30 a texture whose allocation
-    ///      failed is invalid, and `create_view` on it is a validation error, which the scope
-    ///      does not catch and the default handler panics on. Only after `pop()` gives no
-    ///      error are the texture's view made, the texture registered with egui-wgpu's
-    ///      renderer (`register_native_texture`, then `update_egui_texture_from_wgpu_texture`
-    ///      after a resize), and `target` replaced;
+    ///      default error handler, which panics. wgpu 30's core backend returns a `pop()`
+    ///      future that is already ready, which wgpu does not document: poll it once with
+    ///      `Waker::noop()`. `Poll::Pending` means that a wgpu update changed this:
+    ///      `unreachable!`, with a message that names wgpu 30. A failed scope is
+    ///      `RenderError::OutOfMemory`, and nothing is made from the texture: in wgpu-core 30 a
+    ///      texture whose allocation failed is invalid, and `create_view` on it is a validation
+    ///      error, which the scope does not catch and the default handler panics on. Only after
+    ///      `pop()` gives no error are the texture's view made, the texture registered with
+    ///      egui-wgpu's renderer (`register_native_texture`, then
+    ///      `update_egui_texture_from_wgpu_texture` after a resize), and `target` replaced;
     ///    - `render` into the texture, in one encoder that the queue submits, and the texture
     ///      shown as an image of the view's size.
     ///

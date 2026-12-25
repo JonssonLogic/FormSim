@@ -42,9 +42,10 @@ pub const ELEMENTS: [[u32; 4]; 2] = [[0, 1, 4, 3], [1, 2, 5, 4]];
 /// The initial thickness t0 of both elements, in mm.
 pub const T0: f32 = 1.0;
 
-/// The blank of the uneven file at t = 0, in mm: 3 × 1 square elements of 1 mm in the plane
-/// z = 0, so that each inner node has two elements and the elements' extremes are not the
-/// nodes' extremes.
+/// The uneven file's mesh record, the blank before its states, in mm: 3 × 1 square elements of
+/// 1 mm in the plane z = 0, at y = −3 to −2, so that each inner node has two elements and the
+/// elements' extremes are not the nodes' extremes. The states keep its y and set their own x
+/// ([`UNEVEN_X`]) and z ([`UNEVEN_Z`]).
 ///
 /// ```text
 /// 4 ---- 5 ---- 6 ---- 7
@@ -52,14 +53,14 @@ pub const T0: f32 = 1.0;
 /// 0 ---- 1 ---- 2 ---- 3
 /// ```
 pub const UNEVEN_NODES: [[f32; 3]; 8] = [
-    [0.0, 0.0, 0.0],
-    [1.0, 0.0, 0.0],
-    [2.0, 0.0, 0.0],
-    [3.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0],
-    [1.0, 1.0, 0.0],
-    [2.0, 1.0, 0.0],
-    [3.0, 1.0, 0.0],
+    [0.0, -3.0, 0.0],
+    [1.0, -3.0, 0.0],
+    [2.0, -3.0, 0.0],
+    [3.0, -3.0, 0.0],
+    [0.0, -2.0, 0.0],
+    [1.0, -2.0, 0.0],
+    [2.0, -2.0, 0.0],
+    [3.0, -2.0, 0.0],
 ];
 
 /// The uneven file's elements e0, e1 and e2, counterclockwise about +z.
@@ -159,7 +160,7 @@ pub const UNEVEN_TIMES: [f64; 3] = [0.0, 0.001, 0.002];
 
 /// The x of the uneven file's nodes 0 to 3 and 4 to 7 in each state. In state 1 the middle
 /// element e1 is stretched to 3 mm along x, so that its area is 3 mm² while e0's and e2's stay
-/// 1 mm²; in states 0 and 2 the blank is as at t = 0.
+/// 1 mm²; in states 0 and 2 its x are the mesh's.
 pub const UNEVEN_X: [[f32; 4]; 3] = [
     [0.0, 1.0, 2.0, 3.0],
     [0.0, 1.0, 4.0, 5.0],
@@ -167,7 +168,9 @@ pub const UNEVEN_X: [[f32; 4]; 3] = [
 ];
 
 /// The z of the whole uneven blank in each state, in mm: above z = 0, as are the tools, so
-/// that no box of the uneven file holds the origin and a box that starts from it is wrong.
+/// that no box of the uneven file holds the origin and a box that starts from it is wrong. In
+/// y, the blank and the tools lie below 0, so that a box whose maximum starts from 0 is wrong
+/// too.
 pub const UNEVEN_Z: [f32; 3] = [4.0, 3.75, 3.5];
 
 /// The thicknesses of e0, e1 and e2 in each state of the uneven file, in mm (t0 = 2). The
@@ -177,11 +180,12 @@ pub const UNEVEN_Z: [f32; 3] = [4.0, 3.75, 3.5];
 pub const UNEVEN_THICKNESS: [[f32; 3]; 3] = [[2.25, 2.25, 2.25], [2.0, 1.0, 2.5], [2.0, 1.5, 1.75]];
 
 /// The punch's and the die's positions in each state of the uneven file, in mm: the die is
-/// lowest in state 1, the middle one.
+/// lowest in state 1, the middle one; in y the punch is level with the blank, and the die
+/// 0.5 mm below it.
 pub const UNEVEN_TOOLS: [[[f32; 3]; 2]; 3] = [
-    [[0.5, 0.0, 5.0], [0.0, -0.5, 3.0]],
-    [[0.5, 0.0, 4.5], [0.0, -0.5, 2.0]],
-    [[0.5, 0.0, 4.25], [0.0, -0.5, 2.5]],
+    [[0.5, -3.0, 5.0], [0.0, -3.5, 3.0]],
+    [[0.5, -3.0, 4.5], [0.0, -3.5, 2.0]],
+    [[0.5, -3.0, 4.25], [0.0, -3.5, 2.5]],
 ];
 
 /// The thinning at each node of the uneven file in %, per state: the area-weighted mean of the
@@ -208,17 +212,19 @@ pub const UNEVEN_RANGES: [(f32, f32); 3] = [(-12.5, -12.5), (-25.0, 37.5), (0.0,
 pub const UNEVEN_GLOBAL_RANGE: (f32, f32) = (-25.0, 37.5);
 
 /// The box (min, max) around each state of the uneven file, in mm. In x the blank spans 0 to 3
-/// (5 in state 1), beyond the die (0 to 2) and the punch (0.5 to 1.5); in y the die spans −0.5
-/// to 1.5; in z the punch is the top and the die the bottom.
+/// (5 in state 1), beyond the die (0 to 2) and the punch (0.5 to 1.5); in y the die spans −3.5
+/// to −1.5, beyond the blank and the punch (−3 to −2); in z the punch is the top and the die
+/// the bottom.
 pub const UNEVEN_STATE_BOUNDS: [([f32; 3], [f32; 3]); 3] = [
-    ([0.0, -0.5, 3.0], [3.0, 1.5, 5.0]),
-    ([0.0, -0.5, 2.0], [5.0, 1.5, 4.5]),
-    ([0.0, -0.5, 2.5], [3.0, 1.5, 4.25]),
+    ([0.0, -3.5, 3.0], [3.0, -1.5, 5.0]),
+    ([0.0, -3.5, 2.0], [5.0, -1.5, 4.5]),
+    ([0.0, -3.5, 2.5], [3.0, -1.5, 4.25]),
 ];
 
 /// The box around the uneven file's three states: the x maximum and the z minimum from state
-/// 1, the z maximum from state 0, so that a box that keeps one state's corner is wrong.
-pub const UNEVEN_BOUNDS: ([f32; 3], [f32; 3]) = ([0.0, -0.5, 2.0], [5.0, 1.5, 5.0]);
+/// 1, the z maximum from state 0, so that a box that keeps one state's corner is wrong; its y
+/// maximum is below 0, and its z minimum above.
+pub const UNEVEN_BOUNDS: ([f32; 3], [f32; 3]) = ([0.0, -3.5, 2.0], [5.0, -1.5, 5.0]);
 
 /// The uneven file's node positions in state `k`.
 pub fn uneven_nodes_at(k: usize) -> Vec<[f32; 3]> {

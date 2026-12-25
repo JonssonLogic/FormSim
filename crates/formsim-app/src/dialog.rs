@@ -248,14 +248,15 @@ mod tests {
             "{start:?}"
         );
 
-        // The first state that is not drawn is the third (index 2), at t = 0.002 s.
-        let bad = Dialog::not_finite(4, 6, 2, 0.002);
+        // The first state that is not drawn is the third (index 2), at a time with more than 4
+        // significant digits.
+        let bad = Dialog::not_finite(4, 6, 2, 0.002123456);
         assert_eq!(bad.id, "app.state.not_finite");
         assert_eq!(bad.severity, Severity::Error);
         assert_eq!(
             bad.message,
             "a position or a value is not finite in 4 of the 6 states, first in state 3 at \
-             t = 0.002 s, so those states are not drawn: the run diverged, or the results file \
+             t = 0.002123 s, so those states are not drawn: the run diverged, or the results file \
              is damaged. Fix: run the simulation again, and report it as a bug in FormSim if it \
              happens again"
         );
