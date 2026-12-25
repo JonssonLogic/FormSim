@@ -8,7 +8,7 @@ use formsim_api::Results;
 use formsim_render::Camera;
 
 use crate::dialog::Dialog;
-use crate::scene::{Scene, StateSummary};
+use crate::scene::{Scene, StateSummary, summarise};
 use crate::text;
 
 /// The animation's speed, in states per second.
@@ -66,8 +66,12 @@ impl ColourBar {
     /// The colour bar of the range `range`, (min, max) in %, with its title and labels from
     /// the string table.
     pub fn new(range: (f32, f32)) -> ColourBar {
-        let _ = (formsim_api::strings::app::COLOUR_BAR_TITLE, text::text);
-        todo!("FS-113: the colour bar of {range:?}")
+        ColourBar {
+            title: text::text(formsim_api::strings::app::COLOUR_BAR_TITLE, &[]),
+            min: percent_label(range.0),
+            max: percent_label(range.1),
+            range,
+        }
     }
 }
 
@@ -75,8 +79,17 @@ impl ColourBar {
 /// with the value rounded to 2 decimals as Rust's `{:.2}` rounds it, `12.50 %`. A value that
 /// rounds to zero is written `0.00`, never `-0.00`.
 pub fn percent_label(value: f32) -> String {
-    let _ = formsim_api::strings::app::COLOUR_BAR_VALUE;
-    todo!("FS-113: the label of {value} %")
+    let number = format!("{value:.2}");
+    // A value that rounds to zero is written without a sign.
+    let number = if number == "-0.00" {
+        "0.00".to_owned()
+    } else {
+        number
+    };
+    text::text(
+        formsim_api::strings::app::COLOUR_BAR_VALUE,
+        &[("value", &number)],
+    )
 }
 
 /// The view model of an open results file.
@@ -91,12 +104,15 @@ pub fn percent_label(value: f32) -> String {
 ///
 /// The private fields are the scaffold's plan; the implementation may change them.
 #[derive(Debug)]
-#[expect(dead_code, reason = "scaffold for FS-113")]
 pub struct Viewer {
     /// The open file.
     results: Results,
     /// The summary of each state, in the file's order.
     states: Vec<StateSummary>,
+    /// The range over the states that can be drawn, computed once.
+    global_range: Option<(f32, f32)>,
+    /// The box around the states that can be drawn, computed once.
+    bounds: Option<([f32; 3], [f32; 3])>,
     /// What the user should know about the file, in the order the app shows it.
     dialogs: Vec<Dialog>,
     /// The current state's index.
@@ -140,58 +156,115 @@ impl Viewer {
     /// holds no states, and [`Dialog::no_nodes`] if the blank of a state has no nodes, since
     /// there is then nothing to show (the file's note, if any, is then not shown).
     pub fn open(path: &Path) -> Result<Viewer, Dialog> {
-        todo!("FS-113: open {}", path.display())
+        let results =
+            Results::open(path).map_err(|diagnostic| Dialog::from_diagnostic(&diagnostic))?;
+        let mut states = Vec::with_capacity(results.n_states());
+        for index in 0..results.n_states() {
+            let Some(state) = results.state(index) else {
+                break;
+            };
+            if state.nodes.is_empty() {
+                return Err(Dialog::no_nodes(path));
+            }
+            states.push(summarise(&state));
+        }
+        if states.is_empty() {
+            return Err(Dialog::no_states(path));
+        }
+        let mut dialogs = Vec::new();
+        if let Some(note) = results.note() {
+            dialogs.push(Dialog::from_diagnostic(&note));
+        }
+        let bad = states.iter().filter(|state| state.range.is_none()).count();
+        if let Some(first) = states.iter().position(|state| state.range.is_none()) {
+            dialogs.push(Dialog::not_finite(
+                bad,
+                states.len(),
+                first,
+                states[first].time,
+            ));
+        }
+        let global_range = states
+            .iter()
+            .filter_map(|state| state.range)
+            .reduce(|(min, max), (lo, hi)| (min.min(lo), max.max(hi)));
+        let bounds =
+            states
+                .iter()
+                .filter_map(|state| state.bounds)
+                .reduce(|(min, max), (lo, hi)| {
+                    (
+                        std::array::from_fn(|k| min[k].min(lo[k])),
+                        std::array::from_fn(|k| max[k].max(hi[k])),
+                    )
+                });
+        Ok(Viewer {
+            results,
+            states,
+            dialogs,
+            global_range,
+            bounds,
+            current: 0,
+            playing: false,
+            at_end: AtEnd::Stop,
+            range_mode: RangeMode::Global,
+            pending: 0.0,
+            camera: None,
+            fit_distance: 1.0,
+        })
     }
 
     /// The file's path, as [`open`](Self::open) got it.
     pub fn path(&self) -> &Path {
-        todo!("FS-113: the file's path")
+        self.results.path()
     }
 
     /// The number of states, n, at least 1.
     pub fn n_states(&self) -> usize {
-        todo!("FS-113: the number of states")
+        self.states.len()
     }
 
     /// The summary of each state, in the file's order: its time, its range, and its bounds.
     pub fn states(&self) -> &[StateSummary] {
-        todo!("FS-113: the states' summaries")
+        &self.states
     }
 
     /// The range (min, max) of the thinning in % over every state that can be drawn: the
     /// smallest min and the largest max of their ranges; `None` if no state can be drawn.
     pub fn global_range(&self) -> Option<(f32, f32)> {
-        todo!("FS-113: the range over the states")
+        self.global_range
     }
 
     /// The box (min, max) around every state that can be drawn, with the tools at their
     /// positions, in mm: the union of their [`bounds`](StateSummary::bounds), so that the
     /// scene stays in view through the animation; `None` if no state can be drawn.
     pub fn bounds(&self) -> Option<([f32; 3], [f32; 3])> {
-        todo!("FS-113: the box around the states")
+        self.bounds
     }
 
     /// What the user should know about the file, as [`open`](Self::open) lists it: the app
     /// shows these dialogs once the file has opened.
     pub fn dialogs(&self) -> &[Dialog] {
-        todo!("FS-113: the file's dialogs")
+        &self.dialogs
     }
 
     /// The meshes of the state at `index` for the renderer ([`scene::scene`](crate::scene::scene));
     /// `None` if there is no such state or it cannot be drawn.
     pub fn scene(&self, index: usize) -> Option<Scene> {
-        todo!("FS-113: the scene of state {index}")
+        self.states.get(index)?.range?;
+        Some(crate::scene::scene(&self.results.state(index)?))
     }
 
     /// The current state's index, within 0 to n − 1.
     pub fn current(&self) -> usize {
-        todo!("FS-113: the current state")
+        self.current
     }
 
     /// Makes the state at `index` current, or the last state if `index` is larger than n − 1,
     /// and pauses the animation: the state slider.
     pub fn set_current(&mut self, index: usize) {
-        todo!("FS-113: go to state {index}")
+        self.current = index.min(self.states.len() - 1);
+        self.pause();
     }
 
     /// Moves the current state by `delta` states, stopping at the first and the last state
@@ -201,34 +274,46 @@ impl Viewer {
     /// [`app::PREVIOUS`]: formsim_api::strings::app::PREVIOUS
     /// [`app::NEXT`]: formsim_api::strings::app::NEXT
     pub fn step(&mut self, delta: isize) {
-        todo!("FS-113: step {delta} states")
+        let last = self.states.len() - 1;
+        let magnitude = delta.unsigned_abs();
+        self.current = if delta < 0 {
+            self.current.saturating_sub(magnitude)
+        } else {
+            self.current.saturating_add(magnitude).min(last)
+        };
+        self.pause();
     }
 
     /// Whether the animation plays.
     pub fn is_playing(&self) -> bool {
-        todo!("FS-113: whether the animation plays")
+        self.playing
     }
 
     /// Starts the animation from the current state; at the last state, it starts again from
     /// state 0. The part of a state that the animation had advanced is reset, so the first
     /// step comes 1/[`PLAY_RATE`] s after this call.
     pub fn play(&mut self) {
-        todo!("FS-113: play")
+        if self.current == self.states.len() - 1 {
+            self.current = 0;
+        }
+        self.pending = 0.0;
+        self.playing = true;
     }
 
     /// Pauses the animation at the current state.
     pub fn pause(&mut self) {
-        todo!("FS-113: pause")
+        self.playing = false;
+        self.pending = 0.0;
     }
 
     /// What the animation does at the last state.
     pub fn at_end(&self) -> AtEnd {
-        todo!("FS-113: what the animation does at the end")
+        self.at_end
     }
 
     /// Sets what the animation does at the last state.
     pub fn set_at_end(&mut self, at_end: AtEnd) {
-        todo!("FS-113: at the end, {at_end:?}")
+        self.at_end = at_end;
     }
 
     /// Advances the animation by `dt` seconds, the time since the last frame: nothing if it
@@ -241,44 +326,67 @@ impl Viewer {
     /// - with [`AtEnd::Wrap`], it goes on from state 0 after the last state, so the current
     ///   state becomes (current + steps) mod n, however many steps.
     pub fn advance(&mut self, dt: f64) {
-        todo!("FS-113: advance by {dt} s")
+        if !self.playing || !(dt.is_finite() && dt > 0.0) {
+            return;
+        }
+        let n = self.states.len();
+        let advanced = self.pending + dt * PLAY_RATE;
+        let whole = advanced.floor();
+        self.pending = advanced - whole;
+        // The cast saturates for a time that is absurdly long.
+        let steps = whole as u128;
+        match self.at_end {
+            AtEnd::Stop => {
+                let target = (self.current as u128).saturating_add(steps);
+                self.current = target.min((n - 1) as u128) as usize;
+                if self.current == n - 1 {
+                    self.pause();
+                }
+            }
+            AtEnd::Wrap => {
+                self.current = ((self.current as u128 + steps) % n as u128) as usize;
+            }
+        }
     }
 
     /// Which range the fringe and the colour bar show.
     pub fn range_mode(&self) -> RangeMode {
-        todo!("FS-113: the range mode")
+        self.range_mode
     }
 
     /// Sets which range the fringe and the colour bar show.
     pub fn set_range_mode(&mut self, mode: RangeMode) {
-        todo!("FS-113: the range mode {mode:?}")
+        self.range_mode = mode;
     }
 
     /// The range (min, max) of the thinning in % that the fringe shows at the current state:
     /// with [`RangeMode::PerState`], the current state's range, `None` if it cannot be drawn;
     /// with [`RangeMode::Global`], [`global_range`](Self::global_range), at every state.
     pub fn range(&self) -> Option<(f32, f32)> {
-        todo!("FS-113: the fringe's range")
+        match self.range_mode {
+            RangeMode::PerState => self.states[self.current].range,
+            RangeMode::Global => self.global_range,
+        }
     }
 
     /// The colour bar of [`range`](Self::range) ([`ColourBar::new`]); `None` without a range.
     pub fn colour_bar(&self) -> Option<ColourBar> {
-        todo!("FS-113: the colour bar")
+        self.range().map(ColourBar::new)
     }
 
     /// The current state's label ([`text::state_label`]): `State 2 of 3`.
     pub fn state_label(&self) -> String {
-        todo!("FS-113: the current state's label")
+        text::state_label(self.current, self.states.len())
     }
 
     /// The current state's time ([`text::time_label`]): `t = 0.001 s`.
     pub fn time_label(&self) -> String {
-        todo!("FS-113: the current state's time")
+        text::time_label(self.states[self.current].time)
     }
 
     /// The camera, once [`fit`](Self::fit) has framed the scene; `None` before.
     pub fn camera(&self) -> Option<Camera> {
-        todo!("FS-113: the camera")
+        self.camera
     }
 
     /// Frames the scene in a view of `size` (width, height) pixels: the camera becomes
@@ -288,27 +396,52 @@ impl Viewer {
     /// `Camera::fit` would panic, on an aspect that is not a number > 0 or on the infinite
     /// bounds of an empty scene (FS-109's review).
     pub fn fit(&mut self, size: (u32, u32)) {
-        todo!("FS-113: fit the view of {size:?}")
+        if size.0 == 0 || size.1 == 0 {
+            return;
+        }
+        let Some((min, max)) = self.bounds else {
+            return;
+        };
+        let camera = Camera::fit(min, max, FIT_DIRECTION, size.0 as f32 / size.1 as f32);
+        self.fit_distance = camera.distance;
+        self.camera = Some(camera);
     }
 
     /// Orbits the camera by a mouse drag of (`dx`, `dy`) pixels, x to the right and y down:
     /// [`Camera::orbit`] with `d_yaw = −dx ·` [`ORBIT_RATE`] and `d_pitch = dy ·`
     /// [`ORBIT_RATE`], so that the scene turns with the mouse. Nothing without a camera.
     pub fn orbit(&mut self, dx: f32, dy: f32) {
-        todo!("FS-113: orbit by ({dx}, {dy}) pixels")
+        if let Some(camera) = &mut self.camera {
+            camera.orbit(-dx * ORBIT_RATE, dy * ORBIT_RATE);
+        }
     }
 
     /// Pans the camera by a mouse drag of (`dx`, `dy`) pixels in a view of `size` pixels, so
     /// that the scene at the camera's target moves with the mouse: [`Camera::pan`] with
     /// `−dx / height` and `dy / height`. Nothing without a camera, or if a side of `size` is 0.
     pub fn pan(&mut self, dx: f32, dy: f32, size: (u32, u32)) {
-        todo!("FS-113: pan by ({dx}, {dy}) pixels in {size:?}")
+        if size.0 == 0 || size.1 == 0 {
+            return;
+        }
+        if let Some(camera) = &mut self.camera {
+            let height = size.1 as f32;
+            camera.pan(-dx / height, dy / height);
+        }
     }
 
     /// Zooms the camera by `factor` ([`Camera::zoom`]: 2 halves the distance), then keeps the
     /// distance within the last fit's distance divided and multiplied by [`ZOOM_LIMIT`].
     /// Nothing without a camera, or if `factor` is not a finite number > 0.
     pub fn zoom(&mut self, factor: f32) {
-        todo!("FS-113: zoom by {factor}")
+        if !(factor.is_finite() && factor > 0.0) {
+            return;
+        }
+        if let Some(camera) = &mut self.camera {
+            camera.zoom(factor);
+            camera.distance = camera.distance.clamp(
+                self.fit_distance / ZOOM_LIMIT,
+                self.fit_distance * ZOOM_LIMIT,
+            );
+        }
     }
 }

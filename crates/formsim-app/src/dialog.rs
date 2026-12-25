@@ -30,7 +30,11 @@ impl Dialog {
     /// the field first if the diagnostic has one). The results file's diagnostics name the file
     /// in their cause.
     pub fn from_diagnostic(diagnostic: &Diagnostic) -> Dialog {
-        todo!("FS-113: the dialog of {diagnostic:?}")
+        Dialog {
+            id: diagnostic.id,
+            severity: diagnostic.severity,
+            message: diagnostic.to_string(),
+        }
     }
 
     /// The dialog of an error of the renderer: an error whose ID and message come from the
@@ -47,33 +51,40 @@ impl Dialog {
     ///
     /// The numbers are written as Rust writes integers.
     pub fn from_render_error(error: &RenderError) -> Dialog {
-        let _ = own_error;
-        let _ = (
-            app::RENDER_NO_ADAPTER,
-            app::RENDER_NO_DEVICE,
-            app::RENDER_INVALID_SIZE,
-        );
-        let _ = (
-            app::RENDER_TOO_LARGE,
-            app::RENDER_OUT_OF_MEMORY,
-            app::RENDER_READBACK,
-        );
-        todo!("FS-113: the dialog of {error:?}")
+        match error {
+            RenderError::NoAdapter => own_error(app::RENDER_NO_ADAPTER, &[]),
+            RenderError::NoDevice { reason } => {
+                own_error(app::RENDER_NO_DEVICE, &[("reason", reason)])
+            }
+            RenderError::InvalidSize {
+                width,
+                height,
+                limit,
+            } => own_error(
+                app::RENDER_INVALID_SIZE,
+                &[("width", width), ("height", height), ("limit", limit)],
+            ),
+            RenderError::TooLarge { bytes, limit } => {
+                own_error(app::RENDER_TOO_LARGE, &[("bytes", bytes), ("limit", limit)])
+            }
+            RenderError::OutOfMemory => own_error(app::RENDER_OUT_OF_MEMORY, &[]),
+            RenderError::Readback { reason } => {
+                own_error(app::RENDER_READBACK, &[("reason", reason)])
+            }
+        }
     }
 
     /// The graphics device was lost: an error, [`app::RENDER_DEVICE_LOST`] with wgpu's message
     /// as `reason`. egui cannot draw on a lost device, so the app shows this dialog in the
     /// system's message box and then closes (the owner's decision of 2026-12-25).
     pub fn device_lost(reason: &str) -> Dialog {
-        let _ = app::RENDER_DEVICE_LOST;
-        todo!("FS-113: the dialog of a lost device: {reason}")
+        own_error(app::RENDER_DEVICE_LOST, &[("reason", &reason)])
     }
 
     /// eframe could not open the window: an error, [`app::START_FAILED`] with the error's
     /// display as `error`. The app shows it in the system's message box.
     pub fn start_failed(error: &dyn fmt::Display) -> Dialog {
-        let _ = app::START_FAILED;
-        todo!("FS-113: the dialog of a window that did not open: {error}")
+        own_error(app::START_FAILED, &[("error", &error)])
     }
 
     /// States that are not drawn because a position or a value in them is not finite
@@ -83,52 +94,61 @@ impl Dialog {
     /// [`app::STATE_NOT_FINITE_ONE`] when `bad` is 1, and otherwise
     /// [`app::STATE_NOT_FINITE`], with `bad` too.
     pub fn not_finite(bad: usize, count: usize, first: usize, time: f64) -> Dialog {
-        let _ = (app::STATE_NOT_FINITE, app::STATE_NOT_FINITE_ONE, short);
-        todo!("FS-113: {bad} of {count} states not drawn, the first {first} at {time} s")
+        let number = first + 1;
+        let time = short(time);
+        if bad == 1 {
+            own_error(
+                app::STATE_NOT_FINITE_ONE,
+                &[("number", &number), ("count", &count), ("time", &time)],
+            )
+        } else {
+            own_error(
+                app::STATE_NOT_FINITE,
+                &[
+                    ("bad", &bad),
+                    ("count", &count),
+                    ("number", &number),
+                    ("time", &time),
+                ],
+            )
+        }
     }
 
     /// A results file that holds no states: an error, [`app::LOAD_NO_STATES`] with the file's
     /// path as `Path::display` writes it.
     pub fn no_states(file: &Path) -> Dialog {
-        let _ = app::LOAD_NO_STATES;
-        todo!(
-            "FS-113: the dialog of {}, which has no states",
-            file.display()
-        )
+        own_error(app::LOAD_NO_STATES, &[("file", &file.display())])
     }
 
     /// A results file whose blank has no nodes in a state, which the solver never writes but
     /// the reader accepts: an error, [`app::LOAD_NO_NODES`] with the file's path as
     /// `Path::display` writes it.
     pub fn no_nodes(file: &Path) -> Dialog {
-        let _ = app::LOAD_NO_NODES;
-        todo!(
-            "FS-113: the dialog of {}, whose blank has no nodes",
-            file.display()
-        )
+        own_error(app::LOAD_NO_NODES, &[("file", &file.display())])
     }
 
     /// The thread that opens a file could not start: an error, [`app::LOAD_THREAD`] with the
     /// file's path as `Path::display` writes it and the I/O error.
     pub fn thread_failed(file: &Path, error: &io::Error) -> Dialog {
-        let _ = app::LOAD_THREAD;
-        todo!(
-            "FS-113: the dialog of a thread that did not start for {}: {error}",
-            file.display()
+        own_error(
+            app::LOAD_THREAD,
+            &[("file", &file.display()), ("error", &error)],
         )
     }
 
     /// The dialog's title: [`app::DIALOG_ERROR`] for an error, [`app::DIALOG_WARNING`] for a
     /// warning.
     pub fn title(&self) -> String {
-        let _ = (app::DIALOG_ERROR, app::DIALOG_WARNING);
-        todo!("FS-113: the title of {self:?}")
+        let entry = match self.severity {
+            Severity::Error => app::DIALOG_ERROR,
+            Severity::Warning => app::DIALOG_WARNING,
+        };
+        text(entry, &[])
     }
 
     /// The line with the message ID: [`app::DIALOG_ID`] with the ID, `Message ID: api.results.cut`.
     pub fn id_line(&self) -> String {
-        let _ = app::DIALOG_ID;
-        todo!("FS-113: the ID line of {self:?}")
+        text(app::DIALOG_ID, &[("id", &self.id)])
     }
 }
 
@@ -136,8 +156,13 @@ impl Dialog {
 /// entry's ID and the message [`app::MESSAGE`] with the entry's text ([`text`]) and fix
 /// ([`fix`]), both filled in from `args`.
 fn own_error(entry: &'static Entry, args: &[Arg<'_>]) -> Dialog {
-    let _ = (text, fix, app::MESSAGE);
-    todo!("FS-113: the error {} with {} values", entry.id, args.len())
+    let cause = text(entry, args);
+    let fix = fix(entry, args);
+    Dialog {
+        id: entry.id,
+        severity: Severity::Error,
+        message: text(app::MESSAGE, &[("cause", &cause), ("fix", &fix)]),
+    }
 }
 
 #[cfg(test)]
@@ -149,7 +174,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "FS-113"]
     fn a_diagnostic_keeps_its_id_severity_and_display() {
         let missing = std::env::temp_dir()
             .join("formsim-app-unit")
@@ -165,7 +189,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-113"]
     fn each_render_error_has_its_own_entry_with_its_values() {
         let expected = |entry: &'static Entry, args: &[Arg<'_>]| Dialog {
             id: entry.id,
@@ -228,7 +251,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-113"]
     fn the_apps_own_errors_give_their_values() {
         let lost = Dialog::device_lost("the driver was reset");
         assert_eq!(lost.id, "app.render.device_lost");
@@ -313,7 +335,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-113"]
     fn a_warning_has_its_own_title() {
         let dialog = Dialog {
             id: "api.results.cut",

@@ -47,7 +47,6 @@ mod tests {
     use crate::viewer::{ColourBar, percent_label};
 
     #[test]
-    #[ignore = "FS-113"]
     fn every_entry_of_the_app_section_is_used() {
         // Everything the app renders without a results file: the labels, every dialog of its
         // own, the window's titles, and the colour bar's values. What a results file gives (the

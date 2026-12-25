@@ -29,7 +29,10 @@ pub fn fix(entry: &'static Entry, args: &[Arg<'_>]) -> String {
 /// `20.0` and 0.0 gives `0.0`. One way: format with `{:.3e}`, parse that back into an f64, and
 /// format the result with `{:?}`. NaN gives `NaN`, and the infinities `inf` and `-inf`.
 pub fn short(value: f64) -> String {
-    todo!("FS-113: {value} to 4 significant digits")
+    let rounded: f64 = format!("{value:.3e}")
+        .parse()
+        .expect("Rust reads back what it writes in scientific notation");
+    format!("{rounded:?}")
 }
 
 /// The window's title: [`app::WINDOW_TITLE`] without a file, and [`app::WINDOW_TITLE_FILE`]
@@ -37,29 +40,37 @@ pub fn short(value: f64) -> String {
 /// path: `forming.fsres – FormSim`. A path without a file name gives its whole path, as
 /// `Path::display` writes it.
 pub fn window_title(file: Option<&Path>) -> String {
-    let _ = (app::WINDOW_TITLE, app::WINDOW_TITLE_FILE);
-    todo!("FS-113: the window's title for {file:?}")
+    match file {
+        None => text(app::WINDOW_TITLE, &[]),
+        Some(file) => {
+            let name = file.file_name().map_or_else(
+                || file.display().to_string(),
+                |name| name.to_string_lossy().into_owned(),
+            );
+            text(app::WINDOW_TITLE_FILE, &[("file", &name)])
+        }
+    }
 }
 
 /// The note while a file opens: [`app::LOAD_OPENING`] with the file's whole path, as
 /// `Path::display` writes it.
 pub fn opening(file: &Path) -> String {
-    let _ = app::LOAD_OPENING;
-    todo!("FS-113: the note while {} opens", file.display())
+    text(app::LOAD_OPENING, &[("file", &file.display())])
 }
 
 /// The current state's label: [`app::STATE_LABEL`] with the state's number, counted from 1
 /// (`index + 1`), and the number of states: `State 1 of 21` for the state at index 0.
 pub fn state_label(index: usize, count: usize) -> String {
-    let _ = app::STATE_LABEL;
-    todo!("FS-113: the label of state {index} of {count}")
+    text(
+        app::STATE_LABEL,
+        &[("number", &(index + 1)), ("count", &count)],
+    )
 }
 
 /// The current state's time: [`app::STATE_TIME`] with the time in s as [`short`] writes it:
 /// `t = 0.0035 s`.
 pub fn time_label(time: f64) -> String {
-    let _ = app::STATE_TIME;
-    todo!("FS-113: the label of the time {time} s")
+    text(app::STATE_TIME, &[("time", &short(time))])
 }
 
 /// The texts of the window's menu and controls that hold no values, rendered once from the
@@ -100,12 +111,23 @@ pub struct Labels {
 
 impl Default for Labels {
     fn default() -> Labels {
-        let _ = (app::MENU_FILE, app::MENU_OPEN, app::FILE_DIALOG_RESULTS);
-        let _ = (app::VIEW_EMPTY, app::VIEW_NOT_DRAWN, app::VIEW_FIT);
-        let _ = (app::PLAY, app::PAUSE, app::PREVIOUS, app::NEXT, app::WRAP);
-        let _ = (app::RANGE_LABEL, app::RANGE_PER_STATE, app::RANGE_GLOBAL);
-        let _ = app::DIALOG_OK;
-        todo!("FS-113: the labels")
+        Labels {
+            menu_file: text(app::MENU_FILE, &[]),
+            menu_open: text(app::MENU_OPEN, &[]),
+            file_dialog_results: text(app::FILE_DIALOG_RESULTS, &[]),
+            view_empty: text(app::VIEW_EMPTY, &[]),
+            view_not_drawn: text(app::VIEW_NOT_DRAWN, &[]),
+            view_fit: text(app::VIEW_FIT, &[]),
+            play: text(app::PLAY, &[]),
+            pause: text(app::PAUSE, &[]),
+            previous: text(app::PREVIOUS, &[]),
+            next: text(app::NEXT, &[]),
+            wrap: text(app::WRAP, &[]),
+            range: text(app::RANGE_LABEL, &[]),
+            range_per_state: text(app::RANGE_PER_STATE, &[]),
+            range_global: text(app::RANGE_GLOBAL, &[]),
+            dialog_ok: text(app::DIALOG_OK, &[]),
+        }
     }
 }
 
@@ -143,7 +165,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "FS-113"]
     fn numbers_have_4_significant_digits_in_their_shortest_form() {
         for (value, text) in [
             (0.0035, "0.0035"),
@@ -165,7 +186,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-113"]
     fn the_window_title_names_the_file_without_its_folder() {
         assert_eq!(window_title(None), "FormSim");
         let file = PathBuf::from("projects")
@@ -177,7 +197,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-113"]
     fn the_state_is_counted_from_1_and_its_time_has_4_digits() {
         assert_eq!(state_label(0, 21), "State 1 of 21");
         assert_eq!(state_label(20, 21), "State 21 of 21");
@@ -186,7 +205,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-113"]
     fn the_labels_are_the_entries_of_the_app_section() {
         let labels = Labels::default();
         assert_eq!(labels.menu_file, app::MENU_FILE.text);
