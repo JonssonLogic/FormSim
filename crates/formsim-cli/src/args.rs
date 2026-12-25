@@ -106,7 +106,7 @@ where
         project: run
             .get_one::<PathBuf>("project")
             .cloned()
-            .unwrap_or_default(),
+            .expect("clap requires <PROJECT>"),
         threads: run.get_one::<NonZeroUsize>("threads").copied(),
         quiet: run.get_flag("quiet"),
     }))

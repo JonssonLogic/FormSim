@@ -19,8 +19,7 @@ pub(crate) const LOG_FILE: &str = "log.txt";
 /// ([`crate::SUCCESS`], [`crate::RUN_FAILED`] or [`crate::NOT_STARTED`]):
 ///
 /// 1. `Project::open(&args.project)`. On its error: the error's lines
-///    ([`diagnostic_lines`]) on stderr, also with `--quiet`;
-///    status 2.
+///    ([`diagnostic_lines`]) on stderr, also with `--quiet`; status 2.
 /// 2. `project.prepare_run(&options)`, with `RunOptions::with_threads(n)` for `--threads n`,
 ///    or `RunOptions::default()` without it (as many threads as the machine runs at once). On
 ///    its errors: the lines of each error on stderr, in the facade's order, also with
@@ -37,11 +36,10 @@ pub(crate) const LOG_FILE: &str = "log.txt";
 /// 6. `prepared.run(progress)` inside `tracing::dispatcher::with_default` with
 ///    [`log_dispatch`] of the log file, so that the run's log goes into `log.txt`. The progress
 ///    callback runs on a thread of the run's pool. Unless `--quiet`, it writes on stderr the
-///    line, if any, that [`output::ProgressLines`] gives for
-///    each report (`progress.time` of `progress.end_time`). One `ProgressLines` serves the
-///    whole run: it is made before `prepared.run` and moved into the callback, since a new
-///    one per report would make every report a line. The callback always returns
-///    `Control::Continue`.
+///    line, if any, that [`output::ProgressLines`] gives for each report (`progress.time` of
+///    `progress.end_time`). One `ProgressLines` serves the whole run: it is made before
+///    `prepared.run` and borrowed by the callback, since a new one per report would make every
+///    report a line. The callback always returns `Control::Continue`.
 /// 7. The run's diagnostics after the project's warnings (`run.diagnostics()` from the index
 ///    of step 5), in their order: the run's own warnings and its failure, each with its lines
 ///    on stderr. With `--quiet`, only those that are errors.
