@@ -91,7 +91,6 @@ fn rust_files(folder: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn the_sources_keep_nothing_of_the_scaffold() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let files = rust_files(&src);

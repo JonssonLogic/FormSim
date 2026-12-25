@@ -16,7 +16,6 @@ use formsim_api::{Diagnostic, Location, Severity};
 /// The text of `entry` with `args` filled in ([`Entry::render`]). Every text the command line
 /// prints goes through this function or [`fix`], so that the unit tests can check that every
 /// entry of the CLI section is used.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn text(entry: &'static Entry, args: &[Arg<'_>]) -> String {
     record(entry.id);
     entry.render(args)
@@ -24,7 +23,6 @@ pub(crate) fn text(entry: &'static Entry, args: &[Arg<'_>]) -> String {
 
 /// The fix of `entry` with `args` filled in ([`Entry::render_fix`]); the empty string for an
 /// entry without a fix, which the CLI's errors never are. Records the ID as [`text`] does.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn fix(entry: &'static Entry, args: &[Arg<'_>]) -> String {
     record(entry.id);
     entry.render_fix(args).unwrap_or_default()
@@ -38,9 +36,16 @@ pub(crate) fn fix(entry: &'static Entry, args: &[Arg<'_>]) -> String {
 ///
 /// For example, `"Punch\u{1b}[31m\nX"` becomes `Punch\u{1b}[31m\nX`, written with a
 /// backslash where the control characters were.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn escape_controls(line: &str) -> String {
-    todo!("FS-108: escape the control characters of {line:?}")
+    let mut out = String::with_capacity(line.len());
+    for c in line.chars() {
+        if c.is_control() {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// A number for a progress or summary line: `value` rounded to 4 significant digits, then
@@ -49,33 +54,37 @@ pub(crate) fn escape_controls(line: &str) -> String {
 /// `1.752e-5` or `1.753e-5` (the nearest f64 decides), 20.0 gives `20.0` and 0.0 gives
 /// `0.0`. One way: format with `{:.3e}`, parse that back into an f64, and format the result
 /// with `{:?}`. NaN gives `NaN`, and the infinities `inf` and `-inf`.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn short(value: f64) -> String {
-    todo!("FS-108: {value} to 4 significant digits")
+    // `{:.3e}` always gives a text that parses back, NaN and the infinities too.
+    let rounded: f64 = format!("{value:.3e}").parse().unwrap_or(value);
+    format!("{rounded:?}")
 }
 
 /// The lines that show `diagnostic`: [`lines`] of its severity, its ID, its display
 /// (`{field}: {cause}. Fix: {fix}`, or `{cause}. Fix: {fix}` without a field) and its location.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn diagnostic_lines(diagnostic: &Diagnostic) -> Vec<String> {
-    todo!("FS-108: the lines of {diagnostic:?}")
+    lines(
+        diagnostic.severity,
+        diagnostic.id,
+        &diagnostic.to_string(),
+        &diagnostic.location,
+    )
 }
 
 /// The lines of an error of the command line's own, from `entry`, which has a fix: [`lines`]
 /// of an error with the entry's ID, the message [`cli::MESSAGE`] (`{cause}. Fix: {fix}`) with
 /// the entry's text and fix filled in from `args`, and a location that has only `file`.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn error_lines(
     entry: &'static Entry,
     args: &[Arg<'_>],
     file: Option<&Path>,
 ) -> Vec<String> {
-    let _ = (fix, cli::MESSAGE);
-    todo!(
-        "FS-108: the lines of {} with {} values in {file:?}",
-        entry.id,
-        args.len()
-    )
+    let cause = text(entry, args);
+    let fix_text = fix(entry, args);
+    let message = text(cli::MESSAGE, &[("cause", &cause), ("fix", &fix_text)]);
+    let mut location = Location::default();
+    location.file = file.map(Path::to_path_buf);
+    lines(Severity::Error, entry.id, &message, &location)
 }
 
 /// The lines that show a message of `severity` with the message ID `id` and the text
@@ -95,39 +104,66 @@ pub(crate) fn error_lines(
 /// The file is written with `Path::display`. The rest of the location (the field, the tool,
 /// the step, the time, the element and the node) is not shown here: the field is in the
 /// diagnostic's display, and the step, the time, the element and the node are in its cause.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn lines(
     severity: Severity,
     id: &str,
     message: &str,
     location: &Location,
 ) -> Vec<String> {
-    let _ = (text, cli::ERROR, cli::WARNING, cli::IN_FILE);
-    let _ = (cli::IN_FILE_LINE, cli::IN_FILE_LINE_COLUMN);
-    todo!("FS-108: the lines of {severity:?} {id}: {message} at {location:?}")
+    let head = match severity {
+        Severity::Error => cli::ERROR,
+        Severity::Warning => cli::WARNING,
+    };
+    let mut out = vec![escape_controls(&text(
+        head,
+        &[("id", &id), ("message", &message)],
+    ))];
+    if let Some(file) = &location.file {
+        let file = escape_controls(&file.display().to_string());
+        let place = match (location.line, location.column) {
+            (Some(line), Some(column)) => text(
+                cli::IN_FILE_LINE_COLUMN,
+                &[("file", &file), ("line", &line), ("column", &column)],
+            ),
+            (Some(line), None) => text(cli::IN_FILE_LINE, &[("file", &file), ("line", &line)]),
+            (None, _) => text(cli::IN_FILE, &[("file", &file)]),
+        };
+        out.push(format!("  {place}"));
+    }
+    out
 }
 
 /// The whole percentage of `end_time` that `time` has reached: ⌊100 · time / end_time⌋, kept
 /// within 0 to 100, so that a time past the end time gives 100. A quotient that is not a
 /// number gives 0.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn percent(time: f64, end_time: f64) -> u64 {
-    todo!("FS-108: the percentage of {time} s of {end_time} s")
+    let quotient = 100.0 * time / end_time;
+    if quotient.is_nan() {
+        0
+    } else {
+        // Clamped to 0 to 100 first, so the floor is in range.
+        quotient.clamp(0.0, 100.0).floor() as u64
+    }
 }
 
 /// The progress line at `time` of `end_time`, both in s: [`cli::PROGRESS`] with the time and
 /// the end time as [`short`] writes them, and [`percent`]: `t = 0.0055 s of 0.011 s (50 %)`.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn progress_line(time: f64, end_time: f64) -> String {
-    let _ = cli::PROGRESS;
-    todo!("FS-108: the progress line at {time} s of {end_time} s")
+    let (time, end_time_text, now) = (short(time), short(end_time), percent(time, end_time));
+    text(
+        cli::PROGRESS,
+        &[
+            ("time", &time),
+            ("end_time", &end_time_text),
+            ("percent", &now),
+        ],
+    )
 }
 
 /// Which progress reports become lines: the first report, and then each report whose
 /// [`percent`] is greater than that of the last line. A run's progress then gives at most
 /// 101 lines, from 0 % to 100 %, however often the solver reports.
 #[derive(Debug, Default)]
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) struct ProgressLines {
     /// The percentage of the last line, or `None` before the first.
     last: Option<u64>,
@@ -136,12 +172,13 @@ pub(crate) struct ProgressLines {
 impl ProgressLines {
     /// The [`progress_line`] for the report at `time` of `end_time`, if it is the first report
     /// or its percentage is greater than the last line's; otherwise `None`.
-    #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
     pub(crate) fn line(&mut self, time: f64, end_time: f64) -> Option<String> {
-        todo!(
-            "FS-108: the line at {time} s of {end_time} s after {:?}",
-            self.last
-        )
+        let now = percent(time, end_time);
+        if self.last.is_some_and(|last| now <= last) {
+            return None;
+        }
+        self.last = Some(now);
+        Some(progress_line(time, end_time))
     }
 }
 
@@ -151,27 +188,33 @@ impl ProgressLines {
 /// `Summary::largest_balance_error` gives it. For example, `completed_line(840, 0.00035, 21,
 /// 2.85e-4)` gives `completed: 840 steps to t = 0.00035 s, 21 states, largest energy balance
 /// error 0.0285 %`.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn completed_line(
     steps: u64,
     time: f64,
     states: u64,
     largest_balance_error: f64,
 ) -> String {
-    let _ = cli::COMPLETED;
-    todo!(
-        "FS-108: the line of a run of {steps} steps to {time} s, {states} states, \
-         {largest_balance_error}"
+    let (time, balance) = (short(time), short(100.0 * largest_balance_error));
+    text(
+        cli::COMPLETED,
+        &[
+            ("steps", &steps),
+            ("time", &time),
+            ("states", &states),
+            ("balance", &balance),
+        ],
     )
 }
 
 /// The line after a cancelled run: [`cli::CANCELLED`] with the steps, the time in s as
 /// [`short`] writes it, and the states. The command line never cancels a run in M1 (it has
 /// no Ctrl-C handling), so only a unit test shows this line.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn cancelled_line(steps: u64, time: f64, states: u64) -> String {
-    let _ = cli::CANCELLED;
-    todo!("FS-108: the line of a run cancelled after {steps} steps at {time} s, {states} states")
+    let time = short(time);
+    text(
+        cli::CANCELLED,
+        &[("steps", &steps), ("time", &time), ("states", &states)],
+    )
 }
 
 // The IDs rendered since the last `take_used`, for the test that every entry of the CLI section
@@ -182,7 +225,6 @@ static USED: std::sync::Mutex<std::collections::BTreeSet<&'static str>> =
     std::sync::Mutex::new(std::collections::BTreeSet::new());
 
 /// Notes that the entry `id` was rendered: in unit tests only.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 fn record(id: &'static str) {
     #[cfg(test)]
     USED.lock()
@@ -212,7 +254,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "FS-108"]
     fn control_characters_are_escaped_and_everything_else_is_kept() {
         assert_eq!(
             escape_controls("Punch\u{1b}[31m\nX"),
@@ -238,7 +279,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn numbers_have_4_significant_digits_in_their_shortest_form() {
         for (value, text) in [
             (0.0055, "0.0055"),
@@ -262,7 +302,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn the_percentage_is_rounded_down_and_kept_within_0_to_100() {
         // Values that floating point holds exactly, so that the floor is unambiguous.
         assert_eq!(percent(0.0, 1.0), 0);
@@ -277,7 +316,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn a_progress_line_gives_the_time_the_end_time_and_the_percentage() {
         assert_eq!(progress_line(0.375, 1.0), "t = 0.375 s of 1.0 s (37 %)");
         assert_eq!(progress_line(0.0, 0.011), "t = 0.0 s of 0.011 s (0 %)");
@@ -288,7 +326,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn progress_becomes_a_line_at_the_first_report_and_at_each_new_percentage() {
         let mut lines = ProgressLines::default();
         let shown: Vec<Option<String>> = [0.0, 0.5, 1.0, 1.5, 2.0, 2.0, 50.0, 99.5, 100.0, 100.0]
@@ -320,7 +357,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn a_message_shows_its_severity_and_id_and_then_its_file_line_and_column() {
         let message = "the cause. Fix: the fix";
         let mut location = Location::default();
@@ -385,7 +421,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn both_lines_of_a_message_have_their_control_characters_escaped() {
         let mut location = Location::default();
         location.file = Some(PathBuf::from("tools").join("die\u{1b}[2J.stl"));
@@ -409,7 +444,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn a_diagnostic_shows_its_display_and_where_it_is() {
         let folder = std::env::temp_dir()
             .join("formsim-cli-unit")
@@ -450,7 +484,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn an_error_of_the_command_line_has_its_cause_fix_and_file() {
         let file = PathBuf::from("runs")
             .join("20261225T101530Z")
@@ -472,7 +505,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn the_line_after_a_run_gives_its_figures() {
         assert_eq!(
             completed_line(840, 0.5 / 2000.0 + 0.0001, 21, 2.85e-4),

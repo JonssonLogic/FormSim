@@ -9,7 +9,6 @@ use formsim_api::strings::cli;
 
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) enum Command {
     /// `formsim run`: run a project.
     Run(RunArgs),
@@ -17,7 +16,6 @@ pub(crate) enum Command {
 
 /// The arguments of `formsim run`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) struct RunArgs {
     /// The project folder or the project file, as given.
     pub(crate) project: PathBuf,
@@ -54,21 +52,38 @@ pub(crate) struct RunArgs {
 /// clap adds `--help` and `-h` to both commands, `--version` and `-V` to `formsim`, and the
 /// subcommand `help`. Their descriptions, the usage line, the help's headings and clap's parse
 /// errors are clap's own texts, which stay English in M1 (FS-108's exemption from R-UX-04).
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn command() -> clap::Command {
-    let _ = (
-        crate::output::text,
-        cli::ABOUT,
-        cli::RUN_ABOUT,
-        cli::ARG_PROJECT,
-    );
-    let _ = (
-        cli::VALUE_PROJECT,
-        cli::ARG_THREADS,
-        cli::VALUE_THREADS,
-        cli::ARG_QUIET,
-    );
-    todo!("FS-108: the command line's grammar")
+    use crate::output::text;
+
+    let run = clap::Command::new("run")
+        .about(text(cli::RUN_ABOUT, &[]))
+        .arg(
+            clap::Arg::new("project")
+                .value_name(text(cli::VALUE_PROJECT, &[]))
+                .help(text(cli::ARG_PROJECT, &[]))
+                .required(true)
+                .value_parser(clap::value_parser!(PathBuf)),
+        )
+        .arg(
+            clap::Arg::new("threads")
+                .long("threads")
+                .value_name(text(cli::VALUE_THREADS, &[]))
+                .help(text(cli::ARG_THREADS, &[]))
+                .value_parser(clap::value_parser!(NonZeroUsize)),
+        )
+        .arg(
+            clap::Arg::new("quiet")
+                .long("quiet")
+                .help(text(cli::ARG_QUIET, &[]))
+                .action(clap::ArgAction::SetTrue),
+        );
+    clap::Command::new("formsim")
+        .bin_name("formsim")
+        .version(env!("CARGO_PKG_VERSION"))
+        .about(text(cli::ABOUT, &[]))
+        .subcommand_required(true)
+        .arg_required_else_help(true)
+        .subcommand(run)
 }
 
 /// Parses `args`, the program's name first, as [`command`] defines them: [`Command::Run`] with
@@ -78,14 +93,23 @@ pub(crate) fn command() -> clap::Command {
 ///
 /// clap stops at `--version` or `-V`: `formsim --version extra`, `formsim -V --version` and
 /// `formsim --version` followed by an argument that is not valid Unicode print the version.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn parse<I, T>(args: I) -> Result<Command, clap::Error>
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
-    let _ = args.into_iter().count();
-    todo!("FS-108: parse the command line")
+    let matches = command().try_get_matches_from(args)?;
+    let Some(("run", run)) = matches.subcommand() else {
+        unreachable!("clap requires a subcommand, and run is the only one");
+    };
+    Ok(Command::Run(RunArgs {
+        project: run
+            .get_one::<PathBuf>("project")
+            .cloned()
+            .expect("clap requires <PROJECT>"),
+        threads: run.get_one::<NonZeroUsize>("threads").copied(),
+        quiet: run.get_flag("quiet"),
+    }))
 }
 
 #[cfg(test)]
@@ -107,7 +131,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn run_takes_a_project_and_its_options_in_any_order() {
         let parsed = |args: &[&str]| parse(args.iter().copied()).expect("a valid command line");
         assert_eq!(
@@ -148,7 +171,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn a_project_path_that_is_not_valid_unicode_is_kept_as_it_is() {
         let project = non_unicode_argument();
         let args = [
@@ -167,7 +189,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn usage_errors_have_exit_code_2_and_go_to_stderr() {
         for args in [
             &["formsim"][..],
@@ -191,7 +212,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn help_and_version_have_exit_code_0_and_go_to_stdout() {
         for (args, kind) in [
             (
@@ -230,7 +250,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn the_help_shows_the_descriptions_of_the_string_table() {
         let mut command = command();
         let help = words(&command.render_long_help().to_string());

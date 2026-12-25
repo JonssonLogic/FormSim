@@ -58,7 +58,6 @@ fn run_started(folder: &Path, threads: usize, end_time: f64) -> String {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn a_run_of_a_project_file_writes_its_results_and_log_and_prints_its_folder() {
     let file = fixture("run-project-file");
     let project_folder = file.parent().expect("the project folder").to_path_buf();
@@ -119,7 +118,6 @@ fn a_run_of_a_project_file_writes_its_results_and_log_and_prints_its_folder() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn the_run_folder_is_named_before_the_run_starts() {
     // stdout and stderr in one file: the run folder's line comes before the progress line at
     // t = 0, which the run reports as it starts, and before the summary.
@@ -152,7 +150,6 @@ fn the_run_folder_is_named_before_the_run_starts() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn a_run_of_a_project_folder_makes_a_new_run_folder_each_time() {
     let file = fixture("run-project-folder");
     let project_folder = file.parent().expect("the project folder").to_path_buf();
@@ -169,7 +166,6 @@ fn a_run_of_a_project_folder_makes_a_new_run_folder_each_time() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn the_threads_option_sets_the_size_of_the_runs_pool() {
     let file = fixture("run-threads");
     let project_folder = file.parent().expect("the project folder").to_path_buf();
@@ -197,7 +193,6 @@ fn the_threads_option_sets_the_size_of_the_runs_pool() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn threads_that_are_not_a_number_above_0_are_usage_errors() {
     let file = fixture("run-threads-invalid");
     let project_folder = file.parent().expect("the project folder").to_path_buf();
@@ -225,7 +220,6 @@ fn threads_that_are_not_a_number_above_0_are_usage_errors() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn progress_lines_give_the_time_and_the_percentage_of_the_end_time() {
     // 0.01 s, about 24 000 steps: the facade reports at t = 0, about once per 10⁵ element steps
     // (6250 steps of the fixture's 16 elements) and at the last step.
@@ -277,7 +271,6 @@ fn progress_lines_give_the_time_and_the_percentage_of_the_end_time() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn quiet_prints_no_progress_no_warnings_and_no_summary() {
     // A hardening table that ends at ε̄p = 1e-4: the run goes past it and warns, once.
     let file = fixture_with("run-quiet", |json| {
@@ -309,7 +302,6 @@ fn quiet_prints_no_progress_no_warnings_and_no_summary() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn quiet_still_prints_the_errors() {
     let folder = common::project_folder("run-quiet-error");
     let missing = folder.join("no-project-here");

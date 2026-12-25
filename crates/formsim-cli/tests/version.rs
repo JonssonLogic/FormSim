@@ -61,13 +61,11 @@ fn short_flag_prints_version() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn no_arguments_is_a_usage_error() {
     assert_usage_error::<&str>(&[]);
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn help_prints_the_help_and_other_arguments_are_usage_errors() {
     for flag in ["--help", "-h"] {
         let out = run(&[flag]);
@@ -94,7 +92,6 @@ fn help_prints_the_help_and_other_arguments_are_usage_errors() {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn the_version_flag_ends_the_parsing() {
     assert_version(&["--version", "extra"]);
     assert_version(&["-V", "--version"]);
@@ -115,7 +112,6 @@ fn non_unicode_argument() -> OsString {
 }
 
 #[test]
-#[ignore = "FS-108"]
 fn a_non_unicode_argument_is_a_usage_error_unless_the_version_comes_first() {
     assert_usage_error(&[non_unicode_argument()]);
     assert_version(&[OsString::from("--version"), non_unicode_argument()]);

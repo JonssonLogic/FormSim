@@ -7,19 +7,19 @@ use std::io::Write;
 use std::path::Path;
 
 use formsim_api::strings::cli;
+use formsim_api::{Control, Outcome, Project, RunOptions};
 
 use crate::args::RunArgs;
+use crate::output::{self, ProgressLines, diagnostic_lines};
 
 /// The name of the log file in the run folder (ARCHITECTURE.md, "The project folder").
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) const LOG_FILE: &str = "log.txt";
 
 /// Runs the project of `args`, writing to `stdout` and `stderr`, and returns the exit status
 /// ([`crate::SUCCESS`], [`crate::RUN_FAILED`] or [`crate::NOT_STARTED`]):
 ///
 /// 1. `Project::open(&args.project)`. On its error: the error's lines
-///    ([`diagnostic_lines`](crate::output::diagnostic_lines)) on stderr, also with `--quiet`;
-///    status 2.
+///    ([`diagnostic_lines`]) on stderr, also with `--quiet`; status 2.
 /// 2. `project.prepare_run(&options)`, with `RunOptions::with_threads(n)` for `--threads n`,
 ///    or `RunOptions::default()` without it (as many threads as the machine runs at once). On
 ///    its errors: the lines of each error on stderr, in the facade's order, also with
@@ -36,11 +36,10 @@ pub(crate) const LOG_FILE: &str = "log.txt";
 /// 6. `prepared.run(progress)` inside `tracing::dispatcher::with_default` with
 ///    [`log_dispatch`] of the log file, so that the run's log goes into `log.txt`. The progress
 ///    callback runs on a thread of the run's pool. Unless `--quiet`, it writes on stderr the
-///    line, if any, that [`output::ProgressLines`](crate::output::ProgressLines) gives for
-///    each report (`progress.time` of `progress.end_time`). One `ProgressLines` serves the
-///    whole run: it is made before `prepared.run` and moved into the callback, since a new
-///    one per report would make every report a line. The callback always returns
-///    `Control::Continue`.
+///    line, if any, that [`output::ProgressLines`] gives for each report (`progress.time` of
+///    `progress.end_time`). One `ProgressLines` serves the whole run: it is made before
+///    `prepared.run` and borrowed by the callback, since a new one per report would make every
+///    report a line. The callback always returns `Control::Continue`.
 /// 7. The run's diagnostics after the project's warnings (`run.diagnostics()` from the index
 ///    of step 5), in their order: the run's own warnings and its failure, each with its lines
 ///    on stderr. With `--quiet`, only those that are errors.
@@ -57,25 +56,111 @@ pub(crate) const LOG_FILE: &str = "log.txt";
 /// global pool is never configured: the facade runs the forming in a pool of its own
 /// (ARCHITECTURE.md, "Threads and determinism"). Nothing here ends the process: the facade
 /// finishes the results file before `run` returns (ADR-0010).
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn run(
     args: &RunArgs,
     stdout: &mut (dyn Write + Send),
     stderr: &mut (dyn Write + Send),
 ) -> u8 {
-    let _ = (create_log, stdout, stderr);
-    let _ = (crate::SUCCESS, crate::RUN_FAILED, crate::NOT_STARTED);
-    todo!("FS-108: run {}", args.project.display())
+    let quiet = args.quiet;
+    let project = match Project::open(&args.project) {
+        Ok(project) => project,
+        Err(diagnostic) => {
+            write_lines(stderr, &diagnostic_lines(&diagnostic));
+            return crate::NOT_STARTED;
+        }
+    };
+    let options = args.threads.map_or_else(RunOptions::default, |threads| {
+        RunOptions::with_threads(threads.get())
+    });
+    let prepared = match project.prepare_run(&options) {
+        Ok(prepared) => prepared,
+        Err(diagnostics) => {
+            for diagnostic in &diagnostics {
+                write_lines(stderr, &diagnostic_lines(diagnostic));
+            }
+            return crate::NOT_STARTED;
+        }
+    };
+    let log = match create_log(prepared.folder()) {
+        Ok(log) => log,
+        Err(lines) => {
+            write_lines(stderr, &lines);
+            return crate::NOT_STARTED;
+        }
+    };
+    // stdout holds the folder's path and nothing else, so that a script can read it.
+    let _ = writeln!(stdout, "{}", prepared.folder().display());
+    let _ = stdout.flush();
+    if !quiet {
+        for warning in prepared.warnings() {
+            write_lines(stderr, &diagnostic_lines(warning));
+        }
+    }
+    let warnings = prepared.warnings().len();
+
+    // One ProgressLines for the whole run, so that it prints each new percentage once.
+    let mut progress_lines = ProgressLines::default();
+    let dispatch = log_dispatch(log);
+    let run = tracing::dispatcher::with_default(&dispatch, || {
+        prepared.run(|progress| {
+            if !quiet && let Some(line) = progress_lines.line(progress.time, progress.end_time) {
+                let _ = writeln!(stderr, "{line}");
+            }
+            Control::Continue
+        })
+    });
+
+    // The run's own warnings and its failure; with --quiet, only the errors.
+    for diagnostic in run.diagnostics().iter().skip(warnings) {
+        if !quiet || diagnostic.is_error() {
+            write_lines(stderr, &diagnostic_lines(diagnostic));
+        }
+    }
+    let status = match run.outcome() {
+        Outcome::Completed => crate::SUCCESS,
+        Outcome::Cancelled | Outcome::Failed => crate::RUN_FAILED,
+    };
+    if !quiet {
+        match (run.outcome(), run.summary()) {
+            (Outcome::Completed, Some(summary)) => {
+                let line = output::completed_line(
+                    summary.steps,
+                    summary.time,
+                    summary.states,
+                    summary.largest_balance_error,
+                );
+                let _ = writeln!(stderr, "{line}");
+            }
+            (Outcome::Cancelled, Some(summary)) => {
+                let line = output::cancelled_line(summary.steps, summary.time, summary.states);
+                let _ = writeln!(stderr, "{line}");
+            }
+            _ => {}
+        }
+    }
+    status
+}
+
+/// Writes each of `lines` on its own line of `out`; errors in writing are ignored.
+fn write_lines(out: &mut (dyn Write + Send), lines: &[String]) {
+    for line in lines {
+        let _ = writeln!(out, "{line}");
+    }
 }
 
 /// Creates [`LOG_FILE`], empty, in the run folder `folder`. If it cannot: the lines of the
 /// error [`cli::LOG_CREATE`] ([`error_lines`](crate::output::error_lines)), with the log
 /// file's path (`Path::display`) as `file`, the I/O error as `error`, and the log file as the
 /// location.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn create_log(folder: &Path) -> Result<File, Vec<String>> {
-    let _ = cli::LOG_CREATE;
-    todo!("FS-108: create the log file in {}", folder.display())
+    let path = folder.join(LOG_FILE);
+    File::create(&path).map_err(|error| {
+        output::error_lines(
+            cli::LOG_CREATE,
+            &[("file", &path.display()), ("error", &error)],
+            Some(&path),
+        )
+    })
 }
 
 /// The log dispatcher that writes the run's log into `file`: tracing-subscriber's `fmt`
@@ -84,10 +169,13 @@ pub(crate) fn create_log(folder: &Path) -> Result<File, Vec<String>> {
 /// (`with_target(false)`), at its default level, INFO, made into a `tracing::Dispatch`. Each
 /// event is one line with the UTC time, the level and the message, such as
 /// `2026-12-25T10:15:30.123456Z  INFO run started in …`; a DEBUG or TRACE event writes nothing.
-#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-108"))]
 pub(crate) fn log_dispatch(file: File) -> tracing::Dispatch {
-    let _ = tracing_subscriber::fmt;
-    todo!("FS-108: the log dispatcher of {file:?}")
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(std::sync::Mutex::new(file))
+        .with_ansi(false)
+        .with_target(false)
+        .finish();
+    tracing::Dispatch::new(subscriber)
 }
 
 #[cfg(test)]
@@ -108,7 +196,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn the_log_has_one_line_per_event_without_colours_from_info_on() {
         let folder = test_folder("log-dispatch");
         let path = folder.join(LOG_FILE);
@@ -143,7 +230,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn the_log_is_created_empty_in_the_run_folder() {
         let folder = test_folder("create-log");
         let file = create_log(&folder).expect("the log can be created");
@@ -153,7 +239,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn a_log_that_cannot_be_created_gives_the_error_with_its_cause_and_fix() {
         let parent = test_folder("create-log-error");
         let folder = parent.join("no-such-folder");
@@ -176,7 +261,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-108"]
     fn a_project_that_does_not_exist_is_refused_with_status_2() {
         let folder = test_folder("missing-project");
         let project = folder.join("no-such-project");

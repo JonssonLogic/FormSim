@@ -60,7 +60,6 @@ const INVERTING: &str = r#"{
 }"#;
 
 #[test]
-#[ignore = "FS-108"]
 fn a_solver_failure_exits_with_status_1_and_leaves_the_results_readable() {
     let folder = project_folder("failure-inverted-element");
     // A 2 mm cube turned 45° about z, whose face towards the centre node (5, 5, 0) lies
