@@ -4,7 +4,7 @@ title: 'App v0: a results viewer with the thinning fringe and animation'
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-25T09:29:42Z'
+updated_date: '2026-12-25T11:42:48Z'
 labels:
   - tier-b
   - lane-results
@@ -86,4 +86,6 @@ The first version of `formsim-app`, the eframe desktop app, as a results viewer:
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-109 (#29, merged as fd0e5c1) and its review: queue.write_buffer allocates a staging buffer, and in wgpu-core 30.0.2 a failure there loses the device. So an OutOfMemory from set_shell or set_tools keeps the old scene, but the shared device no longer draws. Install Device::set_device_lost_callback, recreate the device and the renderer when it fires, and tell the user; the doc comments of set_shell and set_tools should mention it. Open for the owner: whether RenderError::NoAdapter and OutOfMemory keep wgpu's cause in a reason field, as NoDevice and Readback do (a change to formsim-render's public type; today the cause is dropped).
 
 2026-12-25 · Opus 5.5 (orchestrator) · From FS-111 (#36, merged as 8505258; ADR-0011 accepted): the app renders the entries of its own string-table section with Entry::render and Entry::render_fix and shows them with their id; Diagnostic's constructors stay inside formsim-api (ADR-0011); its own tests record the IDs it uses and check that every entry of its section is used. The progress callback must be Send and runs on a pool thread: pass progress to the UI through a channel. Results::open and nodal_thinning_percent give the fringe's values; Results::note() warns about an unfinished or damaged file.
+
+2026-12-25 · Opus 5.5 (orchestrator) · Owner decision on the open point above: no change in M1. RenderError::NoAdapter and OutOfMemory get no reason field, so formsim-render's public type stays as FS-109 made it; the app's dialogs give each variant's own cause and fix.
 <!-- SECTION:NOTES:END -->
