@@ -1,11 +1,11 @@
 ---
 id: FS-113
 title: 'App v0: a results viewer with the thinning fringe and animation'
-status: In Progress
+status: Review
 assignee:
   - '@implementer-b'
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-25T20:18:59Z'
+updated_date: '2026-12-25T20:43:26Z'
 labels:
   - tier-b
   - lane-results
@@ -213,4 +213,6 @@ impl eframe::App for App { fn logic(&mut self, ctx: &egui::Context, frame: &mut 
 2026-12-25 · Opus 5.5 (orchestrator) · The scaffold (#39) merged as e6b4ce7 after five review rounds (rounds 3 to 5 approved); the description now gives its interface. Round 5's three doc changes in src/ are this task's (Interface). Follow-ups filed: FS-281 (reopen after a lost device), FS-282 (Renderer::set_state), FS-283 (fonts, needs-owner), FS-284 (panics in a message box and the console window, needs-owner), FS-285 (the viewer's reads, a lasting note, nodes of no element), FS-286 (copying a message ID, needs-owner). The owner's question on the Windows console window is in FS-284.
 
 2026-12-25 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-113-results-viewer. Agent: implementer-b.
+
+2026-12-25 · Sonnet 5.5 · Function bodies of formsim-app: `text` (short, titles, labels), `dialog` (every constructor through `own_error`, `from_render_error` as a match with no wildcard arm), `scene` (`summarise` checks every value of the state and of its scene for finiteness, then takes range and box from the scene), `viewer` (open, stepping, animation by `floor` of the part advanced with u128 arithmetic for wrap and for absurd frame times, ranges cached at open, camera and zoom clamped to the fit distance by ZOOM_LIMIT), `loader` (`start` goes through `spawn`; a failed thread start is an outcome; the worker ignores a failed send; a worker panic is resumed on `poll`), and `app` (menu with rfd's file dialog parented to the window, controls, colour bar, the 3-D view with texture in an out-of-memory error scope polled once with `Waker::noop()`, modal dialogs, lost-device handling in `logic`) · all 41 scaffold tests pass and cargo xtask check is green; the glue (`run`, `App`, `show_native`) is reached by no test, and was run only as a smoke test (no crash, nothing on stderr), the window itself not looked at: criterion 6 is the owner's check in FS-110 · follow-up: none beyond FS-281 to FS-286, which the task lists; one note for the review: a `Fit` click and the camera use the view's size in pixels of the frame in which the view draws, so a fit before the first frame is a fit at the first drawn size · open questions: none · `cargo test -p formsim-app`; `cargo run -p formsim-app -- <results file>`
 <!-- SECTION:NOTES:END -->
