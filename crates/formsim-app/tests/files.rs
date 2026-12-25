@@ -137,24 +137,24 @@ fn a_cut_file_opens_with_its_complete_states_and_a_note() {
 fn states_with_values_that_are_not_finite_are_not_drawn_and_a_dialog_says_so() {
     let path = common::not_finite_file("files-not-finite");
     let mut viewer = common::viewer(&path);
-    assert_eq!(viewer.n_states(), 14);
+    assert_eq!(viewer.n_states(), 15);
     // Only the first and the last state can be drawn (common::not_finite_records lists what
     // is not finite in each of the others).
     let drawn: Vec<bool> = viewer.states().iter().map(|s| s.range.is_some()).collect();
-    let expected: Vec<bool> = (0..14).map(|k| k == 0 || k == 13).collect();
+    let expected: Vec<bool> = (0..15).map(|k| k == 0 || k == 14).collect();
     assert_eq!(drawn, expected);
     for (k, state) in viewer.states().iter().enumerate() {
         assert_eq!(state.bounds.is_some(), drawn[k], "state {k}");
         assert_eq!(viewer.scene(k).is_some(), drawn[k], "state {k}");
     }
-    assert_eq!(viewer.states()[13].range, Some(RANGES[1]));
-    // The range and the box come from the states that can be drawn, 0 and 13.
+    assert_eq!(viewer.states()[14].range, Some(RANGES[1]));
+    // The range and the box come from the states that can be drawn, 0 and 14.
     assert_eq!(viewer.global_range(), Some((0.0, 25.0)));
     assert_eq!(
         viewer.bounds(),
         Some(([0.0, -0.5, -1.125], [2.0, 1.5, 1.0]))
     );
-    // One dialog with the string table's ID, cause and fix: 12 of the 14 states, the first of
+    // One dialog with the string table's ID, cause and fix: 13 of the 15 states, the first of
     // them the second state, at t = 0.001 s.
     assert_eq!(viewer.dialogs().len(), 1, "{:?}", viewer.dialogs());
     let dialog = &viewer.dialogs()[0];
@@ -162,7 +162,7 @@ fn states_with_values_that_are_not_finite_are_not_drawn_and_a_dialog_says_so() {
     assert_eq!(dialog.severity, Severity::Error);
     assert_eq!(
         dialog.message,
-        "a position or a value is not finite in 12 of the 14 states, first in state 2 at \
+        "a position or a value is not finite in 13 of the 15 states, first in state 2 at \
          t = 0.001 s, so those states are not drawn: the run diverged, or the results file is \
          damaged. Fix: run the simulation again, and report it as a bug in FormSim if it \
          happens again"
@@ -174,7 +174,7 @@ fn states_with_values_that_are_not_finite_are_not_drawn_and_a_dialog_says_so() {
     viewer.set_range_mode(RangeMode::PerState);
     assert_eq!(viewer.range(), None);
     assert_eq!(viewer.colour_bar(), None);
-    viewer.set_current(13);
+    viewer.set_current(14);
     assert_eq!(viewer.range(), Some(RANGES[1]));
     // The time of every state shows as the file gives it.
     viewer.set_current(7);

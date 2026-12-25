@@ -424,9 +424,13 @@ pub fn uneven_file(name: &str) -> PathBuf {
 /// 10. a NaN σ12 of e0, at t = 0.010;
 /// 11. a plastic strain of −∞ in e1, at t = 0.011;
 /// 12. an infinite transverse shear σ31 of e1, at t = 0.012;
-/// 13. [`STATES`]\[1\] at t = 0.013, with the range [`RANGES`]\[1\].
+/// 13. a finite thickness of 1e37 mm in e1, at t = 0.013: its thinning (t0 − t)/t0 is
+///     −1e37, finite in f32, but in % it is −1e39 at nodes 2 and 5 and −5e38 at nodes 1 and
+///     4, beyond f32's largest value, about 3.4e38: −∞. So a check of the thinning for NaN
+///     alone is caught, though the thicknesses are finite;
+/// 14. [`STATES`]\[1\] at t = 0.014, with the range [`RANGES`]\[1\].
 ///
-/// States 1 to 13 have the values of [`STATES`]\[1\] apart from their own change.
+/// States 1 to 14 have the values of [`STATES`]\[1\] apart from their own change.
 pub fn not_finite_records() -> Vec<StateRecord> {
     let later = record(&STATES[1]);
     let changed = |time: f64, change: fn(&mut StateRecord)| {
@@ -452,7 +456,8 @@ pub fn not_finite_records() -> Vec<StateRecord> {
         changed(0.010, |s| s.stress[0][2] = f32::NAN),
         changed(0.011, |s| s.plastic_strain[1] = f32::NEG_INFINITY),
         changed(0.012, |s| s.transverse_shear[1][1] = f32::INFINITY),
-        changed(0.013, |_| {}),
+        changed(0.013, |s| s.thickness[1] = 1e37),
+        changed(0.014, |_| {}),
     ]
 }
 
