@@ -128,7 +128,7 @@ pub fn facade_summary(file: &Path, threads: usize) -> Summary {
         .run(&RunOptions::with_threads(threads), |_| Control::Continue)
         .expect("the project runs");
     assert_eq!(run.outcome(), Outcome::Completed, "{run:?}");
-    run.summary().expect("a completed run has figures").clone()
+    *run.summary().expect("a completed run has figures")
 }
 
 /// The run folder that `formsim run` printed: stdout must hold its path, a newline, and
