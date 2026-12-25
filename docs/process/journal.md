@@ -7,6 +7,43 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-25 · Preparation session, continued again (Opus 5.5): FS-113's scaffold through two review rounds
+
+The session continued the preparation, and stopped at the owner's request near the usage
+limit. FS-113's scaffold (#39) went through two review rounds and is not merged yet.
+
+- **Review of #39:**
+  - Round 1: changes requested. A new viewer left the renderer's scene stale; the test file
+    could not tell an element range from the nodal range; each array of the not-finite file
+    had only one kind of non-finite value. All three, and the 11 smaller points, are fixed:
+    the uneven test file (3 elements, unequal areas, the extremes in different states), the
+    not-finite file with every kind of value NaN in one state and infinite in another, a new
+    entry `app.state.not_finite_one` (the app section now has 39 entries), and the glue's
+    steps 1 and 2 in eframe's `logic`, which also runs while the window is minimised.
+  - My own mutation run then found one more gap (a check of the nodal thinning for NaN only),
+    closed by a state with a finite thickness whose thinning in % is beyond f32.
+  - Round 2: approved, with 11 Should fix points. Since the scaffold's tests and the app
+    section cannot change after the merge, they were fixed before it (fb9960f, pushed): the
+    glue's docs (the texture's error scope, a lost device handled once, the message box's
+    parent while minimised), two wordings of the string table, and stronger test data (18
+    not-finite states, boxes away from the origin, a range below 0).
+- **Checked on fb9960f:** `cargo xtask check -q` passes; the reference implementation passes
+  all 41 tests.
+- **Decided by the orchestrator:** fix an approving verdict's Should fix points in a scaffold
+  before the merge when they touch its tests or the string table, since both are fixed once it
+  merges; the reviewer then re-reviews only the change.
+- **Problems:** `cargo xtask check` refused two doc links to trait methods through `Self`
+  (fixed); a full run of the mutation driver takes about 20 minutes.
+- **Next steps:**
+  1. On fb9960f: confirm that all 39 ignored tests fail on the scaffold; run the mutations
+     with round 2's (Q1 to Q13); update #39's body and reply to round 2; then a round 3
+     review of the change since a006ec3.
+  2. On approval and green CI: merge #39, clean up, board commit `FS-113: Ready`, and file
+     the follow-ups listed in FS-113's note.
+  3. Then a Work session for FS-108 (tier C) and FS-113 (tier B); FS-110 once both are Done.
+  4. Open for the owner: whether the Windows console window stays in M1 (the orchestrator
+     recommends keeping it until panics show in a message box).
+
 ## 2026-12-25 · Preparation session, continued (Opus 5.5): FS-108 Ready, FS-113's scaffold in review
 
 The Preparation session continued in a new session, and stopped at the owner's request before
