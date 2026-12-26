@@ -4,9 +4,8 @@ title: 'App: panics shown in a message box, and the Windows console window'
 status: To Do
 assignee: []
 created_date: '2026-12-25T19:53:38Z'
-updated_date: '2026-12-25T19:54:45Z'
+updated_date: '2026-12-26T20:08:52Z'
 labels:
-  - needs-owner
   - lane-results
 milestone: m-5
 dependencies:
@@ -21,7 +20,7 @@ From FS-113's scaffold review (#39, rounds 1 to 5). A panic in formsim-app, such
 
 One kind of panic has a better place than the internal-error box: an out-of-memory error outside every error scope goes to wgpu's default error handler, which panics before step 1 of `App::logic` can show the out-of-memory box. Such errors can come from formsim-render's `write_uniforms` (it runs after the scopes of `set_shell` and `prepare`), the view's `create_view` after its scope and the renderer's depth view, the submit, and egui-wgpu's own uploads. `Device::on_uncaptured_error` in `App::new` could pass an `OutOfMemory` to step 1 and keep the panic for the other errors (round 3 of #39). A second case (round 5 of #39): on Vulkan, when the device is lost before `App::new` and the poll there finds it through a failed fence query, wgpu 30's `Device::poll` panics ("Error in Device::poll") after the device-lost callback stored its message; `catch_unwind` around that one poll would let step 1 show the box.
 
-Then, for the owner to decide: on Windows the app is a console program, so a launch from the file manager also opens a console window, which today is the only place a panic's message shows. Started from a terminal, the message stays there. Started from the file manager, whether it can be read depends on the console host: the classic console host closes its window when the app ends, and the message goes with it. With panics in a message box, `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` in `main.rs` could hide the console in release builds.
+The Windows console window: on Windows the app is a console program, so a launch from the file manager also opens a console window, which today is the only place a panic's message shows; closing that window also ends the app. **Decided by the owner on 2026-12-26:** this task hides the console in release builds, `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` in `main.rs`, in the same pull request as the panics in a message box, so that no build loses a panic's message. Debug builds keep the console. Apart from panics the app writes nothing to the console, so a release build started from a terminal loses no output.
 
 **Requirements:** R-UX-01.
 
@@ -43,4 +42,6 @@ Then, for the owner to decide: on Windows the app is a console program, so a lau
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-25 · Opus 5.5 (orchestrator) · For the owner: does the Windows console window stay in M1? The orchestrator recommends keeping it until panics show in a message box (this task), since today it is the only place a panic's message shows.
+
+2026-12-26 · Opus 5.5 (orchestrator) · Decided by the owner in the decisions session: hide the console in release builds (windows_subsystem = "windows" outside debug builds), together with the panics in a message box, in this task. Debug builds keep the console. The description says so; the task still needs detailing (criteria, tier) before Ready.
 <!-- SECTION:NOTES:END -->
