@@ -22,13 +22,13 @@ No task is blocked.
 
 ## In progress
 
-No task is in progress.
+| Task | Title | Status | Assignee | Branch |
+|---|---|---|---|---|
+| FS-110 | Skeleton demo: the M1 dome stretch, end to end, in the validation log | In Progress | @implementer-a | task/FS-110-dome-demo |
 
 ## Ready queue
 
-| Task | Title | Tier | Lane |
-|---|---|---|---|
-| FS-110 | Skeleton demo: the M1 dome stretch, end to end, in the validation log | A | validation |
+No task is ready.
 
 ## Milestone progress
 
