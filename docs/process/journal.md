@@ -7,6 +7,63 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-25/26 · Work session (Opus 5.5, orchestrator): FS-108, FS-113 and FS-110 Done; M1 complete
+
+The session ran the three remaining M1 tasks through implementation, review and merge. M1's
+board is complete (16 of 16); the owner's milestone demo is next.
+
+- **Started:** FS-108 (implementer-c) and FS-113 (implementer-b) in parallel; FS-110
+  (implementer-a) once both were Done, after its readiness was rechecked on main.
+- **FS-108, CLI v0 (#40):** round 1 approved b4abd1b with four Should fix points, all fixed
+  before the merge (db1c9b2), among them a `#[cfg(windows)]` test that makes `log.txt`
+  impossible to create through an inherited deny and catches two mutations that passed all
+  45 tests. Round 2 approved. Merged as 398c12c.
+- **FS-113, App v0 (#41):** round 1 requested changes on e9e2fed (`uploaded` kept naming a
+  state after a half-failed upload; `advance` overflowed or stalled for huge frame times;
+  six Should fix points). Round 2 found all of them fixed and requested one change in a test
+  added in that round (the Stop test from state 1). Two consecutive "changes requested" on
+  tier B, so tier A took over on the same branch (5560814); round 3 approved. Merged as
+  6f9398e. Criterion 6 (the app shows a file from the command line) is the owner's check in
+  FS-110's demo and is not ticked.
+- **FS-110, the M1 dome (#42):** round 1 requested changes on e1f3655 (an energy ratio over a
+  non-positive internal energy passed the check; seven Should fix points); round 2 approved
+  93425c9. Merged as 27d1d8b. The full dome ran with `formsim run` in 116 s on 16 threads and
+  passes every plausibility check; a rerun on 4 threads gave the same values digit for digit.
+- **Found in review:** the coarse dome's balance error of 0.901 % against the 1 % limit is
+  the explicit scheme's own error at a contact onset (2.5 % of the penalty energy while
+  contact dominates, also in explicit.md's single-node case), not a defect; whether a history
+  row falls on an impact decides the check's value (FS-290, for the owner).
+- **Filed:** FS-287 (a failed `log.txt` write during a run; owner), FS-288 (a panic in the run
+  exits 101, not 1; owner), FS-289 (`short()` writes values near f64::MAX as `inf`), FS-290
+  (the balance check at a contact onset, an ADR; owner), FS-291 (a command for the full
+  dome and its checks). FS-265 got a note: one more access violation in formsim-render's
+  pixel tests on the desktop GPU with the lock in place.
+- **Decided by the orchestrator:**
+  - Quick Should fix points of an approving verdict are fixed before the merge, with a
+    scoped re-review, rather than filed.
+  - The test gaps a verdict lists as follow-up go into the fix round as new tests when the
+    task allows new tests; the scaffold's tests stay unchanged.
+  - The escalation rule is applied as written, even when the second verdict's one Must fix is
+    a one-line change in a test the fix round added.
+- **Problems:**
+  - The 5-hour usage limit stopped FS-113's round-3 reviewer; it was resumed when the owner
+    said continue.
+  - A board commit pushed right after a merge cancels the merge's CI run on main; the
+    board commit's run tests the merged code, and it was green each time.
+  - formsim-render's pixel tests crashed once in a full local check (FS-265).
+  - The empty folder of an old agent worktree still cannot be removed (busy).
+- **For the owner:** the M1 demo (`docs/validation/m1-demo.md`): confirm the dome's setup,
+  which is a proposal; at the pole the plastic strain passes the end of the BH250 table from
+  t = 10.53 ms (one warning, 37 % thinning), so a shorter stroke is an option; `formsim run`
+  prints "largest energy balance error 1.968 %" over every step, while the history rows'
+  largest is 0.069 % (FS-290, question 2). Decisions waiting: FS-290, FS-284, FS-287, FS-288,
+  FS-280, FS-283, FS-286.
+- **Next:**
+  1. The milestone demo for M1 (prompt 7).
+  2. The owner's decisions (prompt 6), FS-290 first.
+  3. Preparation for M2: theory chapters, task descriptions and scaffolds, so that M2's tasks
+     become Ready; no task is Ready now.
+
 ## 2026-12-25 · Preparation session, continued a third time (Opus 5.5): FS-113 Ready
 
 The session finished the Preparation work for the rest of M1. FS-113's scaffold (#39) merged
