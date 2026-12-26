@@ -4,7 +4,7 @@ title: Explicit theory for M2
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:08:53Z'
-updated_date: '2026-12-25T02:20:57Z'
+updated_date: '2026-12-26T19:19:30Z'
 labels:
   - tier-a
   - lane-explicit
@@ -55,4 +55,6 @@ The M2 sections of `docs/theory/explicit.md`, written before FS-224 and FS-231 s
 2026-12-24 · Opus 5.5 (orchestrator) · From FS-112's verifier (#31, merged as e0dc914) and its review, two wording points in explicit.md, "Contact in M1": (1) "Why 0.1 m/Δt²" says "1.90² + 0.1 = 3.69"; that squares the table's 1.895532 (1.895532² + 0.1 = 3.693), while 1.90² + 0.1 = 3.71. All stay below 4, and so does 1.895532² + 0.2 = 3.79 for a node between two tools. (2) Step 1 says that a node between t0 and 2t0 away can have g < 0 and go unseen; that holds for features whose face normals differ by up to 2 acos(1/4) = 151.04°. At a ridge with normals φ apart, a node can go unseen up to t0/(2 cos(φ/2)), 2.88 t0 at 160°. Neither changes an M1 value.
 
 2026-12-25 · Opus 5.5 (orchestrator) · From FS-106 (#34, merged as cfb6baa; reference values #33, b02c417; ADR-0012), for explicit.md: (1) the balance error can reach about twice the relative energy deviation, because its denominator max(Ekin, Eint + Ehg) drops to about half the total energy while energy moves between kinetic and internal; (2) it peaks at the first contact, when every energy is small (the dome: 2.37 % in step 991, 0.55 % at most at the history rows); (3) 'grows by a factor of 1.46 per step' holds only in the linear phase: the free square's dilatation then settles into a period-2 cycle, and a deviatoric mode seeded by round-off grows about 1.83 per step (the verifier's finding 3); (4) a shell started with translations only excites its rotation-against-shear modes (ADR-0012).
+
+2026-12-26 · Opus 5.5 (orchestrator) · From ADR-0013 (FS-290): define the energy balance figure a run reports, and its threshold, so that a correct run's contact onset does not cross it. At a contact onset the central-difference scheme misses Σa Δt²|fa|²/(8 ma), 2.5 % of the penalty energy at k = 0.1 m/Δt²; the M1 dome's per-step balance error reaches 1.968 % in the first microseconds of contact and stays below 0.0001 % after the ramp. Candidates: a floor on the denominator, a normalisation by the run's largest energy, or leaving out the ramps. FS-234's criterion 1 ("closes within 1 % on the dome") must name the figure it applies to; FS-279's log line and the checks panel (R-RES-09) use the same figure.
 <!-- SECTION:NOTES:END -->

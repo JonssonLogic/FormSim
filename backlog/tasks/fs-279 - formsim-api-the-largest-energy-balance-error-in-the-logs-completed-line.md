@@ -4,6 +4,7 @@ title: 'formsim-api: the largest energy balance error in the log''s completed li
 status: To Do
 assignee: []
 created_date: '2026-12-25T13:50:44Z'
+updated_date: '2026-12-26T19:19:32Z'
 labels:
   - tier-c
   - lane-api
@@ -35,3 +36,9 @@ From FS-108's review (#38). With `--quiet`, the largest energy balance error of 
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-26 · Opus 5.5 (orchestrator) · ADR-0013 (FS-290): this task waits for M2's decision on the energy balance figure a run reports (FS-230, FS-234). The log's completed line then gives the same figure as `formsim run`'s `cli.run.completed`; until then neither line changes.
+<!-- SECTION:NOTES:END -->

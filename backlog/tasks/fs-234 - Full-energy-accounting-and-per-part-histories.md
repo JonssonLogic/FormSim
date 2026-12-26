@@ -4,7 +4,7 @@ title: Full energy accounting and per-part histories
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:09:00Z'
-updated_date: '2026-12-13T18:10:07Z'
+updated_date: '2026-12-26T19:19:31Z'
 labels:
   - tier-b
   - lane-explicit
@@ -51,3 +51,9 @@ The complete energy balance of R-EXP-01 in `formsim-explicit`: kinetic, internal
 - [ ] #4 Public items documented; the theory chapter updated if a formula changed
 - [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-26 · Opus 5.5 (orchestrator) · From ADR-0013 (FS-290): define the energy balance figure a run reports, and its threshold, so that a correct run's contact onset does not cross it. At a contact onset the central-difference scheme misses Σa Δt²|fa|²/(8 ma), 2.5 % of the penalty energy at k = 0.1 m/Δt²; the M1 dome's per-step balance error reaches 1.968 % in the first microseconds of contact and stays below 0.0001 % after the ramp. Candidates: a floor on the denominator, a normalisation by the run's largest energy, or leaving out the ramps. FS-234's criterion 1 ("closes within 1 % on the dome") must name the figure it applies to; FS-279's log line and the checks panel (R-RES-09) use the same figure.
+<!-- SECTION:NOTES:END -->
