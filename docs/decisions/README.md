@@ -17,6 +17,7 @@ the context, the options, the decision and its consequences, and who approved it
 | [0010](0010-results-container-v0.md) | Results container v0 | Accepted |
 | [0011](0011-formsim-api-v0.md) | formsim-api v0, the engine facade | Accepted |
 | [0012](0012-energy-test-with-kirchhoff-rotation-rates.md) | The energy test starts with Kirchhoff rotation rates | Accepted |
+| [0013](0013-energy-checks-at-a-contact-onset.md) | Energy checks at a contact onset | Accepted |
 
 **Writing an ADR:** copy [the template](../process/templates/adr.md) to
 `NNNN-short-title.md` with the next free number, and follow "Decisions" in
