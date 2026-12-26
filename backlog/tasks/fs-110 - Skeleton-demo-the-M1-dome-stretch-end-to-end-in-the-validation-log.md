@@ -1,11 +1,11 @@
 ---
 id: FS-110
 title: 'Skeleton demo: the M1 dome stretch, end to end, in the validation log'
-status: In Progress
+status: Review
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:15Z'
-updated_date: '2026-12-26T05:06:09Z'
+updated_date: '2026-12-26T05:54:06Z'
 labels:
   - tier-a
   - lane-validation
@@ -75,4 +75,6 @@ M1's milestone demo: a dome-stretch test that runs end to end (project file, STL
 2026-12-26 · Opus 5.5 (orchestrator) · Ready: FS-108 (#40, 398c12c) and FS-113 (#41, 6f9398e) are Done; rechecked on main (2235622): the theory anchors (explicit.md#tool-motion, #contact-in-m1, #energies; mesh.md#reference-values; ARCHITECTURE.md "Testing and validation") and the facade's Results::open, n_states, state and history exist; docs/validation/ and benchmarks/ do not exist yet. FS-113's criterion 6 (the app starts and shows a results file passed on the command line: formsim-app <results file>) is checked by the owner in this demo, so m1-demo.md (AC #4) gives that command for the full dome's results file. formsim run prints the run folder on stdout and writes forming.fsres and log.txt there; log.txt's run_started line gives the thread count (FS-108).
 
 2026-12-26 · Opus 5.5 (orchestrator) · Claimed. Branch: task/FS-110-dome-demo. Agent: implementer-a.
+
+2026-12-26 · Opus 5.5 · M1's dome stretch: `benchmarks/dome/` (full and coarse `formsim-project.json`, `tools/punch.stl` written by `punch.rs`, README), `crates/formsim-api/tests/m1_dome.rs` (12 tests: the projects, the punch, the coarse run and the full dome's results against FS-110's checks, through one `Checks` struct that prints the log's table), `docs/validation/` (README, `log.md` with the first entry, `m1-demo.md`) · all 12 tests pass; the full dome ran with `formsim run` (115.9 s, 16 threads) and passes every check; `cargo xtask check` green; the viewer step of `m1-demo.md` awaits the owner · follow-up: the owner decides how the balance check treats the contact onset, whose transient brings the coarse dome to 0.901 % of the 1 % limit (an ADR; perhaps also whether `formsim run` should report the history rows' largest balance error next to every step's); the owner decides whether the stroke should stay within the BH250 table; a scheduled job could run the full dome and its check (FS-601's benchmark history) · open questions: the owner confirms the dome's setup, a proposal, in the demo · `cargo test -p formsim-api --test m1_dome -- --nocapture`; `cargo run --release -p formsim-cli -- run benchmarks/dome`; `FORMSIM_DOME_RESULTS=<run folder>/forming.fsres cargo test -p formsim-api --test m1_dome full_dome -- --nocapture`; `cargo run --release -p formsim-app -- <run folder>/forming.fsres`
 <!-- SECTION:NOTES:END -->
