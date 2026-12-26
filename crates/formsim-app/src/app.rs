@@ -5,19 +5,23 @@
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
+use std::future::Future;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::task::{Context, Poll, Waker};
 
 use eframe::egui;
 use eframe::egui_wgpu::{self, wgpu};
-use formsim_render::Renderer;
+use formsim_api::Severity;
+use formsim_api::strings::app as strings;
+use formsim_render::{RenderError, RenderOptions, Renderer};
 
 use crate::dialog::Dialog;
 use crate::loader::Loader;
-use crate::text::Labels;
-use crate::viewer::Viewer;
+use crate::text::{self, Labels};
+use crate::viewer::{RangeMode, Viewer};
 
 /// The window's size when it opens, in points.
 pub const WINDOW_SIZE: [f32; 2] = [1280.0, 800.0];
@@ -39,18 +43,39 @@ pub const VIEW_EDGES: bool = true;
 /// down instead of jumping over states.
 pub const MAX_FRAME_TIME: f64 = 0.1;
 
+/// The colour bar's panel width, in points.
+const COLOUR_BAR_WIDTH: f32 = 96.0;
+
+/// The colour strip's width, in points.
+const COLOUR_BAR_STRIP_WIDTH: f32 = 24.0;
+
+/// The height kept under the strip for the minimum's label, in points.
+const COLOUR_BAR_LABEL_HEIGHT: f32 = 28.0;
+
+/// The number of bands of the colour strip, which is also its least height in points.
+const COLOUR_BAR_STEPS: f32 = 64.0;
+
+/// How much one wheel notch zooms: about 10 %. A notch is egui's `line_scroll_speed` points of
+/// scroll (`InputOptions`), which the view reads from the context.
+const ZOOM_PER_NOTCH: f32 = 1.1;
+
+/// The dialog's largest width, in points.
+const DIALOG_WIDTH: f32 = 480.0;
+
+/// The dialog window's ID in egui's memory, which is not shown.
+const DIALOG_ID: &str = "formsim-dialog";
+
 /// The results file named on the command line: the first argument after the program's name,
 /// as it is (it need not be valid Unicode); `None` without one. Further arguments are ignored,
 /// as a file manager may pass several files.
 pub fn file_argument(args: impl IntoIterator<Item = OsString>) -> Option<PathBuf> {
-    let _ = args.into_iter();
-    todo!("FS-113: the results file on the command line")
+    args.into_iter().nth(1).map(PathBuf::from)
 }
 
 /// The text of the system's message box for `dialog`: its message, an empty line, and its
 /// [`id_line`](Dialog::id_line). The box's title is the dialog's [`title`](Dialog::title).
 pub fn native_description(dialog: &Dialog) -> String {
-    todo!("FS-113: the message box's text for {}", dialog.id)
+    format!("{}\n\n{}", dialog.message, dialog.id_line())
 }
 
 /// Shows `dialog` in the system's message box, through rfd, and waits until the user closes
@@ -61,8 +86,19 @@ pub fn native_description(dialog: &Dialog) -> String {
 /// other dialog is drawn in the window. `parent` is `None` when the window did not open, and
 /// while it is minimised (step 1 of [`logic`](eframe::App::logic)).
 pub fn show_native(dialog: &Dialog, parent: Option<&eframe::Frame>) {
-    let _ = (rfd::MessageDialog::new, parent);
-    todo!("FS-113: the message box for {}", dialog.id)
+    let level = match dialog.severity {
+        Severity::Error => rfd::MessageLevel::Error,
+        Severity::Warning => rfd::MessageLevel::Warning,
+    };
+    let mut message = rfd::MessageDialog::new()
+        .set_level(level)
+        .set_title(dialog.title())
+        .set_description(native_description(dialog))
+        .set_buttons(rfd::MessageButtons::Ok);
+    if let Some(parent) = parent {
+        message = message.set_parent(parent);
+    }
+    let _ = message.show();
 }
 
 /// Runs the app, `formsim-app [results file]` (FS-113, criterion 6): opens the window
@@ -86,14 +122,46 @@ pub fn show_native(dialog: &Dialog, parent: Option<&eframe::Frame>) {
 /// message whenever stderr is not redirected (`2> file`), so it waits for panics shown in a
 /// message box (a follow-up).
 pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
-    let _ = args.into_iter();
-    todo!("FS-113: run the app with file_argument, App::new and show_native")
+    let file = file_argument(args);
+    let failed = Arc::new(AtomicBool::new(false));
+    let title = text::window_title(None);
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size(WINDOW_SIZE)
+            .with_title(title.clone()),
+        renderer: eframe::Renderer::Wgpu,
+        ..Default::default()
+    };
+    let creator_failed = Arc::clone(&failed);
+    let result = eframe::run_native(
+        &title,
+        options,
+        Box::new(move |creation| {
+            let Some(render_state) = creation.wgpu_render_state.clone() else {
+                return Err(text::text(strings::RENDER_NO_ADAPTER, &[]).into());
+            };
+            let app: Box<dyn eframe::App> = Box::new(App::new(
+                &creation.egui_ctx,
+                render_state,
+                file,
+                creator_failed,
+            ));
+            Ok(app)
+        }),
+    );
+    match result {
+        Err(error) => {
+            show_native(&Dialog::start_failed(&error), None);
+            ExitCode::FAILURE
+        }
+        Ok(()) if failed.load(Ordering::SeqCst) => ExitCode::FAILURE,
+        Ok(()) => ExitCode::SUCCESS,
+    }
 }
 
 /// The app's state between frames.
 ///
 /// The private fields are the scaffold's plan; the implementation may change them.
-#[expect(dead_code, reason = "scaffold for FS-113")]
 pub struct App {
     /// The labels of the menu and the controls.
     labels: Labels,
@@ -130,6 +198,9 @@ pub struct App {
     /// such as a driver reset, is shown as an out of memory too: rare, and accepted. False
     /// again when a frame draws, as `render_failed` is, and whenever a new viewer arrives.
     out_of_memory: bool,
+    /// Whether Fit was clicked since the 3-D view last drew: it needs the view's size, which
+    /// only the view knows.
+    fit_requested: bool,
     /// wgpu's message when the device was lost, or the reason's name when the message is
     /// empty, set by the device-lost callback and taken out by step 1.
     device_lost: Arc<Mutex<Option<String>>>,
@@ -151,12 +222,16 @@ impl App {
     ///   reports `Destroyed` after `Device::destroy`, which neither the app nor eframe calls,
     ///   and, with an empty message, to a callback set on a device that was already lost;
     /// - one `device.poll(wgpu::PollType::Poll)` after the callback is set, whose result is
-    ///   ignored. It does not block, and it is there for a loss between eframe's creation of
-    ///   the device and `App::new`: wgpu 30 drops every error of the type `DeviceLost`, so such
-    ///   a loss reaches no error scope and no error handler, and without the poll the window
-    ///   would never draw, show no message, and [`run`] would return success. In wgpu-core 30
-    ///   the poll reports it to the callback, either as `Destroyed` with an empty message
-    ///   (`maintain`) or as a loss when the fence query fails;
+    ///   ignored: with `PollType::Poll` wgpu 30 returns no `Err`. It does not block, and it is
+    ///   there for a loss between eframe's creation of the device and `App::new`: wgpu 30
+    ///   drops every error of the type `DeviceLost`, so such a loss reaches no error scope and
+    ///   no error handler, and without the poll the window would never draw, show no message,
+    ///   and [`run`] would return success. The poll reports such a loss to the callback as
+    ///   `Destroyed` with an empty message (`maintain`, once the queue is empty). On Vulkan,
+    ///   where the fence query can fail on a lost device, `lose` reports the loss with wgpu's
+    ///   message and then `poll` panics (`handle_error_fatal`, "Error in Device::poll"): the
+    ///   app then ends with that panic's message on the console and no box, as it does for a
+    ///   loss that the poll is the first to see: rare, and accepted (FS-284 has the fix);
     /// - a [`Loader`] for `file`, if there is one.
     ///
     /// `failed` is set by step 1 of [`logic`](eframe::App::logic) when it handles a lost
@@ -168,9 +243,359 @@ impl App {
         file: Option<PathBuf>,
         failed: Arc<AtomicBool>,
     ) -> App {
-        let _ = (ctx, render_state, file, failed, Labels::default);
-        todo!("FS-113: the app of a new window")
+        let renderer = Renderer::new(&render_state.device, VIEW_FORMAT);
+        let device_lost = Arc::new(Mutex::new(None));
+        let slot = Arc::clone(&device_lost);
+        let repaint = ctx.clone();
+        render_state
+            .device
+            .set_device_lost_callback(move |reason, message| {
+                let message = if message.is_empty() {
+                    format!("{reason:?}")
+                } else {
+                    message
+                };
+                *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(message);
+                repaint.request_repaint();
+            });
+        // A loss before the callback was set: see the doc comment.
+        let _ = render_state.device.poll(wgpu::PollType::Poll);
+        App {
+            labels: Labels::default(),
+            render_state,
+            renderer,
+            target: None,
+            viewer: None,
+            loader: file.map(Loader::start),
+            dialogs: VecDeque::new(),
+            uploaded: None,
+            render_failed: false,
+            out_of_memory: false,
+            fit_requested: false,
+            device_lost,
+            failed,
+        }
     }
+}
+
+impl App {
+    /// Step 3: the menu, the file dialog and the note while a file opens.
+    fn show_menu(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame) {
+        let mut open = false;
+        egui::Panel::top("menu").show(ui, |ui| {
+            egui::MenuBar::new().ui(ui, |ui| {
+                ui.menu_button(self.labels.menu_file.as_str(), |ui| {
+                    if ui.button(self.labels.menu_open.as_str()).clicked() {
+                        open = true;
+                        ui.close();
+                    }
+                });
+                if let Some(loader) = &self.loader {
+                    ui.spinner();
+                    ui.label(loader.label());
+                }
+            });
+        });
+        if open {
+            let picked = rfd::FileDialog::new()
+                .add_filter(self.labels.file_dialog_results.as_str(), &["fsres"])
+                .set_parent(frame)
+                .pick_file();
+            if let Some(path) = picked {
+                self.loader = Some(Loader::start(path));
+            }
+        }
+    }
+
+    /// Step 4: the animation and the controls.
+    fn show_controls(&mut self, ui: &mut egui::Ui) {
+        let Some(viewer) = self.viewer.as_mut() else {
+            return;
+        };
+        if viewer.is_playing() {
+            let dt = f64::from(ui.input(|input| input.stable_dt)).min(MAX_FRAME_TIME);
+            viewer.advance(dt);
+            ui.ctx().request_repaint();
+        }
+        let labels = &self.labels;
+        let fit = &mut self.fit_requested;
+        egui::Panel::bottom("controls").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                if ui.button(labels.previous.as_str()).clicked() {
+                    viewer.step(-1);
+                }
+                let playing = viewer.is_playing();
+                let toggle = if playing { &labels.pause } else { &labels.play };
+                if ui.button(toggle.as_str()).clicked() {
+                    if playing {
+                        viewer.pause();
+                    } else {
+                        viewer.play();
+                    }
+                }
+                if ui.button(labels.next.as_str()).clicked() {
+                    viewer.step(1);
+                }
+                let last = viewer.n_states() - 1;
+                let mut index = viewer.current();
+                let slider = egui::Slider::new(&mut index, 0..=last).show_value(false);
+                if ui.add_enabled(last > 0, slider).changed() {
+                    viewer.set_current(index);
+                }
+                ui.label(viewer.state_label());
+                ui.label(viewer.time_label());
+                let mut wrap = viewer.at_end() == crate::viewer::AtEnd::Wrap;
+                if ui.checkbox(&mut wrap, labels.wrap.as_str()).changed() {
+                    viewer.set_at_end(if wrap {
+                        crate::viewer::AtEnd::Wrap
+                    } else {
+                        crate::viewer::AtEnd::Stop
+                    });
+                }
+                ui.label(labels.range.as_str());
+                let mut mode = viewer.range_mode();
+                ui.radio_value(
+                    &mut mode,
+                    RangeMode::PerState,
+                    labels.range_per_state.as_str(),
+                );
+                ui.radio_value(&mut mode, RangeMode::Global, labels.range_global.as_str());
+                if mode != viewer.range_mode() {
+                    viewer.set_range_mode(mode);
+                }
+                if ui.button(labels.view_fit.as_str()).clicked() {
+                    *fit = true;
+                }
+            });
+        });
+    }
+
+    /// Step 5: the colour bar.
+    fn show_colour_bar(&self, ui: &mut egui::Ui) {
+        let Some(bar) = self.viewer.as_ref().and_then(Viewer::colour_bar) else {
+            return;
+        };
+        egui::Panel::right("colour_bar")
+            .resizable(false)
+            .exact_size(COLOUR_BAR_WIDTH)
+            .show(ui, |ui| {
+                ui.label(bar.title.as_str());
+                ui.label(bar.max.as_str());
+                let height =
+                    (ui.available_height() - COLOUR_BAR_LABEL_HEIGHT).max(COLOUR_BAR_STEPS);
+                let (rect, _) = ui.allocate_exact_size(
+                    egui::vec2(COLOUR_BAR_STRIP_WIDTH, height),
+                    egui::Sense::hover(),
+                );
+                let (min, max) = bar.range;
+                let steps = COLOUR_BAR_STEPS as usize;
+                for k in 0..steps {
+                    // The maximum at the top.
+                    let value = max - (max - min) * ((k as f32 + 0.5) / steps as f32);
+                    let [r, g, b] = formsim_render::fringe_colour(value, bar.range);
+                    let level = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
+                    let top = rect.top() + rect.height() * k as f32 / steps as f32;
+                    let bottom = rect.top() + rect.height() * (k + 1) as f32 / steps as f32;
+                    ui.painter().rect_filled(
+                        egui::Rect::from_min_max(
+                            egui::pos2(rect.left(), top),
+                            egui::pos2(rect.right(), bottom),
+                        ),
+                        0.0,
+                        egui::Color32::from_rgb(level(r), level(g), level(b)),
+                    );
+                }
+                ui.label(bar.min.as_str());
+            });
+    }
+
+    /// Step 6: the 3-D view.
+    fn show_view(&mut self, ui: &mut egui::Ui) {
+        let Some(viewer) = self.viewer.as_mut() else {
+            ui.centered_and_justified(|ui| ui.label(self.labels.view_empty.as_str()));
+            return;
+        };
+        let current = viewer.current();
+        if viewer.states()[current].range.is_none() {
+            ui.centered_and_justified(|ui| ui.label(self.labels.view_not_drawn.as_str()));
+            return;
+        }
+        let (response, painter) =
+            ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
+        let rect = response.rect;
+        let pixels_per_point = ui.pixels_per_point();
+        let size = (
+            (rect.width() * pixels_per_point).round() as u32,
+            (rect.height() * pixels_per_point).round() as u32,
+        );
+        if size.0 == 0 || size.1 == 0 {
+            return;
+        }
+        if self.fit_requested || viewer.camera().is_none() {
+            viewer.fit(size);
+            self.fit_requested = false;
+        }
+        let drag = response.drag_delta() * pixels_per_point;
+        if response.dragged_by(egui::PointerButton::Primary) {
+            viewer.orbit(drag.x, drag.y);
+        } else if response.dragged_by(egui::PointerButton::Secondary)
+            || response.dragged_by(egui::PointerButton::Middle)
+        {
+            viewer.pan(drag.x, drag.y, size);
+        }
+        if response.hovered() {
+            let scroll = ui.input(|input| input.smooth_scroll_delta.y);
+            if scroll != 0.0 {
+                let notch = ui
+                    .ctx()
+                    .options(|options| options.input_options.line_scroll_speed);
+                viewer.zoom(ZOOM_PER_NOTCH.powf(scroll / notch));
+            }
+        }
+        let Some(camera) = viewer.camera() else {
+            return;
+        };
+        let range = viewer
+            .range()
+            .expect("a state that can be drawn gives a range, per state and over all states");
+        let device = &self.render_state.device;
+        let queue = &self.render_state.queue;
+        let mut outcome = Ok(());
+        if self.uploaded != Some(current) {
+            let Some(scene) = viewer.scene(current) else {
+                unreachable!("a state with a range can be drawn: its scene exists");
+            };
+            // The two uploads are not atomic: after an error, the renderer may hold this blank
+            // with the tools of the state before, so that no state counts as uploaded.
+            self.uploaded = None;
+            outcome = self
+                .renderer
+                .set_shell(device, queue, &scene.shell)
+                .and_then(|()| self.renderer.set_tools(device, queue, &scene.tools));
+            if outcome.is_ok() {
+                self.uploaded = Some(current);
+            }
+        }
+        if outcome.is_ok() {
+            let options = RenderOptions {
+                range,
+                edges: VIEW_EDGES,
+                background: VIEW_BACKGROUND,
+            };
+            outcome = self
+                .renderer
+                .prepare(device, queue, size, &camera, &options);
+        }
+        if outcome.is_ok() && self.target.as_ref().map(|target| target.2) != Some(size) {
+            match view_texture(device, size) {
+                Ok((texture, view)) => {
+                    let mut egui_renderer = self.render_state.renderer.write();
+                    let id = match &self.target {
+                        Some((_, _, _, id)) => {
+                            egui_renderer.update_egui_texture_from_wgpu_texture(
+                                device,
+                                &view,
+                                wgpu::FilterMode::Linear,
+                                *id,
+                            );
+                            *id
+                        }
+                        None => egui_renderer.register_native_texture(
+                            device,
+                            &view,
+                            wgpu::FilterMode::Linear,
+                        ),
+                    };
+                    drop(egui_renderer);
+                    self.target = Some((texture, view, size, id));
+                }
+                Err(error) => outcome = Err(error),
+            }
+        }
+        match (outcome, &self.target) {
+            (Ok(()), Some((_, view, _, id))) => {
+                let mut encoder =
+                    device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+                self.renderer.render(&mut encoder, view);
+                queue.submit([encoder.finish()]);
+                painter.image(
+                    *id,
+                    rect,
+                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                    egui::Color32::WHITE,
+                );
+                self.render_failed = false;
+                self.out_of_memory = false;
+            }
+            (Ok(()), None) => {}
+            (Err(error), _) => {
+                if matches!(error, RenderError::OutOfMemory) {
+                    self.out_of_memory = true;
+                }
+                if !self.render_failed {
+                    self.render_failed = true;
+                    self.dialogs.push_back(Dialog::from_render_error(&error));
+                }
+            }
+        }
+    }
+
+    /// Step 7: the first dialog of the queue.
+    fn show_dialogs(&mut self, ctx: &egui::Context) {
+        let Some(dialog) = self.dialogs.front() else {
+            return;
+        };
+        let labels = &self.labels;
+        let response = egui::Modal::new(egui::Id::unique(DIALOG_ID)).show(ctx, |ui| {
+            ui.set_max_width(DIALOG_WIDTH);
+            ui.heading(dialog.title());
+            ui.label(dialog.message.as_str());
+            ui.label(dialog.id_line());
+            ui.button(labels.dialog_ok.as_str()).clicked()
+        });
+        if response.inner {
+            self.dialogs.pop_front();
+        }
+    }
+}
+
+/// The 3-D view's texture of `size` pixels in [`VIEW_FORMAT`], and a view of it. Only the
+/// texture is made inside an out-of-memory error scope, and the view only after the scope gave
+/// no error: in wgpu-core 30 a texture whose allocation failed is invalid, and a view of it is
+/// a validation error, which the scope does not catch and the default handler panics on.
+fn view_texture(
+    device: &wgpu::Device,
+    size: (u32, u32),
+) -> Result<(wgpu::Texture, wgpu::TextureView), RenderError> {
+    let scope = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d {
+            width: size.0,
+            height: size.1,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: VIEW_FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    });
+    // wgpu 30's core backend returns a future that is already ready, which wgpu does not
+    // document: it is polled once, without a runtime.
+    let mut pop = std::pin::pin!(scope.pop());
+    let error = match pop.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(error) => error,
+        Poll::Pending => unreachable!(
+            "wgpu 30's error scope returns a future that is ready; a wgpu update changed this"
+        ),
+    };
+    if error.is_some() {
+        return Err(RenderError::OutOfMemory);
+    }
+    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    Ok((texture, view))
 }
 
 impl eframe::App for App {
@@ -180,19 +605,19 @@ impl eframe::App for App {
     /// In this order:
     ///
     /// 1. **A lost device:** if `failed` is already set (a loss handled in an earlier pass),
-    ///    `logic` returns at once. Otherwise, if the callback stored a message, step 1 takes
-    ///    it out (`Option::take`) and sets `failed`, so that the message box shows once:
-    ///    eframe runs `ui` after `logic` in the same pass, and one more pass before the
-    ///    window closes. Then the system's message box ([`show_native`])
-    ///    shows [`Dialog::device_lost`] with the message, or, if the 3-D view's last error was
-    ///    an out of memory (`out_of_memory`), that error's dialog instead, whose cause and fix
-    ///    are the true ones: wgpu-core 30 loses the device after an out-of-memory upload, and
-    ///    the device-lost fix does not fit that cause. The box's parent is the window, unless
-    ///    the window is minimised (`viewport().minimized` is `Some(true)`): Windows hides the
-    ///    owned windows of a minimised window, and the box would wait out of sight. Then the
-    ///    window closes (`ViewportCommand::Close`), and nothing more is drawn with the
-    ///    renderer: egui cannot draw a dialog on a lost device (the owner's decision of
-    ///    2026-12-25). The dialogs still in the queue are not shown.
+    ///    `logic` returns at once. Otherwise, if the callback stored a message, step 1 takes it
+    ///    out (`Option::take`) and sets `failed`, so that the message box shows once: eframe
+    ///    runs `ui` after `logic` in the same pass, and one more pass before the window closes.
+    ///    Then the system's message box ([`show_native`]) shows [`Dialog::device_lost`] with
+    ///    the message, or, if the 3-D view's last error was an out of memory (`out_of_memory`),
+    ///    that error's dialog instead, whose cause and fix are the true ones: wgpu-core 30 loses
+    ///    the device after an out-of-memory upload, and the device-lost fix does not fit that
+    ///    cause. The box's parent is the window, unless the window is minimised
+    ///    (`viewport().minimized` is `Some(true)`): Windows hides the owned windows of a
+    ///    minimised window, and the box would wait out of sight. Then the window closes
+    ///    (`ViewportCommand::Close`), and nothing more is drawn with the renderer: egui cannot
+    ///    draw a dialog on a lost device (the owner's decision of 2026-12-25). The dialogs
+    ///    still in the queue are not shown.
     /// 2. **The load:** [`Loader::poll`]. Either outcome ends the load (the loader is
     ///    dropped). A viewer replaces the one shown (a failed load keeps it), the window's
     ///    title names its file ([`window_title`](crate::text::window_title), through
@@ -203,8 +628,50 @@ impl eframe::App for App {
     ///    A failed load's dialog joins the queue. While the file opens, `logic` asks for a
     ///    repaint, since `poll` needs frames.
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        let _ = (ctx, frame);
-        todo!("FS-113: the lost device and the load")
+        // 1. A lost device.
+        if self.failed.load(Ordering::SeqCst) {
+            return;
+        }
+        let lost = self
+            .device_lost
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(message) = lost {
+            self.failed.store(true, Ordering::SeqCst);
+            let dialog = if self.out_of_memory {
+                Dialog::from_render_error(&RenderError::OutOfMemory)
+            } else {
+                Dialog::device_lost(&message)
+            };
+            let minimised = ctx.input(|input| input.viewport().minimized) == Some(true);
+            show_native(&dialog, if minimised { None } else { Some(&*frame) });
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+        // 2. The load.
+        let Some(loader) = &mut self.loader else {
+            return;
+        };
+        match loader.poll() {
+            None => ctx.request_repaint(),
+            Some(outcome) => {
+                self.loader = None;
+                match outcome {
+                    Ok(viewer) => {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Title(text::window_title(
+                            Some(viewer.path()),
+                        )));
+                        self.dialogs.extend(viewer.dialogs().iter().cloned());
+                        self.viewer = Some(viewer);
+                        self.uploaded = None;
+                        self.render_failed = false;
+                        self.out_of_memory = false;
+                    }
+                    Err(dialog) => self.dialogs.push_back(dialog),
+                }
+            }
+        }
     }
 
     /// The part of a frame that draws, after [`logic`](eframe::App::logic). Once step 1 has
@@ -266,8 +733,15 @@ impl eframe::App for App {
     ///    [`title`](Dialog::title), its message, its [`id_line`](Dialog::id_line) and the
     ///    button [`Labels::dialog_ok`], which closes it; then the next.
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        let _ = (ui, frame, VIEW_BACKGROUND, VIEW_EDGES, MAX_FRAME_TIME);
-        todo!("FS-113: a frame of the app")
+        if self.failed.load(Ordering::SeqCst) {
+            return;
+        }
+        let ctx = ui.ctx().clone();
+        self.show_menu(ui, frame);
+        self.show_controls(ui);
+        self.show_colour_bar(ui);
+        egui::CentralPanel::default().show(ui, |ui| self.show_view(ui));
+        self.show_dialogs(&ctx);
     }
 }
 
@@ -292,7 +766,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-113"]
     fn the_first_argument_is_the_results_file() {
         let args = |list: &[&str]| list.iter().map(OsString::from).collect::<Vec<_>>();
         assert_eq!(file_argument(args(&["formsim-app"])), None);
@@ -313,7 +786,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "FS-113"]
     fn the_message_box_gives_the_message_then_the_id() {
         let dialog = Dialog {
             id: "app.render.device_lost",

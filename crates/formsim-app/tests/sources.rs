@@ -36,7 +36,6 @@ fn rust_files(folder: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn the_sources_keep_nothing_of_the_scaffold() {
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();

@@ -17,7 +17,6 @@ use common::{
 };
 
 #[test]
-#[ignore = "FS-113"]
 fn the_viewer_reports_each_state_its_range_and_its_tools() {
     let file = common::good_file("viewer-states");
     let viewer = common::viewer(&file);
@@ -61,7 +60,6 @@ fn the_viewer_reports_each_state_its_range_and_its_tools() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn the_range_is_over_the_nodes_weighted_by_area_and_over_every_state() {
     // The uneven file: three elements in a row, the middle one stretched in state 1, elements
     // that get thicker (in state 0 all of them, so that its range is below 0), both ends of
@@ -109,7 +107,6 @@ fn the_range_is_over_the_nodes_weighted_by_area_and_over_every_state() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn stepping_keeps_the_current_state_within_the_file_and_pauses() {
     let mut viewer = common::viewer(&common::good_file("viewer-step"));
     assert_eq!(viewer.current(), 0);
@@ -155,7 +152,6 @@ fn stepping_keeps_the_current_state_within_the_file_and_pauses() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn the_animation_moves_at_its_rate_and_stops_at_the_last_state() {
     // 10 states per second: 1/16 s is 0.625 states. The times are powers of 2, so the sums of
     // states are exact.
@@ -223,7 +219,6 @@ fn the_animation_moves_at_its_rate_and_stops_at_the_last_state() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn with_repeat_the_animation_goes_on_from_the_first_state() {
     let mut viewer = common::viewer(&common::good_file("viewer-wrap"));
     viewer.set_at_end(AtEnd::Wrap);
@@ -250,7 +245,6 @@ fn with_repeat_the_animation_goes_on_from_the_first_state() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn a_file_of_one_state_stays_at_it() {
     let mut viewer = common::viewer(&common::one_state_file("viewer-one-state"));
     assert_eq!(viewer.n_states(), 1);
@@ -273,7 +267,6 @@ fn a_file_of_one_state_stays_at_it() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn the_colour_bar_shows_the_range_in_percent_per_state_or_over_all_states() {
     let mut viewer = common::viewer(&common::good_file("viewer-range"));
     let bar = |min: &str, max: &str, range: (f32, f32)| ColourBar {
@@ -314,7 +307,6 @@ fn the_colour_bar_shows_the_range_in_percent_per_state_or_over_all_states() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn thinning_labels_have_2_decimals_and_the_unit() {
     for (value, label) in [
         (12.5, "12.50 %"),
@@ -341,7 +333,6 @@ fn thinning_labels_have_2_decimals_and_the_unit() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn the_state_and_its_time_are_labelled_with_the_unit() {
     let mut viewer = common::viewer(&common::good_file("viewer-labels"));
     assert_eq!(viewer.state_label(), "State 1 of 3");
@@ -352,7 +343,6 @@ fn the_state_and_its_time_are_labelled_with_the_unit() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn fit_frames_every_state_once_the_view_has_a_size() {
     let mut viewer = common::viewer(&common::good_file("viewer-fit"));
     assert_eq!(viewer.camera(), None);
@@ -376,7 +366,6 @@ fn fit_frames_every_state_once_the_view_has_a_size() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn the_mouse_orbits_pans_and_zooms_within_limits() {
     let mut viewer = common::viewer(&common::good_file("viewer-mouse"));
     viewer.fit((800, 600));

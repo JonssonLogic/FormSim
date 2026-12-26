@@ -36,7 +36,6 @@ fn refused(path: &Path, id: &str) -> Dialog {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn a_missing_file_is_refused_with_the_facades_dialog() {
     let path = common::missing_file("files-missing");
     let dialog = refused(&path, "api.results.open_not_found");
@@ -45,13 +44,11 @@ fn a_missing_file_is_refused_with_the_facades_dialog() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn a_file_that_is_not_a_results_file_is_refused() {
     refused(&common::text_file("files-text"), "api.results.not_formsim");
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn a_file_of_another_format_version_is_refused() {
     let dialog = refused(
         &common::other_version_file("files-version"),
@@ -61,7 +58,6 @@ fn a_file_of_another_format_version_is_refused() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn a_file_without_states_is_refused_with_the_apps_dialog() {
     let path = common::no_states_file("files-no-states");
     let dialog = common::load(&path).expect_err("there is nothing to show");
@@ -78,7 +74,6 @@ fn a_file_without_states_is_refused_with_the_apps_dialog() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn a_file_whose_blank_has_no_nodes_is_refused() {
     let path = common::no_nodes_file("files-no-nodes");
     let dialog = common::load(&path).expect_err("there is nothing to show");
@@ -104,7 +99,6 @@ fn a_file_whose_blank_has_no_nodes_is_refused() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn a_cut_file_opens_with_its_complete_states_and_a_note() {
     let path = common::cut_file("files-cut");
     let viewer = common::viewer(&path);
@@ -133,7 +127,6 @@ fn a_cut_file_opens_with_its_complete_states_and_a_note() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn states_with_values_that_are_not_finite_are_not_drawn_and_a_dialog_says_so() {
     let path = common::not_finite_file("files-not-finite");
     let mut viewer = common::viewer(&path);
@@ -184,7 +177,6 @@ fn states_with_values_that_are_not_finite_are_not_drawn_and_a_dialog_says_so() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn a_single_state_that_is_not_finite_has_its_own_dialog() {
     // The good file with a NaN thickness in its middle state: one state of three is not
     // drawn, and its number, 2, is not the count, 3.
@@ -208,7 +200,6 @@ fn a_single_state_that_is_not_finite_has_its_own_dialog() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn the_note_comes_before_the_dialog_of_the_states() {
     let path = common::file_path("files-cut-not-finite");
     common::write(
@@ -223,7 +214,6 @@ fn the_note_comes_before_the_dialog_of_the_states() {
 }
 
 #[test]
-#[ignore = "FS-113"]
 fn a_tool_that_is_not_finite_leaves_nothing_to_draw() {
     // The die is in every state, so no state can be drawn: a vertex of +∞, one of NaN, and a
     // finite vertex whose sum with the die's finite position overflows f32 in the scene
