@@ -1,11 +1,11 @@
 ---
 id: FS-113
 title: 'App v0: a results viewer with the thinning fringe and animation'
-status: In Progress
+status: Done
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-25T21:23:37Z'
+updated_date: '2026-12-26T05:05:34Z'
 labels:
   - tier-b
   - lane-results
@@ -158,25 +158,25 @@ impl eframe::App for App { fn logic(&mut self, ctx: &egui::Context, frame: &mut 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The view model opens the scaffold's test results file on a background thread and reports the number of states, the time of each, the thinning range of each state and of all states, and each tool's mesh and its position at each state
-- [ ] #2 Stepping, playing and pausing move the current state within 0 to n - 1, and the animation wraps or stops as the user chose
-- [ ] #3 The colour bar shows the range's minimum and maximum thinning in % with the unit, and switching between per-state and global range changes them as expected
-- [ ] #4 A missing file, a file that is not a results file and a file of an unknown version each give a dialog with a message ID, cause and fix from the string table; a truncated file opens with its complete states and a note that the run did not finish
-- [ ] #5 Every string the app shows comes from the string table, its app section or, for diagnostics, the API section: a test checks that every ID in the app section is used by formsim-app, and the app's sources contain no user-facing string literal (checked in review)
+- [x] #1 The view model opens the scaffold's test results file on a background thread and reports the number of states, the time of each, the thinning range of each state and of all states, and each tool's mesh and its position at each state
+- [x] #2 Stepping, playing and pausing move the current state within 0 to n - 1, and the animation wraps or stops as the user chose
+- [x] #3 The colour bar shows the range's minimum and maximum thinning in % with the unit, and switching between per-state and global range changes them as expected
+- [x] #4 A missing file, a file that is not a results file and a file of an unknown version each give a dialog with a message ID, cause and fix from the string table; a truncated file opens with its complete states and a note that the run did not finish
+- [x] #5 Every string the app shows comes from the string table, its app section or, for diagnostics, the API section: a test checks that every ID in the app section is used by formsim-app, and the app's sources contain no user-facing string literal (checked in review)
 - [ ] #6 The app starts and shows a results file passed on the command line (checked by the owner in the M1 demo, FS-110)
-- [ ] #7 A state with a node position or a value that is not finite (NaN or infinite) is not drawn: the app shows a dialog with a message ID, the cause (the run diverged, or the results file is damaged) and the fix (run the simulation again, and report it as a bug if it happens again), from the string table; a test has a state with a NaN value and one with an infinite position (the owner's decision of 2026-12-24)
-- [ ] #8 cargo xtask check passes
+- [x] #7 A state with a node position or a value that is not finite (NaN or infinite) is not drawn: the app shows a dialog with a message ID, the cause (the run diverged, or the results file is damaged) and the fix (run the simulation again, and report it as a bug if it happens again), from the string table; a test has a state with a NaN value and one with an infinite position (the owner's decision of 2026-12-24)
+- [x] #8 cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Acceptance tests pass, with the evidence in the pull request
-- [ ] #2 cargo xtask check is green
-- [ ] #3 No test deleted or weakened and no tolerance loosened without an ADR
-- [ ] #4 Public items documented; the theory chapter updated if a formula changed
-- [ ] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
-- [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
-- [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
+- [x] #1 Acceptance tests pass, with the evidence in the pull request
+- [x] #2 cargo xtask check is green
+- [x] #3 No test deleted or weakened and no tolerance loosened without an ADR
+- [x] #4 Public items documented; the theory chapter updated if a formula changed
+- [x] #5 Handoff section in the pull request, with the follow-up work listed; the orchestrator records both
+- [x] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
+- [x] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -217,4 +217,12 @@ impl eframe::App for App { fn logic(&mut self, ctx: &egui::Context, frame: &mut 
 2026-12-25 · Sonnet 5.5 · Function bodies of formsim-app: `text` (short, titles, labels), `dialog` (every constructor through `own_error`, `from_render_error` as a match with no wildcard arm), `scene` (`summarise` checks every value of the state and of its scene for finiteness, then takes range and box from the scene), `viewer` (open, stepping, animation by `floor` of the part advanced with u128 arithmetic for wrap and for absurd frame times, ranges cached at open, camera and zoom clamped to the fit distance by ZOOM_LIMIT), `loader` (`start` goes through `spawn`; a failed thread start is an outcome; the worker ignores a failed send; a worker panic is resumed on `poll`), and `app` (menu with rfd's file dialog parented to the window, controls, colour bar, the 3-D view with texture in an out-of-memory error scope polled once with `Waker::noop()`, modal dialogs, lost-device handling in `logic`) · all 41 scaffold tests pass and cargo xtask check is green; the glue (`run`, `App`, `show_native`) is reached by no test, and was run only as a smoke test (no crash, nothing on stderr), the window itself not looked at: criterion 6 is the owner's check in FS-110 · follow-up: none beyond FS-281 to FS-286, which the task lists; one note for the review: a `Fit` click and the camera use the view's size in pixels of the frame in which the view draws, so a fit before the first frame is a fit at the first drawn size · open questions: none · `cargo test -p formsim-app`; `cargo run -p formsim-app -- <results file>`
 
 2026-12-25 · Opus 5.5 (orchestrator) · Escalated to tier A after two consecutive "changes requested" verdicts on tier B's work (#41: round 1 on e9e2fed, round 2 on f3e7843). Round 2 found round 1's findings all fixed; its one Must fix is in a test that round added (edges.rs: the Stop test from state 1), with a Should fix on a loader test's comment. Branch task/FS-113-results-viewer freed at f3e7843 (clean, pushed). Agent: implementer-a.
+
+2026-12-26 · Opus 5.5 (orchestrator) · Review rounds 2 and 3 of #41 (tier A, implementer-a, from round 2): round 2 on f3e7843 found round 1's 2 Must fix and 6 Should fix points fixed and requested one change in a new test (the Stop test from state 1) and a test comment; fixed in 5560814, approved in round 3. The 8 new tests each fail the wrong body they were written for (the reviewer's mutation runs). Still by eye: a start that opens the file first and then spawns (round 2). Criterion 6 is not ticked: the owner checks it in FS-110's demo.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Merged as 6f9398e (#41). The results viewer: the thinning fringe, colour bar, state slider and animation, with dialogs for bad files and non-finite states; approved in review round 3 after tier A took over from tier B. Criterion 6 (the app shows a file from the command line) is the owner's check in FS-110's demo. Follow-up: FS-289.
+<!-- SECTION:FINAL_SUMMARY:END -->
