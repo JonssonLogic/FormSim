@@ -1,0 +1,2 @@
+# The run folders that `formsim run` makes in the dome's project folders: results stay out of git.
+runs/
