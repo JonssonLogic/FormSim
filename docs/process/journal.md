@@ -7,6 +7,44 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-26 · Milestone demo (Opus 5.5, orchestrator): M1 approved; FS-292 filed
+
+The owner ran M1's demo (`docs/validation/m1-demo.md`) with the orchestrator, on main at
+6388907. Every step held, and the owner approved the milestone.
+
+- **The demo:**
+  - Step 1: the 14 tests of `m1_dome` pass; the coarse dome's table matches the validation
+    log.
+  - Step 2: `formsim run` on the full dome exits with status 0 after 73 375 steps, in 119.9 s
+    on 16 threads (the log: 115.9 s), with the one `api.run.beyond_table` warning and the
+    expected last line. Its `forming.fsres` is identical byte for byte to the logged run's.
+  - Step 3: the full dome's table matches the log digit for digit.
+  - Step 4: the window's title, first state and colour bar were checked from a capture of the
+    window, the animation, the formed dome, the range switch, stepping, Repeat and the mouse
+    by the owner. The pole's height, read from the results file with a throwaway reader, is
+    19.8996 mm (the demo: 19.9 mm).
+- **Decided by the owner:**
+  - M1's demo and the dome's setup are approved as proposed. The 20 mm stroke stays, with its
+    beyond-table warning; the CLI's per-step balance error line ("1.968 %") is left to FS-290.
+    Recorded on FS-110; FS-113's criterion 6 is ticked.
+  - The viewer's navigation becomes like CAD programs' (FS-292, M4): a middle drag rotates
+    about the point under the pointer (the part's centre over empty space), Ctrl + middle drag
+    pans as a pure translation, the wheel zooms toward the pointer, rotation is free, the view
+    is orthographic by default with a Perspective switch, Fit keeps the orientation, and
+    standard views get SolidWorks's shortcuts. The owner took the orchestrator's
+    recommendations, made after a survey of SolidWorks, Inventor, Onshape, Creo, NX, Fusion and
+    HyperView; the survey and its sources are in FS-292.
+- **Decided by the orchestrator:** FS-292 is filed To Do with the owner's decisions as its
+  specification; its detailing (interface, criteria, tier or a split into a renderer task and
+  an app task) waits for a preparation session at effort max.
+- **Problems:** none. `log.txt` holds the beyond-table warning twice, once from the solver and
+  once from the facade; FS-274 (item 2) already covers it.
+- **Next:**
+  1. The owner's decisions (prompt 6): FS-290 first, then FS-284, FS-287, FS-288, FS-280,
+     FS-283 and FS-286.
+  2. Preparation (prompt 4): M2's theory chapters, task descriptions and scaffolds, and
+     FS-292's detailing.
+
 ## 2026-12-25/26 · Work session (Opus 5.5, orchestrator): FS-108, FS-113 and FS-110 Done; M1 complete
 
 The session ran the three remaining M1 tasks through implementation, review and merge. M1's

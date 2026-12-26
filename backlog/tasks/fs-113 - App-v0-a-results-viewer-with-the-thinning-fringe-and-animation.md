@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:21Z'
-updated_date: '2026-12-26T05:05:34Z'
+updated_date: '2026-12-26T18:59:47Z'
 labels:
   - tier-b
   - lane-results
@@ -163,7 +163,7 @@ impl eframe::App for App { fn logic(&mut self, ctx: &egui::Context, frame: &mut 
 - [x] #3 The colour bar shows the range's minimum and maximum thinning in % with the unit, and switching between per-state and global range changes them as expected
 - [x] #4 A missing file, a file that is not a results file and a file of an unknown version each give a dialog with a message ID, cause and fix from the string table; a truncated file opens with its complete states and a note that the run did not finish
 - [x] #5 Every string the app shows comes from the string table, its app section or, for diagnostics, the API section: a test checks that every ID in the app section is used by formsim-app, and the app's sources contain no user-facing string literal (checked in review)
-- [ ] #6 The app starts and shows a results file passed on the command line (checked by the owner in the M1 demo, FS-110)
+- [x] #6 The app starts and shows a results file passed on the command line (checked by the owner in the M1 demo, FS-110)
 - [x] #7 A state with a node position or a value that is not finite (NaN or infinite) is not drawn: the app shows a dialog with a message ID, the cause (the run diverged, or the results file is damaged) and the fix (run the simulation again, and report it as a bug if it happens again), from the string table; a test has a state with a NaN value and one with an infinite position (the owner's decision of 2026-12-24)
 - [x] #8 cargo xtask check passes
 <!-- AC:END -->
@@ -219,6 +219,8 @@ impl eframe::App for App { fn logic(&mut self, ctx: &egui::Context, frame: &mut 
 2026-12-25 · Opus 5.5 (orchestrator) · Escalated to tier A after two consecutive "changes requested" verdicts on tier B's work (#41: round 1 on e9e2fed, round 2 on f3e7843). Round 2 found round 1's findings all fixed; its one Must fix is in a test that round added (edges.rs: the Stop test from state 1), with a Should fix on a loader test's comment. Branch task/FS-113-results-viewer freed at f3e7843 (clean, pushed). Agent: implementer-a.
 
 2026-12-26 · Opus 5.5 (orchestrator) · Review rounds 2 and 3 of #41 (tier A, implementer-a, from round 2): round 2 on f3e7843 found round 1's 2 Must fix and 6 Should fix points fixed and requested one change in a new test (the Stop test from state 1) and a test comment; fixed in 5560814, approved in round 3. The 8 new tests each fail the wrong body they were written for (the reviewer's mutation runs). Still by eye: a start that opens the file first and then spawns (round 2). Criterion 6 is not ticked: the owner checks it in FS-110's demo.
+
+2026-12-26 · Opus 5.5 (orchestrator) · Criterion 6 checked by the owner in the M1 demo (FS-110, step 4): the app opened the full dome's results passed on the command line, titled `forming.fsres – FormSim`, with no dialog, and all seven viewer items of docs/validation/m1-demo.md held.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

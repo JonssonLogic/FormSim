@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@implementer-a'
 created_date: '2026-12-13T18:08:15Z'
-updated_date: '2026-12-26T06:30:59Z'
+updated_date: '2026-12-26T18:59:42Z'
 labels:
   - tier-a
   - lane-validation
@@ -79,6 +79,8 @@ M1's milestone demo: a dome-stretch test that runs end to end (project file, STL
 2026-12-26 · Opus 5.5 · M1's dome stretch: `benchmarks/dome/` (full and coarse `formsim-project.json`, `tools/punch.stl` written by `punch.rs`, README), `crates/formsim-api/tests/m1_dome.rs` (12 tests: the projects, the punch, the coarse run and the full dome's results against FS-110's checks, through one `Checks` struct that prints the log's table), `docs/validation/` (README, `log.md` with the first entry, `m1-demo.md`) · all 12 tests pass; the full dome ran with `formsim run` (115.9 s, 16 threads) and passes every check; `cargo xtask check` green; the viewer step of `m1-demo.md` awaits the owner · follow-up: the owner decides how the balance check treats the contact onset, whose transient brings the coarse dome to 0.901 % of the 1 % limit (an ADR; perhaps also whether `formsim run` should report the history rows' largest balance error next to every step's); the owner decides whether the stroke should stay within the BH250 table; a scheduled job could run the full dome and its check (FS-601's benchmark history) · open questions: the owner confirms the dome's setup, a proposal, in the demo · `cargo test -p formsim-api --test m1_dome -- --nocapture`; `cargo run --release -p formsim-cli -- run benchmarks/dome`; `FORMSIM_DOME_RESULTS=<run folder>/forming.fsres cargo test -p formsim-api --test m1_dome full_dome -- --nocapture`; `cargo run --release -p formsim-app -- <run folder>/forming.fsres`
 
 2026-12-26 · Opus 5.5 (orchestrator) · Review of #42: round 1 on e1f3655 requested changes (a ratio over a non-positive Eint passed the energy checks; seven Should fix points), fixed in 81df9ce and 93425c9, approved in round 2. Round 1 found the coarse dome's 0.901 % balance error to be the explicit scheme's own error at a contact onset (2.5 % of the penalty energy while contact dominates), not a defect: FS-290 asks the owner. The full dome ran again with --threads 4 and gave the 16-thread values digit for digit. For the owner's demo: the setup is a proposal to confirm; at the pole the plastic strain passes the end of the BH250 table from t = 10.53 ms (one beyond_table warning, 37 % thinning), so the owner may want a shorter stroke; formsim run prints "largest energy balance error 1.968 %" (every step) while the rows' largest is 0.069 % (FS-290, question 2). FS-113's criterion 6 is the viewer step of m1-demo.md.
+
+2026-12-26 · Opus 5.5 (orchestrator) · The owner's M1 demo, in a milestone-demo session: every step of docs/validation/m1-demo.md held on main at 6388907. Step 1: 14 tests pass, the coarse table as in the log. Step 2: `formsim run` exit 0 in 119.9 s on 16 threads, the one beyond-table warning and the expected last line; its forming.fsres is identical byte for byte to the logged run of 20261226T053044Z. Step 3: the full dome's table as in the log. Step 4: all seven viewer items held (the owner checked items 4 to 7 and the punch from below); the pole at 19.8996 mm, read from the results file. **The owner approved M1's demo and the dome's setup as proposed**, with the 20 mm stroke kept (the beyond-table warning stays) and the CLI's per-step "largest energy balance error" line left to FS-290. The owner also asked for CAD-like navigation in the viewer: FS-292.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
