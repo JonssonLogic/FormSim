@@ -11,6 +11,10 @@
 //! The checks and their limits are FS-110's: plausibility limits for a walking skeleton, not
 //! accuracy targets. docs/validation/log.md records both domes' values and how close each comes
 //! to its limit.
+//!
+//! FS-290 changes two checks as ADR-0013 decided: the balance check counts the history rows
+//! from the end of the first ramp on, t ≥ tr, as the kinetic and hourglass checks do, and the
+//! hourglass check bounds the magnitude |Ehg| over Eint.
 
 mod common;
 
@@ -18,6 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use formsim_api::{
     Control, EndTime, FileEnd, Outcome, Project, Results, RunOptions, derived,
@@ -293,33 +298,77 @@ fn norm(a: [f64; 3]) -> f64 {
 
 #[test]
 fn the_coarse_dome_runs_and_passes_every_plausibility_check() {
-    // A copy, so that the run's folder does not go into the repository.
-    let folder = common::project_folder("m1-dome-coarse");
-    for file in ["formsim-project.json", "tools/punch.stl"] {
-        fs::copy(coarse_dome().join(file), folder.join(file)).expect("the coarse dome copies");
-    }
-    let project = Project::open(&folder).expect("the coarse dome opens");
-    let run = project
-        .run(&RunOptions::default(), |_| Control::Continue)
-        .unwrap_or_else(|errors| panic!("the coarse dome starts: {errors:?}"));
-    assert_eq!(run.outcome(), Outcome::Completed, "{:?}", run.diagnostics());
-    // A warning, such as a strain past the hardening table's end, which the full dome reaches
-    // at its pole, fails no check; it is shown with the values.
-    for diagnostic in run.diagnostics() {
-        println!("{diagnostic}");
-    }
-    let results = Results::open(run.forming_results()).expect("the results open");
-    let mesh = results.mesh().expect("the results hold the mesh");
-    assert_eq!((mesh.nodes.len(), mesh.elements.len()), COARSE_MESH);
-    assert_eq!(mesh.integration_points, INTEGRATION_POINTS);
-    assert!(
-        mesh.initial_thickness
-            .iter()
-            .all(|&t| f64::from(t) == THICKNESS)
-    );
-    let checks = Checks::of(&results);
+    let checks = &coarse_dome_run().checks;
     println!("The coarse dome:\n{checks}");
     checks.assert_plausible();
+}
+
+#[test]
+#[ignore = "FS-290"]
+fn the_coarse_domes_energy_checks_count_the_rows_from_the_first_ramp_on() {
+    let CoarseDomeRun { checks, history } = coarse_dome_run();
+    // Each row's time is compared with tr here, independently of `largest_after`.
+    let from_the_ramp_on = |value: &dyn Fn(usize) -> f64| {
+        largest(
+            (0..history.time.len())
+                .filter(|&row| history.time[row] >= RAMP_TIME)
+                .map(value),
+        )
+    };
+    // ADR-0013's table: the coarse dome's row at t = 0.5612 ms, before the first ramp ends,
+    // holds a balance error of 0.901 %, and its rows from tr on stay below 0.005 %. A balance
+    // check over every row takes the first, and fails here.
+    let every_row = largest(history.balance_error.iter().copied());
+    let balance = from_the_ramp_on(&|row| history.balance_error[row]);
+    println!("the balance error: {every_row} over every row, {balance} from tr on");
+    assert_eq!(checks.balance_error, balance);
+    // The coarse dome's Ehg is not negative, so the magnitude changes nothing here; the value
+    // is still the largest of the rows from tr on.
+    let hourglass = from_the_ramp_on(&|row| history.hourglass[row].abs() / history.internal[row]);
+    assert_eq!(checks.hourglass_ratio, hourglass);
+}
+
+/// The coarse dome's run through formsim-api, made once for the tests that need it: the values
+/// of its checks, and the history columns that they come from.
+struct CoarseDomeRun {
+    checks: Checks,
+    history: History,
+}
+
+/// Runs the coarse dome at the first call, and returns that run from then on. A run that does
+/// not complete panics in each test that asks for it.
+fn coarse_dome_run() -> &'static CoarseDomeRun {
+    static RUN: OnceLock<CoarseDomeRun> = OnceLock::new();
+    RUN.get_or_init(|| {
+        // A copy, so that the run's folder does not go into the repository.
+        let folder = common::project_folder("m1-dome-coarse");
+        for file in ["formsim-project.json", "tools/punch.stl"] {
+            fs::copy(coarse_dome().join(file), folder.join(file)).expect("the coarse dome copies");
+        }
+        let project = Project::open(&folder).expect("the coarse dome opens");
+        let run = project
+            .run(&RunOptions::default(), |_| Control::Continue)
+            .unwrap_or_else(|errors| panic!("the coarse dome starts: {errors:?}"));
+        assert_eq!(run.outcome(), Outcome::Completed, "{:?}", run.diagnostics());
+        // A warning, such as a strain past the hardening table's end, which the full dome
+        // reaches at its pole, fails no check; it is shown with the values.
+        for diagnostic in run.diagnostics() {
+            println!("{diagnostic}");
+        }
+        let results = Results::open(run.forming_results()).expect("the results open");
+        let mesh = results.mesh().expect("the results hold the mesh");
+        assert_eq!((mesh.nodes.len(), mesh.elements.len()), COARSE_MESH);
+        assert_eq!(mesh.integration_points, INTEGRATION_POINTS);
+        assert!(
+            mesh.initial_thickness
+                .iter()
+                .all(|&t| f64::from(t) == THICKNESS)
+        );
+        CoarseDomeRun {
+            checks: Checks::of(&results),
+            history: History::of(&results),
+        }
+    })
 }
 
 #[test]
@@ -638,6 +687,37 @@ fn largest_ratio_after(times: &[f64], numerators: &[f64], denominators: &[f64], 
     )
 }
 
+/// The largest of `values[r]` over the rows r whose time `times[r]` is `from` or later; NaN if
+/// one of them is NaN or there are none, as for [`largest`].
+///
+/// The balance check takes it from the end of the first ramp on, t ≥ tr (FS-290; ADR-0013).
+/// At a contact onset the central-difference scheme misses Σa Δt²|fa|²/(8 ma), 2.5 % of the
+/// penalty energy, while the penalty springs hold most of the run's energy: the coarse dome's
+/// row at t = 0.5612 ms, before tr, holds 0.901 %, and its rows from tr on stay below 0.005 %.
+fn largest_after(times: &[f64], values: &[f64], from: f64) -> f64 {
+    let _ = (times, values);
+    todo!("FS-290: the largest value of the rows from t = {from} s on")
+}
+
+/// The largest ratio |numerators[r]| / denominators[r] of the rows r whose time is `from` or
+/// later: [`largest_ratio_after`] of the numerators' magnitudes, so NaN if one is NaN, if a
+/// denominator is not positive, or if there are none. Only the numerator's sign is dropped: a
+/// row with a negative denominator still fails.
+///
+/// The hourglass check takes it (FS-290; ADR-0013). M1's hourglass resultants are elastic, so
+/// Ehg is not negative when it is computed correctly (docs/theory/shell.md, "Hourglass
+/// control"). A negative Ehg of real size means a sign error, and its magnitude fails the check
+/// |Ehg| ≤ 0.1·Eint, which Ehg ≤ 0.1·Eint lets pass; round-off near zero stays far below it.
+fn largest_magnitude_ratio_after(
+    times: &[f64],
+    numerators: &[f64],
+    denominators: &[f64],
+    from: f64,
+) -> f64 {
+    let _ = (times, numerators, denominators);
+    todo!("FS-290: the largest ratio of a magnitude of the rows from t = {from} s on")
+}
+
 /// The first row whose stroke is `stroke` or more.
 fn first_row_at_or_past(strokes: &[f64], stroke: f64) -> Option<usize> {
     strokes.iter().position(|&s| s >= stroke)
@@ -853,6 +933,79 @@ fn the_ratio_counts_only_the_rows_from_the_time_on() {
     // large makes Eint = Wint − Ehg negative.
     let negative = [0.0, 1.0, 10.0, -100.0];
     assert!(largest_ratio_after(&times, &kinetic, &negative, 0.001).is_nan());
+}
+
+#[test]
+#[ignore = "FS-290"]
+fn the_balance_check_counts_the_rows_from_the_end_of_the_first_ramp_on() {
+    let balance = "a balance error above 1 % after the first ramp";
+    let times = [0.0, 0.0005, 0.001, 0.002];
+    let after_the_ramp = |values: [f64; 4]| largest_after(&times, &values, RAMP_TIME);
+
+    // A balance error above 1 % before the first ramp ends, as at a contact onset, does not
+    // count, and the check passes (ADR-0013).
+    let onset = [0.0, 0.02, 0.0001, 0.00005];
+    assert_eq!(after_the_ramp(onset), 0.0001);
+    assert_eq!(
+        failures_with(|c| c.balance_error = after_the_ramp(onset)),
+        Vec::<&str>::new()
+    );
+    // One from tr on fails, and the row at t = tr itself counts.
+    let at_tr = [0.0, 0.0, 0.0101, 0.00005];
+    assert_eq!(after_the_ramp(at_tr), 0.0101);
+    assert_eq!(
+        failures_with(|c| c.balance_error = after_the_ramp(at_tr)),
+        [balance]
+    );
+    // The largest of those rows, not the first or the last.
+    assert_eq!(after_the_ramp([0.0, 0.0, 0.00002, 0.0003]), 0.0003);
+
+    // A NaN from tr on fails, wherever it lies; one before tr does not count.
+    assert!(after_the_ramp([0.0, 0.0, f64::NAN, 0.0001]).is_nan());
+    assert!(after_the_ramp([0.0, 0.0, 0.0001, f64::NAN]).is_nan());
+    assert_eq!(after_the_ramp([f64::NAN, f64::NAN, 0.0001, 0.0002]), 0.0002);
+    // No row from the time on fails: not the 0 of a fold that starts at 0.
+    assert!(largest_after(&times, &onset, 0.003).is_nan());
+    assert!(largest_after(&[], &[], RAMP_TIME).is_nan());
+}
+
+#[test]
+#[ignore = "FS-290"]
+fn the_hourglass_check_bounds_the_magnitude_of_the_hourglass_energy() {
+    let hourglass = "an hourglass energy whose magnitude is above 10 % of the internal energy \
+                     after the first ramp";
+    let times = [0.0, 0.0005, 0.001, 0.002];
+    let internal = [0.0, 1.0, 10.0, 100.0];
+    let ratio = |ehg: [f64; 4]| largest_magnitude_ratio_after(&times, &ehg, &internal, RAMP_TIME);
+
+    // A negative Ehg beyond 10 % of Eint after the first ramp, a sign error, fails (ADR-0013).
+    let negative = [0.0, 0.0, -1.01, 2.0];
+    assert_eq!(ratio(negative), 1.01 / 10.0);
+    assert_eq!(
+        failures_with(|c| c.hourglass_ratio = ratio(negative)),
+        [hourglass]
+    );
+    // One of exactly 10 % passes, as a positive one does.
+    assert_eq!(ratio([0.0, 0.0, -1.0, 2.0]), 0.1);
+    assert_eq!(
+        failures_with(|c| c.hourglass_ratio = ratio([0.0, 0.0, -1.0, 2.0])),
+        Vec::<&str>::new()
+    );
+    assert_eq!(ratio([0.0, 0.0, 0.5, 3.0]), 0.05);
+    // Before the first ramp ends, a negative Ehg does not count, however large.
+    assert_eq!(ratio([0.0, -50.0, 0.2, 3.0]), 0.03);
+
+    // Only Ehg's sign is dropped: a negative Eint after the ramp still fails, though
+    // |Ehg/Eint| and |Ehg|/|Eint| are both 0.05 here.
+    let negative_internal = [0.0, 1.0, 10.0, -100.0];
+    assert!(
+        largest_magnitude_ratio_after(&times, &[0.0, 0.0, 0.5, -5.0], &negative_internal, 0.001)
+            .is_nan()
+    );
+    assert!(largest_magnitude_ratio_after(&times, &[0.0; 4], &[0.0; 4], RAMP_TIME).is_nan());
+    // A NaN fails, and so do no rows from the time on.
+    assert!(ratio([0.0, 0.0, f64::NAN, 3.0]).is_nan());
+    assert!(largest_magnitude_ratio_after(&times, &negative, &internal, 0.003).is_nan());
 }
 
 #[test]
