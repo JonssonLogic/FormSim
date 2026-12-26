@@ -261,8 +261,9 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for LogWriter {
 }
 
 /// The writer of one event of the log, from [`LogWriter`]'s `make_writer`: it writes the event
-/// into the shared file as one line, as [`LogWriter`] says, and returns `Ok` for every write
-/// and flush.
+/// into the shared file as one line, as [`LogWriter`] says, and returns `Ok` for every write,
+/// with the length of the buffer it was given (not of the escaped line, since `write_all`
+/// slices its buffer by that count), and for every flush.
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-287"))]
 pub(crate) struct LogEvent<'a> {
     writer: &'a LogWriter,
@@ -672,6 +673,15 @@ mod tests {
         assert_eq!(error.to_string(), "the disk is full");
         // Taken out: a second call gives nothing.
         assert!(writer.take_first_error().is_none());
+        // The layer is told that a failed write succeeded, with the length of its own buffer.
+        use tracing_subscriber::fmt::MakeWriter as _;
+        let (file, _) = Scripted::writes(&[Some("the disk is full")]);
+        let writer = LogWriter::new(file);
+        assert_eq!(
+            writer.make_writer().write(b"first\nsecond\n").ok(),
+            Some(13)
+        );
+        assert!(writer.take_first_error().is_some());
     }
 
     #[test]
