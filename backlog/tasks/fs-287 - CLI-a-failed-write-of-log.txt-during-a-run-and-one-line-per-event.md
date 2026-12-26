@@ -4,10 +4,10 @@ title: 'CLI: a failed write of log.txt during a run, and one line per event'
 status: To Do
 assignee: []
 created_date: '2026-12-25T21:14:19Z'
+updated_date: '2026-12-26T20:26:29Z'
 labels:
   - tier-b
   - lane-api
-  - needs-owner
 dependencies:
   - FS-108
 ordinal: 287000
@@ -23,6 +23,8 @@ From FS-108's review (#40, round 1); a question for the owner, because the fix a
 - The subscriber escapes ESC and the C1 controls but not `\n`, so a message that quotes project text with a newline spans several lines of `log.txt`, although the doc comment says "one line per event".
 
 Options: (a) `.log_internal_errors(false)`: lines are lost without a word; (b) a writer that keeps the first I/O error, and a new CLI warning entry (for example `cli.log.write`) that the run prints once at its end, with the cause and the fix; the run's status stays as the run decides. The review recommends (b). Either way, newlines in a message are escaped as `\n` so that each event stays one line.
+
+**Decided by the owner on 2026-12-26: (b).** The writer keeps the first I/O error and prints nothing while it holds the file's lock; the run prints one CLI warning at its end, with the cause and the fix, through the string table; the run's exit status stays as the run decides. Stopping the run at the first failed log write was not chosen: the results file is what counts, and a full disk stops the run through the results writer's own error.
 
 **Requirements:** R-UX-01 (cause and fix), R-API-02.
 
@@ -41,3 +43,9 @@ Options: (a) `.log_internal_errors(false)`: lines are lost without a word; (b) a
 - [ ] #6 CHANGELOG entry for user-visible changes; before/after benchmark for hot-code changes
 - [ ] #7 Student-facing errors are dialogs with cause and fix; UI strings are in the string table
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-26 · Opus 5.5 (orchestrator) · Decided by the owner in the decisions session: option (b), the first write error kept and one warning at the end of the run, with its cause and fix; the exit status unchanged. Newlines escaped as \n either way. The task still needs its criteria before Ready.
+<!-- SECTION:NOTES:END -->
