@@ -24,7 +24,7 @@ punch of radius 25 mm, without friction. The setup was a proposal: the owner con
 cargo test -p formsim-api --test m1_dome -- --nocapture
 ```
 
-The 12 tests pass:
+The 14 tests pass:
 
 - both projects validate without diagnostics and mesh as the setup says: 2688 elements and
   2753 nodes for the full dome, 429 and 456 for the coarse one;
@@ -32,6 +32,8 @@ The 12 tests pass:
   hemisphere of the setup: its largest chordal error is 0.0069 mm;
 - the coarse dome runs through formsim-api and passes every check of step 5; the test prints
   its table, which is the coarse dome's table in [log.md](log.md);
+- each check fails a value just past its limit, and only that check, and the checks' helpers
+  work as their tests describe;
 - the test of the full dome's results says that `FORMSIM_DOME_RESULTS` is not set; step 3 sets
   it.
 
@@ -42,8 +44,12 @@ $run = cargo run --release -p formsim-cli -- run benchmarks/dome
 $run
 ```
 
-Git Bash: `run=$(cargo run --release -p formsim-cli -- run benchmarks/dome)`, then
-`echo "$run"`.
+In Git Bash:
+
+```text
+run=$(cargo run --release -p formsim-cli -- run benchmarks/dome)
+echo "$run"
+```
 
 `formsim run` prints the run folder on stdout, which `$run` keeps, and everything else on
 stderr. It must show:
@@ -70,15 +76,21 @@ stderr. It must show:
 
 ```text
 $env:FORMSIM_DOME_RESULTS = "$run\forming.fsres"
-cargo test -p formsim-api --test m1_dome full_dome -- --nocapture
+cargo test -p formsim-api --test m1_dome full_domes_results -- --nocapture
 Remove-Item Env:FORMSIM_DOME_RESULTS
 ```
 
-Git Bash: `FORMSIM_DOME_RESULTS="$run/forming.fsres" cargo test -p formsim-api --test m1_dome
-full_dome -- --nocapture`.
+In Git Bash, one command:
 
-The test `the_full_domes_results_pass_every_plausibility_check` passes and prints the table of
-step 5. A build's results do not depend on the thread count (R-EXP-02), so the log's build
+```text
+FORMSIM_DOME_RESULTS="$run/forming.fsres" cargo test -p formsim-api --test m1_dome full_domes_results -- --nocapture
+```
+
+The filter selects one test, `the_full_domes_results_pass_every_plausibility_check`, which
+passes and prints the table of step 5. **The printed table is the evidence,** not the test's
+"ok": without the variable, or with its name mistyped, the test checks nothing, prints the
+note `FORMSIM_DOME_RESULTS is not set, so no full dome's results are checked`, and still
+passes. A build's results do not depend on the thread count (R-EXP-02), so the log's build
 gives the table's values with any `--threads`. A relative path in `FORMSIM_DOME_RESULTS` is
 taken from the repository's root.
 
@@ -117,7 +129,7 @@ against 0.35 %). The full dome, from [log.md](log.md):
 
 | Check | Limit | Value |
 |---|---|---|
-| The run completes | the file closed, 21 states, the last at t ≥ T = 0.011 s | closed, 21 states, the last at t = 0.011000117715670707 s |
+| The run completes | the file closed, 21 states, the last at t ≥ T = 0.011 s; the last history row at s = S = 20 mm, to 0.001 mm | closed, 21 states, the last at t = 0.011000117715670707 s; the last row at s = 20.000 mm |
 | Balance error, the largest of the 1001 history rows | ≤ 1 % | 0.069 % |
 | Kinetic energy over internal energy, the largest after the first ramp | ≤ 10 % | 5.790 % |
 | Hourglass energy over internal energy, the largest after the first ramp | ≤ 10 % | 0.694 % |
@@ -130,11 +142,15 @@ against 0.35 %). The full dome, from [log.md](log.md):
 What each check measures, in `crates/formsim-api/tests/m1_dome.rs`:
 
 - **The run completes:** the results file is closed, with the initial state and 20 more, the
-  last at the end of the punch's motion, T = S/V + tr = 11 ms.
+  last at the end of the punch's motion, T = S/V + tr = 11 ms; and the last history row,
+  where the force at the end is read, lies at the end of the stroke, s = S = 20 mm, which T
+  alone does not pin.
 - **Balance error:** the energy balance error of docs/theory/explicit.md, "Energies", at every
   history row: one every thousandth of the end time, and one at each state.
 - **Kinetic and hourglass energy:** each over the internal energy Eint, at every history row
-  from the end of the first ramp, t ≥ 1 ms, on.
+  from the end of the first ramp, t ≥ 1 ms, on. A row whose Eint is not positive fails both:
+  with a negative Eint, Ekin ≤ 10 % of Eint cannot hold, though the ratio is below 10 %, and
+  a run without internal energy after the ramp has formed nothing.
 - **The largest thinning:** the nodal thinning in %, as the viewer shows it, in the last state;
   the distance of its node from the punch's axis, the Z axis.
 - **Symmetry:** the largest difference in nodal thinning in the last state between each node

@@ -22,8 +22,9 @@
 //!
 //! **The same file on every system:** the coordinates come from +, −, ×, ÷ and √ of whole
 //! numbers and the apex's height, which IEEE 754 rounds the same way everywhere, and a quarter
-//! turn only swaps two coordinates and changes a sign. Nothing uses sin or cos, whose last bit depends on the system's maths
-//! library. So the file is the same on every system, and its four-fold symmetry is exact.
+//! turn only swaps two coordinates and changes a sign. Nothing uses sin or cos, whose last bit
+//! depends on the system's maths library. So the file is the same on every system, and its
+//! four-fold symmetry is exact.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -101,8 +102,10 @@ fn turned(p: [f32; 3], turns: u32) -> [f32; 3] {
     [x + 0.0, y + 0.0, z]
 }
 
-/// The unit normal of a triangle by the right-hand rule, for the file's facet normal: FormSim
-/// takes the normal from the order of the vertices and does not read it, but other programs do.
+/// The unit normal of a triangle by the right-hand rule, for the file's facet normal. FormSim
+/// takes the geometry's normal from the order of the vertices; it reads the stored normal only
+/// to count the facets whose stored normal disagrees with that order (the STL import's
+/// `flipped_facet_normals`). Other programs may use it.
 fn normal(triangle: [[f32; 3]; 3]) -> [f32; 3] {
     let [p, q, r] = triangle.map(|v| v.map(f64::from));
     let (u, v) = (

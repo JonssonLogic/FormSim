@@ -38,7 +38,7 @@ cargo run --release -p formsim-cli -- run benchmarks/dome
 
 | Check | Limit | Value |
 |---|---|---|
-| The run completes | the file closed, 21 states, the last at t ≥ T = 0.011 s | closed, 21 states, the last at t = 0.011000117715670707 s |
+| The run completes | the file closed, 21 states, the last at t ≥ T = 0.011 s; the last history row at s = S = 20 mm, to 0.001 mm | closed, 21 states, the last at t = 0.011000117715670707 s; the last row at s = 20.000 mm |
 | Balance error, the largest of the 1001 history rows | ≤ 1 % | 0.069 % |
 | Kinetic energy over internal energy, the largest after the first ramp | ≤ 10 % | 5.790 % |
 | Hourglass energy over internal energy, the largest after the first ramp | ≤ 10 % | 0.694 % |
@@ -48,8 +48,9 @@ cargo run --release -p formsim-cli -- run benchmarks/dome
 | Punch force along +Z at half the stroke, s = 10.000 mm | > 0 | 10742.8 N |
 | Punch force along +Z at the end, s = 20.000 mm | larger than at half the stroke | 26029.6 N |
 
-The kinetic energy peaks just after the first ramp, at t = 1.0 ms, and falls below 1 % of the
-internal energy by t = 2 ms. The volume grows by the elastic dilatation of the biaxially
+Ekin/Eint is largest at the first history row after the first ramp, t = 1.0 ms, and stays
+below 1 % from t = 1.6 ms on. Ekin itself is largest later, 22.8 N·mm at t = 6.6 ms, while
+Eint grows far faster. The volume grows by the elastic dilatation of the biaxially
 stretched sheet, (1 − 2ν)(σ1 + σ2)/E, about 0.2 % at 500 MPa.
 
 ### The coarse dome, in the test suite
@@ -66,7 +67,7 @@ cargo test -p formsim-api --test m1_dome -- --nocapture
 
 | Check | Limit | Value |
 |---|---|---|
-| The run completes | the file closed, 21 states, the last at t ≥ T = 0.011 s | closed, 21 states, the last at t = 0.011000085403162886 s |
+| The run completes | the file closed, 21 states, the last at t ≥ T = 0.011 s; the last history row at s = S = 20 mm, to 0.001 mm | closed, 21 states, the last at t = 0.011000085403162886 s; the last row at s = 20.000 mm |
 | Balance error, the largest of the 1001 history rows | ≤ 1 % | 0.901 % |
 | Kinetic energy over internal energy, the largest after the first ramp | ≤ 10 % | 6.096 % |
 | Hourglass energy over internal energy, the largest after the first ramp | ≤ 10 % | 1.858 % |
