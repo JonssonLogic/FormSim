@@ -42,6 +42,10 @@ const RAMP_TIME: f64 = 0.001;
 /// (docs/theory/explicit.md#tool-motion), in s.
 const END_TIME: f64 = STROKE / SPEED + RAMP_TIME;
 
+/// How close the last history row's stroke must lie to S, in mm: far above the f32 rounding of
+/// a stroke of 20 mm, 2e-6 mm, and far below a stroke that differs from the task's.
+const STROKE_TOLERANCE: f64 = 1e-3;
+
 /// The output states after the initial one (FS-110).
 const OUTPUT_STATES: usize = 20;
 
@@ -433,14 +437,19 @@ impl Checks {
     }
 
     /// The checks that fail, each in a few words; none for a plausible run. A NaN fails every
-    /// check it enters.
+    /// check it enters. The run completes only if its last history row, where the force at the
+    /// end is read, lies at the end of the stroke S, which the end time T = S/V + tr alone does
+    /// not pin.
     fn failures(&self) -> Vec<&'static str> {
         let [start, end] = self.volume;
         let [_, half_force] = self.half_stroke;
-        let [_, end_force] = self.end_of_stroke;
+        let [stroke, end_force] = self.end_of_stroke;
         [
             (
-                self.closed && self.states == 1 + OUTPUT_STATES && self.last_time >= END_TIME,
+                self.closed
+                    && self.states == 1 + OUTPUT_STATES
+                    && self.last_time >= END_TIME
+                    && (stroke - STROKE).abs() <= STROKE_TOLERANCE,
                 "the run did not complete",
             ),
             (self.balance_error <= 0.01, "a balance error above 1 %"),
@@ -495,8 +504,9 @@ impl fmt::Display for Checks {
         writeln!(f, "|---|---|---|")?;
         writeln!(
             f,
-            "| The run completes | the file closed, {} states, the last at t ≥ T = {END_TIME} s \
-             | {closed}, {} states, the last at t = {} s |",
+            "| The run completes | the file closed, {} states, the last at t ≥ T = {END_TIME} s; \
+             the last history row at s = S = {STROKE} mm, to {STROKE_TOLERANCE} mm \
+             | {closed}, {} states, the last at t = {} s; the last row at s = {stroke:.3} mm |",
             1 + OUTPUT_STATES,
             self.states,
             self.last_time
@@ -606,14 +616,25 @@ fn largest(values: impl IntoIterator<Item = f64>) -> f64 {
 }
 
 /// The largest ratio `numerators[r] / denominators[r]` of the rows r whose time is `from` or
-/// later; NaN if one is NaN or there are none.
+/// later; NaN if one is NaN, if a denominator is not positive, or if there are none.
+///
+/// A check numerator ≤ c·denominator, c > 0, with a numerator ≥ 0 such as Ekin or Ehg, fails
+/// for a negative denominator, though the ratio is then below c; and a run without internal
+/// energy after the first ramp has formed nothing. So such a row makes the ratio NaN, which
+/// fails the check.
 fn largest_ratio_after(times: &[f64], numerators: &[f64], denominators: &[f64], from: f64) -> f64 {
     largest(
         times
             .iter()
             .zip(numerators.iter().zip(denominators))
             .filter(|(time, _)| **time >= from)
-            .map(|(_, (numerator, denominator))| numerator / denominator),
+            .map(|(_, (&numerator, &denominator))| {
+                if denominator > 0.0 {
+                    numerator / denominator
+                } else {
+                    f64::NAN
+                }
+            }),
     )
 }
 
@@ -664,7 +685,147 @@ fn volume(nodes: &[[f32; 3]], elements: &[[u32; 4]], thickness: &[f32]) -> f64 {
 }
 
 // ------------------------------------------------------------------------------------------
-// The checks' helpers
+// The checks' limits and helpers
+
+/// The checks of a plausible run: the coarse dome's values (docs/validation/log.md).
+fn plausible() -> Checks {
+    Checks {
+        closed: true,
+        states: 1 + OUTPUT_STATES,
+        last_time: 0.011000085403162886,
+        rows: 1001,
+        balance_error: 0.00901,
+        kinetic_ratio: 0.06096,
+        hourglass_ratio: 0.01858,
+        thinning: 34.87,
+        thinning_radius: 3.40,
+        symmetry: 0.0284,
+        volume: [7834.88, 7846.56],
+        half_stroke: [10.0, 10793.2],
+        end_of_stroke: [20.0, 26376.3],
+    }
+}
+
+/// The failures of [`plausible`]'s checks after `change`.
+fn failures_with(change: impl FnOnce(&mut Checks)) -> Vec<&'static str> {
+    let mut checks = plausible();
+    change(&mut checks);
+    checks.failures()
+}
+
+#[test]
+fn each_check_fails_alone_just_past_its_limit() {
+    let completes = "the run did not complete";
+    let balance = "a balance error above 1 %";
+    let kinetic = "a kinetic energy above 10 % of the internal energy after the first ramp";
+    let hourglass = "an hourglass energy above 10 % of the internal energy after the first ramp";
+    let thinning = "no thinning";
+    let pole = "the largest thinning farther than 10 mm from the pole";
+    let symmetry = "thinning that differs a quarter turn away by more than 1 % of the largest";
+    let volume = "a volume Σ A·t that changed by more than 1 %";
+    let half_force = "no upward punch force at half the stroke";
+    let end_force = "a punch force at the end no larger than at half the stroke";
+    assert_eq!(plausible().failures(), Vec::<&str>::new());
+
+    // The run completes: the file closed, 1 + 20 states, the last at T or later, and the last
+    // history row at the end of the stroke, S = 20 mm, not only at T = S/V + tr.
+    assert_eq!(failures_with(|c| c.closed = false), [completes]);
+    assert_eq!(failures_with(|c| c.states = OUTPUT_STATES), [completes]);
+    assert_eq!(failures_with(|c| c.states = 2 + OUTPUT_STATES), [completes]);
+    assert_eq!(
+        failures_with(|c| c.last_time = END_TIME - 1e-6),
+        [completes]
+    );
+    assert_eq!(
+        failures_with(|c| c.end_of_stroke[0] = STROKE - 0.0011),
+        [completes]
+    );
+    assert_eq!(
+        failures_with(|c| c.end_of_stroke[0] = STROKE + 0.0011),
+        [completes]
+    );
+    // S = 18 mm with tr = 2 ms has the same T.
+    assert_eq!(failures_with(|c| c.end_of_stroke[0] = 18.0), [completes]);
+
+    // The balance error and the two ratios are fractions, so a limit written in % would let
+    // these pass.
+    assert_eq!(failures_with(|c| c.balance_error = 0.0101), [balance]);
+    assert_eq!(failures_with(|c| c.kinetic_ratio = 0.101), [kinetic]);
+    assert_eq!(failures_with(|c| c.hourglass_ratio = 0.101), [hourglass]);
+
+    // Thinning and its symmetry are in %, the radius in mm.
+    assert_eq!(
+        failures_with(|c| {
+            c.thinning = 0.0;
+            c.symmetry = 0.0;
+        }),
+        [thinning]
+    );
+    assert_eq!(failures_with(|c| c.thinning_radius = 10.01), [pole]);
+    assert_eq!(
+        failures_with(|c| c.symmetry = 0.0101 * c.thinning),
+        [symmetry]
+    );
+
+    // The volume, either way.
+    assert_eq!(
+        failures_with(|c| c.volume[1] = 1.0101 * c.volume[0]),
+        [volume]
+    );
+    assert_eq!(
+        failures_with(|c| c.volume[1] = 0.9899 * c.volume[0]),
+        [volume]
+    );
+
+    // The punch force: positive at half the stroke, and larger at the end.
+    assert_eq!(failures_with(|c| c.half_stroke[1] = 0.0), [half_force]);
+    assert_eq!(
+        failures_with(|c| c.end_of_stroke[1] = c.half_stroke[1]),
+        [end_force]
+    );
+
+    // A NaN fails every check it enters.
+    assert_eq!(failures_with(|c| c.last_time = f64::NAN), [completes]);
+    assert_eq!(
+        failures_with(|c| c.end_of_stroke[0] = f64::NAN),
+        [completes]
+    );
+    assert_eq!(failures_with(|c| c.balance_error = f64::NAN), [balance]);
+    assert_eq!(failures_with(|c| c.kinetic_ratio = f64::NAN), [kinetic]);
+    assert_eq!(failures_with(|c| c.hourglass_ratio = f64::NAN), [hourglass]);
+    assert_eq!(
+        failures_with(|c| c.thinning = f64::NAN),
+        [thinning, symmetry]
+    );
+    assert_eq!(failures_with(|c| c.thinning_radius = f64::NAN), [pole]);
+    assert_eq!(failures_with(|c| c.symmetry = f64::NAN), [symmetry]);
+    assert_eq!(failures_with(|c| c.volume[0] = f64::NAN), [volume]);
+    assert_eq!(failures_with(|c| c.volume[1] = f64::NAN), [volume]);
+    assert_eq!(
+        failures_with(|c| c.half_stroke[1] = f64::NAN),
+        [half_force, end_force]
+    );
+    assert_eq!(
+        failures_with(|c| c.end_of_stroke[1] = f64::NAN),
+        [end_force]
+    );
+}
+
+#[test]
+fn a_value_at_an_at_most_or_within_limit_passes() {
+    let mut checks = plausible();
+    checks.last_time = END_TIME;
+    checks.balance_error = 0.01;
+    checks.kinetic_ratio = 0.1;
+    checks.hourglass_ratio = 0.1;
+    checks.thinning_radius = 10.0;
+    checks.symmetry = 0.01 * checks.thinning;
+    // 1 % of 1000 mm³ is 10 mm³, and 1000 ± 10 is exact in f64.
+    checks.volume = [1000.0, 1010.0];
+    assert_eq!(checks.failures(), Vec::<&str>::new());
+    checks.volume = [1000.0, 990.0];
+    assert_eq!(checks.failures(), Vec::<&str>::new());
+}
 
 #[test]
 fn largest_is_nan_if_a_value_is_or_there_is_none() {
@@ -687,6 +848,11 @@ fn the_ratio_counts_only_the_rows_from_the_time_on() {
     // No internal energy after the ramp is a failure, not a pass.
     assert!(largest_ratio_after(&times, &[0.0; 4], &[0.0; 4], 0.001).is_nan());
     assert!(largest_ratio_after(&times, &kinetic, &internal, 0.003).is_nan());
+    // A negative internal energy after the ramp fails too: Ekin ≤ 0.1·Eint cannot hold for
+    // Ekin ≥ 0, though the ratio, −0.03 here, is below 0.1. An hourglass energy counted too
+    // large makes Eint = Wint − Ehg negative.
+    let negative = [0.0, 1.0, 10.0, -100.0];
+    assert!(largest_ratio_after(&times, &kinetic, &negative, 0.001).is_nan());
 }
 
 #[test]
