@@ -90,21 +90,61 @@ fn rust_files(folder: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// The tasks whose scaffold is in `src/` and not yet implemented: FS-280, FS-287 and FS-288
+/// (their scaffold's pull request). Each implementer removes its own task from the list, in the
+/// pull request that removes the last of its markers.
+const OPEN_SCAFFOLDS: &[&str] = &["FS-280", "FS-287", "FS-288"];
+
+/// The markers that a scaffold leaves in `src/`, each followed by the task it names: a
+/// `todo!("FS-NNN: …")`, a `reason = "scaffold for FS-NNN"` and an `ignore = "FS-NNN"`.
+const MARKERS: [(&str, &str); 3] = [
+    ("todo!(", "\"FS-"),
+    ("scaffold for ", "FS-"),
+    ("ignore = ", "\"FS-"),
+];
+
 #[test]
 fn the_sources_keep_nothing_of_the_scaffold() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let files = rust_files(&src);
     assert!(files.len() >= 4, "{files:?}");
+    // Every marker names a task of OPEN_SCAFFOLDS, so FS-108's scaffold has left nothing, and
+    // every task of OPEN_SCAFFOLDS still has a marker, so an implemented task leaves the list.
+    let mut named = BTreeSet::new();
     for file in files {
         let text = fs::read_to_string(&file).expect("a source file reads");
-        for left in [
-            "scaffold for FS-108",
-            "ignore = \"FS-108\"",
-            "todo!(",
-            "unimplemented!(",
-        ] {
-            assert!(!text.contains(left), "{} holds {left:?}", file.display());
+        assert!(
+            !text.contains("unimplemented!("),
+            "{} holds \"unimplemented!(\"",
+            file.display()
+        );
+        for (marker, prefix) in MARKERS {
+            for (at, _) in text.match_indices(marker) {
+                // rustfmt may move a long message onto the next line.
+                let rest = text[at + marker.len()..].trim_start();
+                let task = rest
+                    .strip_prefix(prefix)
+                    .and_then(|after| after.get(..3))
+                    .map(|digits| format!("FS-{digits}"));
+                match task {
+                    Some(task) if OPEN_SCAFFOLDS.contains(&task.as_str()) => {
+                        named.insert(task);
+                    }
+                    _ => panic!(
+                        "{} holds {marker:?} followed by {:?}, which names no task of \
+                         OPEN_SCAFFOLDS {OPEN_SCAFFOLDS:?}",
+                        file.display(),
+                        rest.chars().take(16).collect::<String>()
+                    ),
+                }
+            }
         }
+    }
+    for task in OPEN_SCAFFOLDS {
+        assert!(
+            named.contains(*task),
+            "src/ holds no marker of {task} any more: remove it from OPEN_SCAFFOLDS"
+        );
     }
 }
 
