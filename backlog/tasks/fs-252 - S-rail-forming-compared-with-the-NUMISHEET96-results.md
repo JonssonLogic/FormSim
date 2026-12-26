@@ -4,7 +4,7 @@ title: S-rail forming compared with the NUMISHEET'96 results
 status: To Do
 assignee: []
 created_date: '2026-12-13T18:09:14Z'
-updated_date: '2026-12-15T19:33:32Z'
+updated_date: '2026-12-26T21:35:09Z'
 labels:
   - tier-a
   - lane-validation
@@ -76,4 +76,6 @@ M2's validation: the NUMISHEET'96 S-rail formed in FormSim and compared with the
 - The values are digitized from the figures, with their uncertainty, about 1–2 mm for the key points.
 - The NUMISHEET'93 square cup (Schwarze §4.3) has fully specified tools and measured draw-in at strokes of 15 and 40 mm, and needs no springback. It is a candidate second forming benchmark for M2; the owner decides.
 - The NUMISHEET'96 row of `docs/research/papers-needed.md` changes with the lane's preparation.
+
+2026-12-26 · Opus 5.5 (orchestrator) · The owner requests NUMISHEET'96's benchmark B2 pages (the specification, the experimental results EB 2.01 to EB 2.07, the committee's summary) from the library (#44, `docs/research/papers-needed.md`). Found meanwhile, open: Rojek, Oñate & Postek (1998), J. Mater. Process. Technol. 80–81:620–627, doi:10.1016/S0924-0136(98)00169-1, §7.1: the S-rail in IF steel at 10 kN, E = 2.06e5 MPa, ν = 0.3, Hill (1979) R = 1.82, σ = 526.0 (0.0058 + ε̄p)^0.233 MPa, μ = 0.11, stroke 37 mm; no thickness. Likely the benchmark's third material; the specification confirms it. When this task is detailed, use the copies if they have arrived, otherwise the open sources.
 <!-- SECTION:NOTES:END -->

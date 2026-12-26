@@ -7,6 +7,53 @@ private names, no comparisons with other simulation codes, and no local paths.
 Each entry gives the date and the session, then: started, merged, decided, problems and next
 steps.
 
+## 2026-12-26 · Your decisions (Opus 5.5, orchestrator): ADR-0013, seven tasks decided, three papers requested
+
+The owner went through everything under "Waiting for you", one item at a time: seven tasks
+and three papers. STATUS.md now lists only the three papers, which wait for the library.
+
+- **Merged:** #43, ADR-0013 "Energy checks at a contact onset", as 32722e3; #44, the rows
+  of `docs/research/papers-needed.md`, as 2b53628. For both, the owner's decision in the
+  session was the approval, as for an ADR. Main's CI green.
+- **Decided by the owner** (each on the orchestrator's recommendation, unless noted):
+  - **FS-290** (ADR-0013): the dome's balance check applies from the end of the first ramp,
+    t ≥ tr, limit 1 %; `formsim run` keeps printing the largest balance error over every
+    step, and the figure a run reports is decided once in M2 (FS-230, FS-234, R-RES-09);
+    the hourglass check bounds |Ehg|/Eint ≤ 10 %. FS-290 keeps the test and validation
+    changes (tier C) and needs criteria and a scaffold. Notes on FS-230, FS-234 and FS-279.
+  - **FS-284:** the console is hidden in release builds, in the same pull request as the
+    panics in a message box; debug builds keep it.
+  - **FS-287:** a failed log write keeps the first error, and the run prints one warning
+    with its cause and fix at its end; the exit status stays as the run decides.
+  - **FS-288:** a panic inside the run is caught: an ERROR line in `log.txt`, a new CLI
+    error entry, status 1.
+  - **FS-280:** a failed write of the run folder's path stops before the run with status 2,
+    with a CLI error entry on stderr and in `log.txt` (the orchestrator added the entry to
+    the option). Renamed to say so.
+  - **FS-283:** a font shipped as a fallback after egui's defaults; the texts keep their
+    notation. The font, and an amendment of ADR-0003 for its licence, come to the owner
+    when the task is detailed.
+  - **FS-286:** eframe's `clipboard` feature, and a Copy button that copies a dialog's whole
+    message. ADR-0003 already covers its licences (BSL-1.0 for `clipboard-win` and
+    `error-code`). Renamed to say so.
+  - **Papers:** the owner requests NUMISHEET'96's S-rail pages, NUMISHEET'93's U-channel
+    pages and ISO 12004-2:2021 from the library; the rows stay `needed` until they arrive.
+    The orchestrator had recommended marking NUMISHEET'96 unavailable and dropping
+    ISO 12004-2 (version 1 uses Keeler's curve); the owner chose to fetch both.
+- **Found:**
+  - Rojek, Oñate & Postek (1998, open access) give the S-rail in IF steel at 10 kN: likely
+    the benchmark's third material, which the open sources lacked (note on FS-252).
+  - FS-234's criterion 1 ("the balance closes within 1 % on the dome") must name its figure:
+    over every step, the dome's contact onset reaches 1.968 % (ADR-0013).
+- **Problems:** the session's fetch tool cannot reach web.archive.org, WorldCat or a
+  university research portal (403); the benchmark's old Ohio State pages are for the owner
+  to look up in the Wayback Machine.
+- **Next:**
+  1. Preparation (prompt 4, effort max): M2's theory chapters, task descriptions and
+     scaffolds; FS-292's detailing; the criteria and scaffolds of the tasks decided today,
+     FS-290 first (small, tier C).
+  2. When the library's copies arrive: the three rows become `fetched`.
+
 ## 2026-12-26 · Milestone demo (Opus 5.5, orchestrator): M1 approved; FS-292 filed
 
 The owner ran M1's demo (`docs/validation/m1-demo.md`) with the orchestrator, on main at
