@@ -4,9 +4,8 @@ title: 'App: fonts for the characters that egui''s default fonts lack'
 status: To Do
 assignee: []
 created_date: '2026-12-25T19:53:36Z'
-updated_date: '2026-12-25T19:54:44Z'
+updated_date: '2026-12-26T20:36:30Z'
 labels:
-  - needs-owner
   - lane-results
 milestone: m-5
 dependencies:
@@ -24,9 +23,11 @@ From FS-113's scaffold (#39). egui 0.38's default fonts, the only fonts formsim-
 
 Then `tests/fonts.rs` covers every section the app shows.
 
+**Decided by the owner on 2026-12-26: 1, as a fallback font.** The app ships a font that has the missing characters and adds it after egui's default fonts, so that egui's look stays and only characters the defaults lack come from it. The string table's texts keep their notation. Loading a system font at run time was not chosen: the rendering would depend on the machine, and `tests/fonts.rs` could not check it the same way everywhere. When the task is detailed: choose the font (its coverage of every character the app shows, its size), and write the amendment of ADR-0003 that names it and its licence (most likely OFL-1.1, already an exception for egui's fonts) for the owner to approve before the task is Ready. A test or a look in the app checks that the combining macron sits over ε, since egui lays text out without full shaping.
+
 **Requirements:** R-UX-04.
 
-**Owned paths:** to be set when the task is detailed: `crates/formsim-app/` (the fonts and `tests/fonts.rs`), or the API section of the string table.
+**Owned paths:** to be set when the task is detailed: `crates/formsim-app/` (the font, its loading and `tests/fonts.rs`), the third-party notices for the font's licence.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
@@ -44,4 +45,6 @@ Then `tests/fonts.rs` covers every section the app shows.
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-25 · Opus 5.5 (orchestrator) · For the owner: which way for the characters egui's default fonts lack: a font that has them (a crate or a font file, its licence checked under ADR-0003), or changed texts in the API section (a contract change). Needed before M5's setup UI shows the project's diagnostics.
+
+2026-12-26 · Opus 5.5 (orchestrator) · Decided by the owner in the decisions session: option 1, a font shipped as a fallback after egui's defaults; the texts keep their notation. The font and its licence exception (an amendment of ADR-0003) come to the owner when the task is detailed, before Ready.
 <!-- SECTION:NOTES:END -->
