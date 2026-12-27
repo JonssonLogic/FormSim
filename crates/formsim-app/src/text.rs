@@ -107,6 +107,9 @@ pub struct Labels {
     pub range_global: String,
     /// [`app::DIALOG_OK`]: the button that closes a dialog.
     pub dialog_ok: String,
+    /// [`app::DIALOG_COPY`]: the button that copies a dialog's whole message to the clipboard,
+    /// [`Dialog::copy_text`](crate::dialog::Dialog::copy_text) (FS-286).
+    pub dialog_copy: String,
 }
 
 impl Default for Labels {
@@ -127,6 +130,7 @@ impl Default for Labels {
             range_per_state: text(app::RANGE_PER_STATE, &[]),
             range_global: text(app::RANGE_GLOBAL, &[]),
             dialog_ok: text(app::DIALOG_OK, &[]),
+            dialog_copy: text(app::DIALOG_COPY, &[]),
         }
     }
 }

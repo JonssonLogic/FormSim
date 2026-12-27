@@ -4,7 +4,7 @@
 //! table, and the API section's results entries, the diagnostics of `Results::open` and
 //! `Results::note`. The values filled into the placeholders are not checked, nor are the
 //! system's own windows (the file dialog, the message box and the window's title), which use
-//! the system's fonts.
+//! the system's fonts, nor line breaks, which egui does not draw.
 
 use eframe::egui::{self, FontFamily, FontId};
 use formsim_api::strings::{Entry, api, app};
@@ -35,6 +35,11 @@ fn every_character_of_the_shown_texts_is_in_eguis_default_fonts() {
     for entry in entries {
         for text in std::iter::once(entry.text).chain(entry.fix) {
             for c in text.chars() {
+                // A line break needs no glyph: egui starts a new row at it (the text that a
+                // dialog's Copy button copies has two, FS-286).
+                if c == '\n' {
+                    continue;
+                }
                 for family in [FontFamily::Proportional, FontFamily::Monospace] {
                     let font = FontId::new(14.0, family.clone());
                     if !ctx.fonts_mut(|fonts| fonts.has_glyph(&font, c)) {

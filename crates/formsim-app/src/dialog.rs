@@ -150,6 +150,17 @@ impl Dialog {
     pub fn id_line(&self) -> String {
         text(app::DIALOG_ID, &[("id", &self.id)])
     }
+
+    /// The text that the dialog's Copy button puts on the clipboard (FS-286), for a user to
+    /// paste into a report: [`app::DIALOG_COPY_TEXT`] with the dialog's [`title`](Self::title)
+    /// as `title`, its message as `message` and its [`id_line`](Self::id_line) as `id_line`,
+    /// three lines such as `Error`, `{cause}. Fix: {fix}` and `Message ID: app.load.no_states`.
+    pub fn copy_text(&self) -> String {
+        todo!(
+            "FS-286: the text that Copy puts on the clipboard for {}",
+            self.id
+        )
+    }
 }
 
 /// The dialog of an error of the app's own, from `entry`, which has a fix: an error with the
@@ -330,6 +341,39 @@ mod tests {
                 "cannot start the thread that opens {}: out of threads. Fix: close other \
                  programs, then open the file again",
                 file.display()
+            )
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-286"]
+    fn copy_gives_the_title_the_message_and_the_id_line_one_per_line() {
+        let file = PathBuf::from("runs").join("forming.fsres");
+        let error = Dialog::no_states(&file);
+        assert_eq!(
+            error.copy_text(),
+            format!("Error\n{}\nMessage ID: app.load.no_states", error.message)
+        );
+        let warning = Dialog {
+            id: "api.results.cut",
+            severity: Severity::Warning,
+            message: "the cause. Fix: the fix".to_owned(),
+        };
+        assert_eq!(
+            warning.copy_text(),
+            "Warning\nthe cause. Fix: the fix\nMessage ID: api.results.cut"
+        );
+        // A diagnostic's message, from formsim-api, as the dialog shows it.
+        let missing = std::env::temp_dir()
+            .join("formsim-app-unit")
+            .join(format!("no-such-copy-{}.fsres", std::process::id()));
+        let diagnostic = Results::open(&missing).expect_err("there is no such file");
+        let dialog = Dialog::from_diagnostic(&diagnostic);
+        assert_eq!(
+            dialog.copy_text(),
+            format!(
+                "Error\n{}\nMessage ID: api.results.open_not_found",
+                diagnostic
             )
         );
     }
