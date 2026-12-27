@@ -3,14 +3,18 @@
 The one-point quadrilateral shell of Belytschko, Lin and Tsay (1984), here called the BT
 element: corotational, Reissner–Mindlin, four nodes with six degrees of freedom each, one
 integration point in the plane and NIP points through the thickness, and hourglass control.
-FormSim's fast element mode (ADR-0006) builds on it.
+FormSim's fast element mode (ADR-0006) builds on it. The M2 sections add the two
+quadrilateral modes of ADR-0006, the C0 triangle, and the mass and time step of every element
+type.
 
 | Sections | Complete for | Tasks |
 |---|---|---|
 | [Nodal variables](#nodal-variables-and-element-state) to [Reference values](#reference-values) | M1 | FS-105 |
-| The warping correction of Belytschko, Wong and Chiang (1992) ([below](#warping-and-the-bwc-correction)) | M2, written before FS-211 starts | FS-211 |
-| The physical hourglass stabilization of Belytschko and Leviathan (1994), which replaces the [hourglass control](#hourglass-control) of M1 | M2, written before FS-211 starts | FS-211 |
-| The 2×2 mode with assumed transverse shear, the Lobatto option, the C0 triangle, mass and time step for every element type | M2, written before FS-211 starts | FS-211 to FS-213 |
+| [M2: the two quadrilateral modes](#m2-the-two-quadrilateral-modes) to [The accurate mode](#the-accurate-mode): warped geometry, the BWC correction, the drill treatment, assumed transverse shear, physical stabilization, both modes | M2 | FS-211 |
+| [Lobatto points through the thickness](#lobatto-points-through-the-thickness) | M2 | FS-211 |
+| [The C0 triangle](#the-c0-triangle) | M2 | FS-212 |
+| [Mass and time step of every element type](#mass-and-time-step-of-every-element-type) | M2 | FS-213 |
+| [Tests of the M2 elements](#tests-of-the-m2-elements), [Open points](#open-points-m2) and [M2 reference values](#m2-reference-values) | M2 | FS-211 to FS-213 |
 
 ## Nodal variables and element state
 
@@ -208,10 +212,21 @@ hourglass modes more than BLT's tangent does; the hourglass energy
 ([explicit.md](explicit.md#energies)) shows how much that matters. Belytschko and Leviathan
 (1994, §6.3.4) note that the choice of moduli for the stabilizing forces has not been
 studied completely. They use the tangent, and in their elastic, perfectly plastic
-cylindrical panel the elastic modulus instead made little difference.
+cylindrical panel the elastic modulus instead made little difference. That remark concerns
+their own stabilization ([Physical stabilization](#physical-stabilization)), so it supports
+the elastic moduli here only indirectly.
 
 **Hourglass energy** of the step: ΔEhg = Δt Σ Q̄ q̇ over the five modes, with
 Q̄ = (Qn + Qn+1)/2. The time loop reports it ([explicit.md](explicit.md#energies)).
+
+**Sign of Ehg.** With constant factors C (CM, CB, CW), Ehg = Σ Q²/(2C) is never negative.
+But C takes t, A and BB from the midpoint configuration, with t³ in the bending and w-modes,
+so it changes during a run. A mode loaded by a with C1 and unloaded with C2 < C1 ends at
+Ehg = (C2 − C1) a²/2 < 0, with the resultant (C1 − C2) a left over, and nothing is wrong.
+So an element that thins while its hourglass modes unload can make Ehg slightly negative.
+The same holds for the physical stabilization of M2, whose resultants are integrated in the
+same rate form. A negative Ehg beyond a few percent of the internal energy Eint points to an
+error; FS-290's check bounds |Ehg|/Eint ≤ 10 % from tr on (ADR-0013).
 
 **The w-mode constant has t³ and no A** (BLT eq. 4.8). It scales with the bending stiffness,
 and that matters because the w-mode also resists physical twist. Under a pure twist
@@ -275,19 +290,13 @@ JI = ( (xI+1 − xI) × (xI−1 − xI) ) · ê3 > 0        for I = 1..4, cyclic
 
 A corner Jacobian ≤ 0 stops the run with an error that names the element and the step.
 
-## Warping and the BWC correction
-
-The element above is flat: B uses the projected coordinates (x̂, ŷ) and ignores the warping
-zw. That is exact for flat elements and an approximation for warped ones; the known weakness
-is the twisted-beam test. Belytschko, Wong and Chiang (1992) add a warping correction to the
-curvature rates and an improved transverse shear. No open source gives their equations
-completely; the owner has fetched the paper ([papers-needed.md](../research/papers-needed.md)),
-and this section is written before FS-211 starts.
-
-**M1 (the owner's decision, 2026-12-13):** FS-105 builds the element without the correction,
-and FS-211 adds the correction in M2 with the 2×2 mode. A blank meshed flat starts with
-zw = 0, and the M1 dome test bends it only gently. The hourglass control of M1 already
-handles warped elements in rigid motion ([above](#hourglass-control)).
+**Warping in M1** (the owner's decision, 2026-12-13): the element above is flat. B uses the
+projected coordinates (x̂, ŷ) and ignores the warping zw, which is exact for flat elements
+and an approximation for warped ones. FS-105 builds it so, and M2 adds the warping
+correction, the drill treatment and the 2×2 mode ([M2](#m2-the-two-quadrilateral-modes)). A
+blank meshed flat starts with zw = 0, and the M1 dome test bends it only gently. The
+hourglass control of M1 already handles warped elements in rigid motion
+([above](#hourglass-control)).
 
 ## Reference values
 
@@ -354,6 +363,697 @@ arithmetic):
 CM = rm E t/4, CB = rb E t³/96 and CW = rw κ G t³/(6a²). Under the pure twist w = k x y,
 q̇ᵂ = k a².
 
+## M2: the two quadrilateral modes
+
+ADR-0006 gives the quadrilateral two modes. Both keep the frame, A, B, the nodal variables,
+the [configurations](#which-configuration) and the
+[through-thickness integration](#through-thickness-integration) of M1:
+
+| Mode | In-plane integration | Curvature rates | Transverse shear | Nonconstant strain fields |
+|---|---|---|---|---|
+| Fast | one point | with the [BWC correction](#the-bwc-warping-correction) | constant part of the [assumed shear](#assumed-transverse-shear) | [physical stabilization](#physical-stabilization) |
+| Accurate (the default) | 2×2 Gauss points | with the BWC correction | assumed shear at each point | integrated at the Gauss points |
+
+Both modes apply the [drill treatment](#the-drill-treatment-of-warped-elements) to the
+nodal velocities before they compute any rate, and its transpose to the nodal forces. On a
+flat element the BWC correction and the drill treatment change nothing. On a parallelogram,
+flat or warped, the two modes have the same linear stiffness (checked to 10⁻¹²); they differ
+on other shapes and once the material yields.
+
+**M1's element stays available.** The fast mode has two variants, chosen by an explicit
+option: physical (M2's default, the sections below) and BLT, which is M1's element exactly:
+BT shear, no BWC correction, no drill treatment and BLT's hourglass control with rm, rb and
+rw. FS-105's tests run against the BLT variant.
+
+**Element state:**
+
+- fast mode: as in M1, with six stabilization resultants (Qᵐx, Qᵐy, Qᵇx, Qᵇy, Qˢx, Qˢy) in
+  place of BLT's five;
+- accurate mode: at each of the four Gauss points, the NIP layer states and the transverse
+  shear stresses (σ31, σ23); the thickness t, one value per element; no hourglass
+  resultants.
+
+**Order:** [Warped geometry](#warped-geometry), [the BWC correction](#the-bwc-warping-correction),
+[the drill treatment](#the-drill-treatment-of-warped-elements) and
+[assumed shear](#assumed-transverse-shear) serve both modes.
+[Physical stabilization](#physical-stabilization) and [The fast mode](#the-fast-mode)
+complete the fast mode, and [The accurate mode](#the-accurate-mode) builds on all of them.
+
+## Warped geometry
+
+The nodes have the natural coordinates ξI = (−1, 1, 1, −1) and ηI = (−1, −1, 1, 1), and
+hI = ξI ηI as above. Write (ξ·x̂) = ξI x̂I, and likewise (ξ·ŷ), (η·x̂), (η·ŷ), (h·x̂) and
+(h·ŷ). The bilinear map of the projected element has the Jacobian (rows ∂/∂ξ and ∂/∂η of
+x̂ and ŷ)
+
+```text
+J(ξ, η) = ¼ [ (ξ·x̂) + η (h·x̂)     (ξ·ŷ) + η (h·ŷ) ]
+            [ (η·x̂) + ξ (h·x̂)     (η·ŷ) + ξ (h·ŷ) ]
+
+det J = J0 + J1 ξ + J2 η,     J0 = A/4
+J1 = ( (ξ·x̂)(h·ŷ) − (ξ·ŷ)(h·x̂) ) / 16,     J2 = ( (h·x̂)(η·ŷ) − (h·ŷ)(η·x̂) ) / 16
+```
+
+J1 = J2 = 0 on a parallelogram. det J at corner I is a quarter of the corner Jacobian JI of
+[Element validity](#element-validity).
+
+**Hourglass vector** of Belytschko and Leviathan (1994), here BL94: γI = τI/4, so
+γI hI = 1, γI x̂I = γI ŷI = 0 and ΣI γI = 0. With it, the exact derivatives of the bilinear
+shape functions split into the constant part and an hourglass part (BL94 eqs. 3.25, 3.26):
+
+```text
+NI,x̂ = B1I + h,x̂ γI,     NI,ŷ = B2I + h,ŷ γI
+h,x̂ = ( (η·ŷ) η − (ξ·ŷ) ξ ) / (4 det J),     h,ŷ = ( (ξ·x̂) ξ − (η·x̂) η ) / (4 det J)
+```
+
+with det J at the same point (ξ, η).
+
+**Fibre tilts.** The warped element's mid-surface is ẑ = zw ξη over the projected element.
+Its normal at corner I is along (−txI, −tyI, 1) with
+
+```text
+txI = zw h,x̂(ξI, ηI),     tyI = zw h,ŷ(ξI, ηI)         (det J at the corner)
+```
+
+That is exactly the direction of the corner normal (xI+1 − xI) × (xI−1 − xI) in the element
+frame (checked). The fibre of node I is taken along it. On a flat element, tI = 0.
+
+## The BWC warping correction
+
+Belytschko, Wong and Chiang (1992), here BWC, add the effect of the warping to the curvature
+rates. With the fibres along the normals of the warped mid-surface, a point at height ẑ on a
+fibre lies off the mid-surface point in the plane by −ẑ zw ∇h, so the Jacobian at height ẑ
+is J0 + ẑ J1 with J1 = −zw ∂(∇h)/∂(ξ, η). Expanding the inverse to first order in ẑ (and,
+like BWC, ignoring the change of det J with ẑ) adds in-plane velocity terms to the curvature
+rates:
+
+```text
+κ̇x  += Bᶜ1I v̂xI
+κ̇y  += Bᶜ2I v̂yI
+κ̇xy += Bᶜ1I v̂yI + Bᶜ2I v̂xI
+
+Bᶜ1 = (2 zw / A²) [x̂13, x̂42, x̂31, x̂24],     Bᶜ1I = (zw / A²) ( (ξ·x̂) ηI + (η·x̂) ξI )
+Bᶜ2 = (2 zw / A²) [ŷ13, ŷ42, ŷ31, ŷ24],     Bᶜ2I = (zw / A²) ( (ξ·ŷ) ηI + (η·ŷ) ξI )
+```
+
+The bracketed forms are BWC's eq. 30b and equal BL94's eq. 3.34; the forms on the right are
+the same vectors. The script checks all of them against the derivation above, carried out
+numerically in 30-digit arithmetic. ΣI BᶜaI = 0 and BᶜaI hI = 0, and Bᶜ = 0 on a flat
+element. BWC also give a variant that couples the curvature to the translations of flat
+elements too; it is not used.
+
+**Forces** from the power −A m̂ · κ̇:
+
+```text
+f̂xI += −A ( Bᶜ1I m̂11 + Bᶜ2I m̂12 ),     f̂yI += −A ( Bᶜ2I m̂22 + Bᶜ1I m̂12 )
+```
+
+**Rigid spin.** For a rigid rotation ω about ẑ (v̂xI = −ω ŷI, v̂yI = ω x̂I) the term gives
+
+```text
+κ̇ = (ω zw / A²) ( −s, s, 2 ((ξ·x̂)(η·x̂) − (ξ·ŷ)(η·ŷ)) ),     s = (ξ·x̂)(η·ŷ) + (ξ·ŷ)(η·x̂)
+```
+
+which is not zero: on its own, the correction makes a warped element resist a rigid spin.
+The [drill treatment](#the-drill-treatment-of-warped-elements) removes it.
+
+**Improved transverse shear.** BWC also replace the BT shear: they form the shear at each
+node from the shear strains of the two edges that meet there and interpolate it to the
+centre (their eqs. 31 to 36). M2 uses the [assumed shear](#assumed-transverse-shear) of
+Dvorkin and Bathe instead (open point 2): its constant part is the fast mode's shear and its
+full field the accurate mode's, so both modes share one formulation, and BL94 build their
+shear stabilization on its nonconstant part. The assumed shear gives zero shear for
+Kirchhoff modes; M1's BT shear does not ([values](#m2-reference-values)).
+
+## The drill treatment of warped elements
+
+The element uses the nodal rotations about x̂ and ŷ only. Two problems follow for warped
+elements in a mesh with six degrees of freedom per node.
+
+1. **Rigid spin:** the BWC term resists a rigid rotation about ẑ ([above](#the-bwc-warping-correction)).
+2. **Hinges:** each element's free nodal rotations are those about its own ê3, so two
+   neighbours see a node's rotation through different planes. Flat neighbours both contain
+   their shared edge, so their free axes differ by a vector perpendicular to that edge, and
+   a kink about the edge still costs bending energy. A warped element's edges leave its
+   projection plane (their ends lie at ±zw), so the free axes of two warped neighbours
+   differ by a vector with a component along their shared edge: a large rotation about the
+   nearly common normal costs nothing and opens a hinge along the edge. In the twisted beam
+   with the rigid spin removed but the hinges left, the 12 × 2 mesh deflects 155 and 339
+   times the reference values (t = 0.32), and the result changes with the drilling springs
+   of the static solve ([values](#m2-reference-values)). M1's BT element has the same defect.
+
+**Treatment.** Before any rate is computed, the element's nodal velocities in its frame are
+mapped to treated velocities:
+
+```text
+Ω    = ½ ( B1I v̂yI − B2I v̂xI )                        the element's rigid spin
+v̄xI = v̂xI + Ω ŷI,    v̄yI = v̂yI − Ω x̂I,    θ̄zI = θ̂zI − Ω            spin removed
+θ̄xI = θ̂xI + txI θ̄zI,    θ̄yI = θ̂yI + tyI θ̄zI                        fibre rotation
+```
+
+v̂z is unchanged. Every rate of both modes (Dᵐ, κ̇ with the BWC term, the assumed shear and
+the generalized rates of the stabilization) then uses (v̄x, v̄y, v̂z, θ̄x, θ̄y) in place of
+(v̂x, v̂y, v̂z, θ̂x, θ̂y). θ̄z enters only through the tilts.
+
+- **Spin removed:** the first line subtracts the rigid rotation about ẑ from all nodal
+  velocities, nodal rotations included. Since ½ (B1I x̂I + B2I ŷI) = 1, it is a projection:
+  applying it twice changes nothing. Dᵐ does not change.
+- **Fibre rotation:** to first order in zw, (θ̄yI, −θ̄xI) is the in-plane velocity of the
+  tip of the fibre (−txI, −tyI, 1) turning with the nodal angular velocity; a drilling
+  rotation moves a tilted fibre. A nodal rotation about the fibre itself gives
+  θ̄xI = θ̄yI = 0 and no rate at all.
+
+The free nodal rotations are now those about the corner normals. At an end of an edge that
+two neighbours share, both corner normals are perpendicular to the edge (each is the cross
+product of two edges at that corner, one of them the shared edge), so a drilling rotation no
+longer opens a hinge, as for flat elements. The twisted beam then gives 0.985 and 0.915 of
+the reference values at t = 0.32, and 0.972 and 0.970 at t = 0.0032, independent of the
+drilling springs (to 5·10⁻¹¹).
+
+After the treatment, the rates of all six rigid-body modes are zero in both modes and at
+every Gauss point (checked to 10⁻¹⁴). With tilts evaluated at J0 instead of at the corners,
+the spin removal would not be needed for the BWC term: the BWC curvature of a rigid spin is
+exactly minus the curvature of the J0 tilts' drilling term (checked), so the BWC term and
+the fibre rotation are the two first-order parts of one correction. The corner tilts are
+used because they make the free axes exactly perpendicular to the shared edges. On a flat
+element, tI = 0 and Bᶜ = 0, and the treatment changes no rate: the patch tests and the time
+steps of flat meshes are those without it.
+
+**Forces.** The element computes nodal forces f̄ and moments m̄ from the treated rates, as
+the sections below give them, with no drilling moment, and maps them back with the
+transpose:
+
+```text
+m̂zI = txI m̄xI + tyI m̄yI
+Mz  = ΣI ( x̂I f̄yI − ŷI f̄xI ) + ΣI m̂zI
+f̂xI = f̄xI + ½ B2I Mz,     f̂yI = f̄yI − ½ B1I Mz
+f̂zI = f̄zI,     m̂xI = m̄xI,     m̂yI = m̄yI
+```
+
+These forces have zero moment about ẑ, drilling moments included, and their power on the
+nodal velocities equals that of f̄ and m̄ on the treated velocities (checked with random
+values). A warped element now has drilling moments, so its nodal rotations about ê3 carry
+some stiffness; the highest frequency of a warped mesh does not rise
+([Mass and time step](#mass-and-time-step-of-every-element-type)).
+
+**Literature.** BL94 (§6 and §6.3.3) state that warped elements in a program with six
+degrees of freedom per node need a projection so that drilling rotations produce no strain,
+that their twisted-beam results are unusable without it, and refer to Belytschko and
+Leviathan (1994b) for the projections, a paper the project has not accessed
+([papers-needed.md](../research/papers-needed.md)). The treatment above is derived in this
+chapter and tested by the script; open point 1 asks whether to adopt it.
+
+## Assumed transverse shear
+
+Dvorkin and Bathe (1984) interpolate the transverse shear from the midpoints of the edges
+(the MITC4 field). With the treated velocities, the shear strain rate along edge I→J times
+its length is
+
+```text
+γIJ = (v̂zJ − v̂zI) + ½ (θ̄yI + θ̄yJ)(x̂J − x̂I) − ½ (θ̄xI + θ̄xJ)(ŷJ − ŷI)
+```
+
+for the edges B = 1→2 and D = 4→3 (along ξ) and A = 1→4 and C = 2→3 (along η). The
+covariant shear at (ξ, η) and its components in the element frame are
+
+```text
+γξ = ¼ ( (1 − η) γB + (1 + η) γD ),     γη = ¼ ( (1 − ξ) γA + (1 + ξ) γC )
+(γ̇31, γ̇23) = J(ξ, η)⁻¹ (γξ, γη)
+```
+
+- **Constant part** (fast mode): γ̇0 = J0⁻¹ (¼ (γB + γD), ¼ (γA + γC)) with J0 = J(0, 0). It
+  equals BL94's eq. 3.38 (checked).
+- **Nonconstant parts** (BL94 eq. 5.9): q̇ˢx = 4 (γD − γB) and q̇ˢy = 4 (γC − γA). With
+  J ≈ J0 the field is
+
+  ```text
+  γ̇(ξ, η) = γ̇0 + (η / 16A) ( (η·ŷ), −(η·x̂) ) q̇ˢx + (ξ / 16A) ( −(ξ·ŷ), (ξ·x̂) ) q̇ˢy
+  ```
+
+- **Full field** (accurate mode): the covariant formula at each Gauss point, with J there.
+
+All of them are zero for Kirchhoff modes, quadratic w with its Kirchhoff rotations (checked).
+
+**Forces.** If SB, SD, SA and SC are the factors of γB, γD, γA and γC in the power, each edge
+I→J with its factor S adds
+
+```text
+f̄zJ += S,    f̄zI −= S,    m̄yI += ½ S (x̂J − x̂I),    m̄yJ += ½ S (x̂J − x̂I),
+m̄xI −= ½ S (ŷJ − ŷI),    m̄xJ −= ½ S (ŷJ − ŷI)
+```
+
+For the constant part, (g1, g2) = A κ J0⁻ᵀ (f̂31, f̂23), and SB = SD = g1/4, SA = SC = g2/4.
+
+## Physical stabilization
+
+BL94 replace hourglass control with the stiffness of the nonconstant strain fields of the
+bilinear element, integrated in closed form.
+
+**Generalized strain rates**, with the treated velocities and the midpoint configuration:
+
+```text
+q̇ᵐx = γI v̄xI − ¼ zw ΣI θ̄yI,     q̇ᵐy = γI v̄yI + ¼ zw ΣI θ̄xI        membrane
+q̇ᵇx = γI θ̄xI,     q̇ᵇy = γI θ̄yI                                      bending
+q̇ˢx = 4 (γD − γB),     q̇ˢy = 4 (γC − γA)                            shear
+```
+
+q̇ᵐ is BLT's q̇ᴹ/4, with the same warping terms ([Hourglass control](#hourglass-control)). The
+nonconstant fields they scale are
+
+```text
+Dᵐ:  ( h,x̂ q̇ᵐx,     h,ŷ q̇ᵐy,     h,ŷ q̇ᵐx + h,x̂ q̇ᵐy )
+κ̇:   ( h,x̂ q̇ᵇy,    −h,ŷ q̇ᵇx,     h,ŷ q̇ᵇy − h,x̂ q̇ᵇx )
+```
+
+and the shear field of [Assumed transverse shear](#assumed-transverse-shear).
+
+**Integrals** with J ≈ J0, in closed form (BL94, Appendix B):
+
+```text
+Hxx = ∫ h,x̂² dA      = ( (ξ·ŷ)² + (η·ŷ)² ) / 3A
+Hyy = ∫ h,ŷ² dA      = ( (ξ·x̂)² + (η·x̂)² ) / 3A
+Hxy = ∫ h,x̂ h,ŷ dA  = −( (ξ·x̂)(ξ·ŷ) + (η·x̂)(η·ŷ) ) / 3A
+```
+
+With the exact det J they differ by +0.5 %, +0.8 % and −2.8 % on the reference element; BL94
+use J0, and so does M2.
+
+**Stiffness**, with C1 = E/(1 − ν²), C2 = ν C1 and C3 = G (BL94 eqs. 5.20 to 5.22 and
+Appendix B):
+
+```text
+Km = t      [ C1 Hxx + C3 Hyy       (C2 + C3) Hxy    ]
+            [ (C2 + C3) Hxy         C1 Hyy + C3 Hxx  ]
+Kb = t³/12  [ C1 Hyy + C3 Hxx      −(C2 + C3) Hxy    ]
+            [ −(C2 + C3) Hxy        C1 Hxx + C3 Hyy  ]
+ksx = t κ G ( (η·x̂)² + (η·ŷ)² ) / 768A,     ksy = t κ G ( (ξ·x̂)² + (ξ·ŷ)² ) / 768A
+```
+
+These are the energies of the nonconstant fields: q̇ᵐ · Km q̇ᵐ = t ∫ Dᵐ · C Dᵐ dA for the
+membrane field, and likewise for Kb and ks (checked against 2×2 quadrature with J0). BL94
+leave out the coupling of the constant and nonconstant shear fields (their eq. 4.13), and so
+does M2.
+
+**Resultants**, integrated in rate form (BL94, Remark 5.2), with t = tn and A and H from the
+midpoint configuration:
+
+```text
+Qᵐ += Δt Km q̇ᵐ,     Qᵇ += Δt Kb q̇ᵇ,     Qˢx += Δt ksx q̇ˢx,     Qˢy += Δt ksy q̇ˢy
+```
+
+**Forces** at xn+1, with γ, zw and the edges at xn+1:
+
+```text
+f̄xI += γI Qᵐx,     f̄yI += γI Qᵐy
+m̄xI += γI Qᵇx + ¼ zw Qᵐy,     m̄yI += γI Qᵇy − ¼ zw Qᵐx
+shear: SB = −4 Qˢx,  SD = 4 Qˢx,  SA = −4 Qˢy,  SC = 4 Qˢy, as in Assumed transverse shear
+```
+
+**Hourglass energy** of the step: ΔEhg = Δt (Q̄ᵐ · q̇ᵐ + Q̄ᵇ · q̇ᵇ + Q̄ˢ · q̇ˢ), with Q̄ the
+mean of the resultants at the start and the end of the step. Its sign behaves as in
+[Hourglass control](#hourglass-control).
+
+**Moduli.** The stiffness above uses the elastic C1, C2 and C3, as M1 does (open point 3).
+Belytschko and Leviathan (1994, §6.3.4) note that the moduli of the stabilizing forces have
+not been studied completely; they use the tangent, and in their elastic, perfectly plastic
+panel the elastic modulus made little difference. That remark concerns their own
+stabilization, whose resultants come from the energy of the nonconstant fields. M1's BLT
+control is a different construction, scaled by rm, rb and rw, so the remark supports M1's
+elastic moduli only indirectly.
+
+**In-plane bending.** Km is the stiffness of the fully integrated bilinear membrane, which
+is too stiff in in-plane bending of elongated elements (shear locking of the 4-node
+membrane). The flat 12 × 2 strip of the twisted beam, loaded in its plane, deflects 0.738
+of beam theory in both modes (triangles 0.393). The twisted beam's out-of-plane case bends
+the strip in its plane near the root, which probably explains its 0.915. Open point 4.
+
+## The fast mode
+
+One step of a fast-mode element, rates at the midpoint configuration and forces at xn+1 as
+in [Which configuration](#which-configuration):
+
+1. Frame, x̂, ŷ, zw, A, B, γ, the six sums, J0, the tilts and Bᶜ.
+2. The treated velocities.
+3. Rates at the centre: Dᵐ, κ̇ with the BWC term, the constant assumed shear γ̇0, and q̇ᵐ,
+   q̇ᵇ and q̇ˢ.
+4. The layers, as in [Through-thickness integration](#through-thickness-integration), with
+   Gauss or [Lobatto](#lobatto-points-through-the-thickness) points.
+5. Transverse shear stresses: σ31 += G Δt γ̇31 and σ23 += G Δt γ̇23, with γ̇0.
+6. The stabilization resultants.
+7. At xn+1, the forces from the resultants, then the transpose of the drill treatment, then
+   fI = E f̂I and mI = E m̂I:
+
+```text
+f̄xI = A ( B1I f̂11 + B2I f̂12 ) − A ( Bᶜ1I m̂11 + Bᶜ2I m̂12 )
+f̄yI = A ( B2I f̂22 + B1I f̂12 ) − A ( Bᶜ2I m̂22 + Bᶜ1I m̂12 )
+m̄xI = A ( B2I m̂22 + B1I m̂12 )
+m̄yI = −A ( B1I m̂11 + B2I m̂12 )
++ the shear forces of the constant assumed shear (SB = SD = g1/4, SA = SC = g2/4)
++ the stabilization forces
+```
+
+The power check of FS-105 becomes, with every rate from the treated velocities:
+ΣI (f̂I · v̂I + m̂I · θ̂I) = A [f̂ · Dᵐ − m̂ · κ̇ + κ (f̂31 γ̇31 + f̂23 γ̇23)] + Qᵐ · q̇ᵐ +
+Qᵇ · q̇ᵇ + Qˢ · q̇ˢ.
+
+The stiffness has the six rigid-body modes and the four nodal rotations about the corner
+normals as its zero-energy modes (rank 14 of 24); M1's BT element has rank 13, since BLT's
+five modes leave one more.
+
+## The accurate mode
+
+The accurate mode integrates the membrane, bending and shear energies at the 2×2 Gauss
+points (ξg, ηg) = (±1/√3, ±1/√3), each with the weight wg = det J(ξg, ηg), so Σg wg = A.
+With the treated velocities, at each point:
+
+```text
+Dᵐ(g) = Dᵐ0 + ( h,x̂ q̇ᵐx,     h,ŷ q̇ᵐy,     h,ŷ q̇ᵐx + h,x̂ q̇ᵐy )
+κ̇(g)  = κ̇0  + ( h,x̂ q̇ᵇy,    −h,ŷ q̇ᵇx,     h,ŷ q̇ᵇy − h,x̂ q̇ᵇx )
+γ̇(g)  = J(ξg, ηg)⁻¹ (γξ, γη) at (ξg, ηg)
+```
+
+Dᵐ0 and κ̇0 are the fast mode's centre rates, κ̇0 with the BWC term (BWC and BL94 evaluate it
+at the centre only), q̇ᵐ and q̇ᵇ the generalized rates of
+[Physical stabilization](#physical-stabilization), and h,x̂ and h,ŷ use det J at the point.
+Dᵐ(g) is the exact bilinear derivative of v̄ plus the warping terms of q̇ᵐ (checked).
+
+- **Layers:** NIP points through the thickness at each Gauss point, with ẑk from tn.
+- **Transverse shear stresses** at each Gauss point: σ31(g) += G Δt γ̇31(g) and
+  σ23(g) += G Δt γ̇23(g).
+- **Thickness,** one value per element (open point 5): Δε33 = (1/A) Σg wg Δε33(g), with
+  Δε33(g) the through-thickness mean at the point, and tn+1 = tn exp(Δε33).
+- **Resultants** f̂(g), m̂(g), f̂31(g) and f̂23(g) at each point, with t = tn+1.
+
+**Forces** at xn+1, from the power Σg wg [f̂ · Dᵐ − m̂ · κ̇ + κ (f̂31 γ̇31 + f̂23 γ̇23)](g):
+
+```text
+constant part:  the fast mode's membrane, bending and BWC forces with A f̂ and A m̂
+                replaced by F = Σg wg f̂(g) and M = Σg wg m̂(g)
+nonconstant:    Qᵐx = Σg wg ( f̂11 h,x̂ + f̂12 h,ŷ ),      Qᵐy = Σg wg ( f̂22 h,ŷ + f̂12 h,x̂ )
+                Qᵇx = Σg wg ( m̂22 h,ŷ + m̂12 h,x̂ ),      Qᵇy = −Σg wg ( m̂11 h,x̂ + m̂12 h,ŷ )
+                with the membrane and bending forces of Physical stabilization
+shear:          (G1, G2) = wg κ J(ξg, ηg)⁻ᵀ (f̂31, f̂23)(g), and over the points
+                SB += ¼ (1 − ηg) G1,  SD += ¼ (1 + ηg) G1,  SA += ¼ (1 − ξg) G2,  SC += ¼ (1 + ξg) G2
+```
+
+then the transpose of the drill treatment. These Q are recomputed from the stresses at every
+step; they are not state. The accurate mode has no hourglass energy (Ehg = 0): the energy of
+the nonconstant fields is part of the internal energy.
+
+On a parallelogram, flat or warped, with an elastic material, the accurate mode's stiffness
+equals the fast mode's (checked to 10⁻¹²): the fast mode's stabilization is then the exact
+energy of the fields that the 2×2 rule integrates. On the reference element they differ by
+3.2 % of the largest entry. The zero-energy modes are those of the fast mode: the six
+rigid-body modes and the four nodal rotations about the corner normals (rank 14 of 24).
+
+## Lobatto points through the thickness
+
+ADR-0006 offers Gauss–Lobatto points as an alternative to the Gauss points; the Gauss rule
+stays the default. Lobatto points include the surfaces ζ = ±1, where bending stresses are
+largest. NIP is 3 to 9, as for the Gauss points. The points are ±1 and the roots of P′NIP−1,
+the derivative of the Legendre polynomial, found by Newton's method; the weights are
+
+```text
+wk = 2 / ( NIP (NIP − 1) PNIP−1(ζk)² ),     2 / ( NIP (NIP − 1) ) at ζ = ±1
+```
+
+The rule integrates polynomials up to degree 2 NIP − 3 exactly (the Gauss rule up to
+2 NIP − 1). The layer update, the thickness and the resultants use the formulas of
+[Through-thickness integration](#through-thickness-integration) with these points and
+weights. Tests compare the points with the table under [M2 reference values](#m2-reference-values)
+(Abramowitz and Stegun 1964, Table 25.6). The choice is an explicit option; open point 7
+concerns the project file.
+
+## The C0 triangle
+
+Belytschko, Stolarski and Carpenter (1984) give a three-node shell element with one-point
+quadrature, for the triangles in meshes of complex outlines. Its nodal variables are those of
+the quadrilateral.
+
+**Frame:** ê1 along the edge 1→2, ê3 = (x2 − x1) × (x3 − x1) normalized, ê2 = ê3 × ê1; local
+coordinates from the centroid. Three nodes define a plane, so ẑI = 0: no warping, no BWC
+term and no drill treatment.
+
+**Area and B**, the derivatives of the linear shape functions:
+
+```text
+2A = x̂21 ŷ31 − x̂31 ŷ21
+B1 = (1/2A) [ŷ23, ŷ31, ŷ12],     B2 = (1/2A) [x̂32, x̂13, x̂21]
+```
+
+**Rates,** constant over the element:
+
+```text
+Dᵐ = ( B1I v̂xI,  B2I v̂yI,  B2I v̂xI + B1I v̂yI )
+κ̇  = ( B1I θ̂yI, −B2I θ̂xI,  B2I θ̂yI − B1I θ̂xI )
+γ̇  = ( B1I v̂zI + ⅓ ΣI θ̂yI,  B2I v̂zI − ⅓ ΣI θ̂xI ) + (1/12A) Σe (deᵀ K̇ de) ( de,ŷ, −de,x̂ )
+
+K̇ = [ κ̇x     κ̇xy/2 ]       de = (x̂J − x̂I, ŷJ − ŷI) for the edges 1→2, 2→3, 3→1
+    [ κ̇xy/2  κ̇y    ]
+```
+
+The first part of γ̇ is the shear of the linear fields at the centroid. The second removes
+what a constant curvature puts into it, so that Kirchhoff modes have zero shear. This form is
+derived in this chapter; the script checks it against a second form, the shear of the
+rotations relative to the rigid rotation that v̂z defines, in a frame with node 1 at the
+origin (to 3·10⁻¹⁵). The paper itself has not been accessed (open point 6).
+
+**Forces** from the power A [f̂ · Dᵐ − m̂ · κ̇ + κ (f̂31 γ̇31 + f̂23 γ̇23)]: the membrane and
+bending forces of the quadrilateral's constant part with the triangle's B, and the shear
+forces A κ Sᵀ (f̂31, f̂23), where S is the 2 × 18 matrix of the shear rates above, curvature
+term included.
+
+**Zero-energy modes:** a single triangle has the six rigid-body modes, the three nodal
+rotations about ê3 and one spurious bending mode (rank 8 of 18). Two triangles that form a
+square have rank 14 of 24: the spurious mode does not survive assembly (checked), and the
+patch tests and the twisted beam show no mechanism. No hourglass control.
+
+**In the mesh:** how triangles enter the mesh and its files is a contract question (open
+point 7).
+
+## Mass and time step of every element type
+
+| Element | Nodal mass | Nodal rotary inertia | Ls |
+|---|---|---|---|
+| Quadrilateral, both modes and the BLT variant | ρ t0 A0 / 4 | α m, α = max(t0²/12, A0/8) | A / max(L1, L2, L3, L4) |
+| C0 triangle | ρ t0 A0 / 3 | α m, α = max(t0²/12, A0/4) | 2A / max(L1, L2, L3) |
+
+Δte = Ls/c with c = √(E/(ρ (1 − ν²))), and Δt = 0.9 · mine Δte, with the current A and the
+3-D edge lengths at xn+1, while the mass and the rotary inertia use the initial geometry, as
+in [Mass and rotary inertia](#mass-and-rotary-inertia) and [Time step](#time-step).
+
+**Why A/4 for triangles** (open point 8): the rotation mode stays below the membrane limit
+when α ≥ κ(1 − ν) Ls²/8 ([Mass and rotary inertia](#mass-and-rotary-inertia)). For a
+triangle Ls² ≤ √3 A, with equality for the equilateral triangle, so A/8 is not always enough,
+and A/4 ≥ √3 A/8 holds for every ν.
+
+**The rule against the eigenvalues.** The script computes the highest frequency of free
+elements and meshes (lumped mass, rotary inertia as above) and reports ω Ls/c with the
+smallest Ls; the step at factor 0.9 is stable while 0.9 ω Ls/c < 2, that is ω Ls/c < 2.222.
+
+| Mesh | Fast and accurate | BLT variant (M1) | Triangles |
+|---|---|---|---|
+| one element | square 2.262742 = 2√(1 + ν) | 2.262742 | equilateral 2.4 = (3/√2)√(1 + ν); right 2.160346; obtuse 2.260685 |
+| 2×2 squares (as 8 triangles) | 2.036280 | 2.030812 | 2.072326 |
+| 4×4 squares (as 32 triangles) | 2.013533 | 2.010452 | 2.045424 |
+| 2×2 parallelograms at 45° | 2.122569 | 2.106146 | – |
+
+The free square and the free equilateral and obtuse triangles exceed the limit (the
+exception of a single free element in [explicit.md](explicit.md#central-differences));
+meshes stay below it. The values are the same at t/a = 0.001 and 0.1: the rotation modes
+stay below the membrane maximum with both rotary-inertia rules. A warped mesh of 4×4 unit
+squares on the saddle z = 0.2 (x − 2)(y − 2) (zw = 0.05 in every element) gives 1.907328
+with the drill treatment and 1.907332 with the spin removed only: the drilling stiffness
+does not raise the highest frequency.
+
+## Tests of the M2 elements
+
+**Patch tests** (MacNeal and Harder 1985): the unit-free patch of five quadrilaterals in the
+rectangle 0.24 × 0.12, with the inner nodes (0.04, 0.02), (0.18, 0.03), (0.16, 0.08) and
+(0.08, 0.08); E = 10⁶, ν = 0.25, t = 0.001. For triangles, each quadrilateral is split along
+its diagonal from its first node.
+
+- **Membrane:** u = 10⁻³ (x + y/2), v = 10⁻³ (y + x/2) give σx = σy = 1333.33 and τ = 400.
+- **Bending:** w = 10⁻³ (x² + xy + y²)/2, with θx = ∂w/∂y and θy = −∂w/∂x, gives
+  mx = my = 1.1111·10⁻⁷ and mxy = 3.3333·10⁻⁸, surface stresses ±0.667 and ±0.200, and zero
+  transverse shear.
+- **Procedure** as in FS-105: impose the exact field on all nodes in one increment from the
+  unstressed state. The stresses, moments and transverse shear at every sampling point (the
+  centre in the fast mode, the four Gauss points in the accurate mode) then equal the exact
+  values, and the net internal force at each inner node is zero. The script also solves for
+  the inner nodes statically and recovers the exact field (to 10⁻¹¹, both modes and
+  triangles); M1's BT element fails the bending patch.
+- **Tolerance** (open point 10): stresses and moments within 10⁻⁶ relative of the exact
+  values, transverse shear strains within 10⁻⁶ of the largest nodal rotation, and the net
+  force at an inner node within 10⁻⁸ of the largest nodal force. The script's residuals reach
+  4·10⁻¹⁰, because t = 0.001 puts the bending terms 10⁻⁶ below the membrane terms, so FS-105's
+  10⁻⁹ leaves too little margin for the bending patches.
+
+**Twisted beam** (MacNeal and Harder 1985): length 12, width 1.1, twisted by 90° from root to
+tip, E = 29·10⁶, ν = 0.22, κ = 5/6, a 12 × 2 mesh with the nodes
+(s, w cos φ, w sin φ) at s = i, w = −0.55 + 0.55 j and φ = (π/2) s/12; the root is clamped
+and the tip carries the total load P in Z (in-plane case) or Y (out-of-plane case), a third
+on each tip node. The result is the mean tip displacement along the load. MacNeal and Harder's
+reference values: 5.424·10⁻³ and 1.754·10⁻³ for t = 0.32 and P = 1; 5.256·10⁻³ and
+1.294·10⁻³ for t = 0.0032 and P = 10⁻⁶.
+
+- **Procedure** (open point 10): the linear stiffness of the mesh, column by column from the
+  internal forces of a small increment ε eⱼ from the unstressed state with an elastic
+  material, plus drilling springs of 10⁻⁸ times the largest rotational diagonal entry about
+  the mean nodal normal at every node; then a dense solve for the tip load.
+- **Tolerance** (open point 10): the script's values for the same mesh within 10⁻⁴ relative
+  (the test then checks the formulation), and MacNeal and Harder's values within 10 %.
+
+## Open points (M2)
+
+These need the owner's decision; the chapter is written with the recommended option, so
+that the tasks can be detailed as soon as the owner agrees.
+
+1. **The drill treatment.** It is derived here because Belytschko and Leviathan (1994b)
+   could not be accessed. Options: (a) adopt it; (b) fetch the paper first and compare;
+   (c) remove only the rigid spin, which leaves the hinges (twisted beam off by a factor of
+   up to 339). Recommended: (a), and (b) in parallel; a later change would touch only the
+   map and its transpose.
+2. **The fast mode's transverse shear.** Options: (a) the constant part of the assumed shear
+   (BL94 eq. 3.38); (b) BWC's nodal projection. Recommended: (a), one formulation for both
+   modes, on which BL94's shear stabilization rests.
+3. **Moduli of the physical stabilization.** Options: (a) elastic, as in M1; (b) the tangent,
+   as BL94 use it, which M2 does not compute; (c) elastic scaled by a factor. Recommended:
+   (a) for M2, watched through Ehg, and revisited when M3 computes the tangent (FS-301).
+4. **In-plane bending.** BL94's membrane stabilization locks in in-plane bending of elongated
+   elements (0.738 on the flat strip). Options: (a) accept it for M2; (b) an assumed-strain
+   form of Km, as in Belytschko and Bindeman (1991), in a later task. Recommended: (a), since
+   sheet forming loads elements mainly in stretching and out-of-plane bending, with (b) as a
+   task when a benchmark needs it.
+5. **The accurate mode's thickness.** Options: (a) one value per element, the area-weighted
+   mean of the Gauss points' Δε33; (b) one value per Gauss point. Recommended: (a), the
+   element state and the output keep one thickness per element.
+6. **The triangle's shear,** derived here because Belytschko, Stolarski and Carpenter (1984)
+   could not be accessed. Recommended: adopt it, and compare with the paper when the owner
+   fetches it.
+7. **Contracts.** Triangles need a place in the mesh and its files, and the Lobatto option a
+   field in the project file (today `thickness_integration_points` names Gauss points).
+   Recommended: a distinct three-node element, not a quadrilateral with a repeated node,
+   which would be a hidden convention; and a separate field for the rule.
+8. **The triangle's rotary inertia,** α = max(t0²/12, A0/4). Recommended as written.
+9. **H with J0.** BL94 integrate with J0, and M2 follows them; the exact det J changes H by
+   up to 3 % on the reference element. Recommended as written.
+10. **Tolerances and procedures** of the patch tests and the twisted beam, as proposed in
+    [Tests of the M2 elements](#tests-of-the-m2-elements).
+
+## M2 reference values
+
+From `tools/refcalc/fs_210_shell_m2.py`, with E = 207 000 MPa, ν = 0.28 and κ = 5/6 unless a
+test states its own, on the reference element of [Reference values](#reference-values).
+
+**Warped geometry and the BWC vectors:**
+
+| Quantity | Value |
+|---|---|
+| (ξ·x̂), (ξ·ŷ) | 4.3, 0.3 |
+| (η·x̂), (η·ŷ) | 0.1, 2.7 |
+| (h·x̂), (h·ŷ) | 0.3, 0.3 |
+| J0, J1, J2 | 0.72375, 0.075, 0.04875 |
+| det J at the corners | (0.6, 0.75, 0.8475, 0.6975) |
+| γ = τ/4 | (0.292746113989637, −0.240932642487047, 0.207253886010363, −0.259067357512953) |
+| Bᶜ1 | (0.0262497725516867, 0.0250566010720646, −0.0262497725516867, −0.0250566010720646) |
+| Bᶜ2 | (0.0178975721943318, −0.0143180577554655, −0.0178975721943318, 0.0143180577554655) |
+| tx | (0.05, 0.05, −0.0353982300884956, −0.053763440860215) |
+| ty | (0.0875, −0.0733333333333333, −0.0619469026548673, 0.0788530465949821) |
+| κ̇ of a unit spin, no treatment | (0.0694425801140075, −0.0694425801140075, 0.00453405162256406) 1/(mm s) |
+
+**Stabilization:**
+
+| Quantity | Value |
+|---|---|
+| Hxx, Hyy, Hxy (J0) | 0.849740932642487, 2.13010938399539, −0.179620034542314 |
+| the same with the exact det J | 0.854307115318, 2.14682688935, −0.174664185785 |
+| Km at t = 1 mm (11, 12, 22) | 363099.093264249, −25820.3799654577, 547152.058146229 N/mm |
+| Kb at t = 1 mm (11, 12, 22) | 45596.0048455191, 2151.69833045481, 30258.2577720207 N·mm |
+| ksx, ksy at t = 1 mm | 221.239264559046, 563.099388425626 N/mm |
+| Km at t = 0.8 mm | 290479.274611399, −20656.3039723662, 437721.646516983 N/mm |
+| Kb at t = 0.8 mm | 23345.1544809058, 1101.66954519286, 15492.2279792746 N·mm |
+| ksx, ksy at t = 0.8 mm | 176.991411647237, 450.479510740501 N/mm |
+
+**Rates for a test velocity.** Nodal velocities in the element frame (v̂x, v̂y, v̂z, θ̂x, θ̂y,
+θ̂z): node 1 (0.3, −0.1, 0.2, 0.05, −0.02, 0.4), node 2 (−0.2, 0.4, −0.1, 0.03, 0.07, −0.3),
+node 3 (0.1, 0.2, 0.3, −0.06, 0.01, 0.2), node 4 (0.25, −0.3, −0.15, 0.02, −0.04, 0.1).
+
+| Quantity | Value |
+|---|---|
+| Ω | 0.0725388601036269 |
+| θ̄z | (0.327461139896373, −0.372538860103627, 0.127461139896373, 0.0274611398963731) |
+| θ̄x | (0.0663730569948187, 0.0113730569948187, −0.0645118987573937, 0.0185235946292273) |
+| θ̄y | (0.00865284974093265, 0.0973195164075993, 0.00210417717456096, −0.0378346054562) |
+| Dᵐ | (−0.158031088082902, −0.157167530224525, 0.341968911917098) |
+| κ̇ (BWC term, treated) | (0.0225939817944316, 0.0343996436869386, −0.00539174292076836) |
+| κ̇ (M1: no BWC term, no treatment) | (0.0347150259067357, 0.0436960276338515, −0.0107081174438687) |
+| γB, γD, γA, γC (γ12, γ43, γ14, γ23) | (−0.194027633851468, 0.41580825309534, −0.399478903188664, 0.449796500680147) |
+| γ̇0 (assumed shear, centre) | (0.0504069423757348, 0.0167692234273739) |
+| γ̇ (M1's BT shear, no treatment) | (0.0386787564766839, 0.00727115716753022) |
+| q̇ᵐ | (0.0928469361404346, −0.00687365656109225) |
+| q̇ᵇ | (−0.00147888658968355, −0.0106765499626852) |
+| q̇ˢ | (2.43934354778723, 3.39710161547525) |
+| accurate mode, Gauss point (−1/√3, −1/√3): det J; h,x̂, h,ŷ | 0.652302904187784; −0.531057211749055, −0.929350120560846 |
+| there: Dᵐ | (−0.207338123109083, −0.15077949667078, 0.259331905509135) |
+| there: κ̇ | (0.0282638406487146, 0.0330252402565203, 0.00374513668541659) |
+| there: γ̇ | (−0.026202462390042, −0.174897430558382) |
+
+M1's BT shear of the Kirchhoff modes w = x², xy and y² on the reference element is
+(−0.0132124, 0.239378), (0.0400259, 0.126295) and (0.0932642, 0.0132124); the assumed shear
+gives zero for all three.
+
+**Patch tests:** the exact values are σx = σy = 1333.333333 and τ = 400; D = 8.888888889·10⁻⁵,
+mx = my = 1.111111111·10⁻⁷, mxy = 3.333333333·10⁻⁸ and surface stresses ±0.6666666667 and
+±0.2. Both modes and the triangles reproduce them to 2·10⁻¹¹ or better.
+
+**Twisted beam** (static, drilling springs 10⁻⁸; ratio to MacNeal and Harder's value in
+brackets):
+
+| Element | t = 0.32, in-plane | t = 0.32, out-of-plane | t = 0.0032, in-plane | t = 0.0032, out-of-plane |
+|---|---|---|---|---|
+| Fast and accurate modes | 0.00534391 (0.9852) | 0.00160524 (0.9152) | 0.0051091 (0.9721) | 0.00125504 (0.9699) |
+| The same without the BWC term | 0.00534369 (0.9852) | 0.00160615 (0.9157) | 0.00510909 (0.9720) | 0.00125504 (0.9699) |
+| Spin removed only | 0.839142 (154.7) | 0.595438 (339.5) | 0.0162752 (3.097) | 0.00751532 (5.808) |
+| No drill treatment | 0.631045 (116.3) | 0.438587 (250.0) | 0.0137558 (2.617) | 0.00578604 (4.471) |
+| M1's BT element | 18.4096 (3394) | 13.8893 (7919) | 0.0363871 (6.923) | 0.0165548 (12.79) |
+| C0 triangles | 0.00573752 (1.0578) | 0.00157199 (0.8962) | 0.00487042 (0.9266) | 0.00122723 (0.9484) |
+
+Pretwisted Euler–Bernoulli theory gives 0.00542588 and 0.00174618 at t = 0.32 (with shear
+0.00542932 and 0.00174962) and 0.00531619 and 0.00129633 at t = 0.0032. With the drilling
+springs at 10⁻⁶, 10⁻⁸ and 10⁻¹⁰, the in-plane value at t = 0.32 stays 0.0053439052 in both
+modes (spread 5·10⁻¹¹); the triangles give 0.005732394, 0.0057375194 and 0.0057375707, and
+with the spin removed only it goes from 0.596 to 0.843. The flat strip without twist, loaded
+in its plane (t = 0.32), deflects 0.00041538 in both modes and 0.000221308 with triangles,
+against 0.000563042 from beam theory.
+
+**Time step and mass** (FS-213), steel ρ = 7.85·10⁻⁹ t/mm³, c = 5349080.22333455 mm/s:
+
+| Quantity | Reference quadrilateral | Reference triangle (nodes 1, 2, 3) |
+|---|---|---|
+| A | 2.895 | 1.50589674280809 |
+| max L | 2.32163735324878 | 2.66270539113887 |
+| Ls | 1.24696477507518 | 1.13110278577533 |
+| Δte | 2.3311760583352·10⁻⁷ s | 2.11457435400028·10⁻⁷ s |
+| α | 0.361875 mm² | 0.376474185702021 mm² |
+| me at t0 = 1 mm | 2.272575·10⁻⁸ t | 1.18212894310435·10⁻⁸ t |
+| nodal m, I at t0 = 1 mm | 5.6814375·10⁻⁹ t, 2.0559701953125·10⁻⁹ t·mm² | 3.94042981034782·10⁻⁹ t, 1.48347010416667·10⁻⁹ t·mm² |
+| me at t0 = 0.8 mm | 1.81806·10⁻⁸ t | 9.45703154483478·10⁻⁹ t |
+| nodal m, I at t0 = 0.8 mm | 4.54515·10⁻⁹ t, 1.64477615625·10⁻⁹ t·mm² | 3.15234384827826·10⁻⁹ t, 1.18677608333333·10⁻⁹ t·mm² |
+
+**Gauss–Lobatto points** (Abramowitz and Stegun 1964, Table 25.6; checked with 30-digit
+arithmetic):
+
+| NIP | ±ζk | wk |
+|---|---|---|
+| 3 | 0, 1 | 1.333333333333333333333, 0.3333333333333333333333 |
+| 4 | 0.4472135954999579392818, 1 | 0.8333333333333333333333, 0.1666666666666666666667 |
+| 5 | 0, 0.6546536707079771437983, 1 | 0.7111111111111111111111, 0.5444444444444444444444, 0.1 |
+| 6 | 0.2852315164806450963142, 0.765055323929464692851, 1 | 0.5548583770354863530167, 0.3784749562978469803166, 0.06666666666666666666667 |
+| 7 | 0, 0.4688487934707142138038, 0.830223896278566929872, 1 | 0.4876190476190476190476, 0.4317453812098626234179, 0.2768260473615659480107, 0.04761904761904761904762 |
+| 8 | 0.2092992179024788687687, 0.5917001814331423021445, 0.8717401485096066153374, 1 | 0.4124587946587038815671, 0.3411226924835043647642, 0.210704227143506039383, 0.03571428571428571428571 |
+| 9 | 0, 0.3631174638261781587108, 0.6771862795107377534459, 0.8997579954114601573123, 1 | 0.3715192743764172335601, 0.3464285109730463451151, 0.2745387125001617352807, 0.1654953615608055250463, 0.02777777777777777777778 |
+
 ## Pitfalls
 
 - **The frame comes from the diagonals,** not from an edge cross product. Otherwise ẑ loses
@@ -377,6 +1077,29 @@ q̇ᵂ = k a².
 - **The time step uses the current geometry,** the mass the initial one, and Ls the 3-D edge
   lengths.
 
+M2:
+
+- **Treated velocities in every rate,** and the transpose of the treatment on every force.
+  A rate computed from the raw velocities makes a warped element resist a rigid spin; the
+  rigid-motion values catch it. Leaving out the fibre rotation leaves the hinges, which only
+  a warped mesh shows (the twisted beam).
+- **Tilts with det J at the corner,** not J0; the BWC vectors as printed, with A² of the
+  centre.
+- **γ = τ/4.** BL94's generalized rates and stiffness refer to γ; with τ they are four times
+  too large and the stiffness sixteen times.
+- **Edge directions:** B = 1→2 and D = 4→3 both run along +ξ, A = 1→4 and C = 2→3 along +η.
+  Reversing one flips the sign of its nonconstant shear.
+- **H with J0 in the fast mode, det J at the points in the accurate mode.** The fast and
+  accurate modes agree on parallelograms either way; on other shapes, these are the
+  definitions.
+- **The BWC term stays at the centre** in the accurate mode: κ̇0 carries it, the Gauss points
+  add only the nonconstant fields.
+- **Static tests need drilling springs** (a mesh with six degrees of freedom per node is
+  singular about its normals); explicit runs need none.
+- **The triangle's frame comes from an edge,** not from diagonals, and its rotary inertia uses
+  A/4, not A/8 (open point 8).
+- **Ehg can be slightly negative** when elements thin ([Hourglass control](#hourglass-control)).
+
 ## References
 
 - Belytschko, T., Lin, J.I. & Tsay, C.-S. (1984). Explicit algorithms for the nonlinear
@@ -387,9 +1110,22 @@ q̇ᵂ = k a².
 - Flanagan, D.P. & Belytschko, T. (1981). A uniform strain hexahedron and quadrilateral with
   orthogonal hourglass control. *Int. J. Numer. Methods Eng.* 17:679–706.
 - Belytschko, T., Wong, B.L. & Chiang, H.-Y. (1992). Advances in one-point quadrature shell
-  elements. *Comput. Methods Appl. Mech. Eng.* 96:93–107.
+  elements. *Comput. Methods Appl. Mech. Eng.* 96:93–107. Eqs. 27 to 30, the warping
+  correction; eqs. 31 to 36, their transverse shear.
 - Belytschko, T. & Leviathan, I. (1994). Physical stabilization of the 4-node shell element
-  with one point quadrature. *Comput. Methods Appl. Mech. Eng.* 113:321–350. M2 (FS-211).
+  with one point quadrature. *Comput. Methods Appl. Mech. Eng.* 113:321–350. Section 3, the
+  kinematics; sections 4 and 5 and Appendix B, the stabilization; section 6, the tests.
+- Belytschko, T. & Leviathan, I. (1994b). Projection schemes for one-point quadrature shell
+  elements. *Comput. Methods Appl. Mech. Eng.* 115:277–286. Not accessed (open point 1).
+- Belytschko, T., Stolarski, H. & Carpenter, N. (1984). A C0 triangular plate element with
+  one-point quadrature. *Int. J. Numer. Methods Eng.* 20:787–802. Not accessed (open point 6).
+- Belytschko, T. & Bindeman, L.P. (1991). Assumed strain stabilization of the 4-node
+  quadrilateral with 1-point quadrature for nonlinear problems. *Comput. Methods Appl. Mech.
+  Eng.* 88:311–340. Open point 4.
+- Dvorkin, E.N. & Bathe, K.-J. (1984). A continuum mechanics based four-node shell element
+  for general non-linear analysis. *Eng. Comput.* 1:77–88.
+- MacNeal, R.H. & Harder, R.L. (1985). A proposed standard set of problems to test finite
+  element accuracy. *Finite Elem. Anal. Des.* 1:3–20. The patch tests and the twisted beam.
 - Hughes, T.J.R. & Winget, J. (1980). Finite rotation effects in numerical integration of
   rate constitutive equations arising in large-deformation analysis. *Int. J. Numer.
   Methods Eng.* 15:1862–1867.
@@ -399,4 +1135,4 @@ q̇ᵂ = k a².
 - Belytschko, T., Liu, W.K., Moran, B. & Elkhodary, K. (2014). *Nonlinear Finite Elements for
   Continua and Structures*, 2nd ed. Wiley.
 - Abramowitz, M. & Stegun, I.A. (1964). *Handbook of Mathematical Functions*. National Bureau
-  of Standards. Table 25.4.
+  of Standards. Tables 25.4 (Gauss) and 25.6 (Lobatto).
