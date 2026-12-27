@@ -712,8 +712,8 @@ fn largest_ratio_after(times: &[f64], numerators: &[f64], denominators: &[f64], 
 /// The balance check takes it from the end of the first ramp on, t ≥ tr (FS-290; ADR-0013).
 /// At a contact onset the central-difference scheme misses Σa Δt²|fa|²/(8 ma), with fa the net
 /// force on node a and ma its mass: 2.5 % of the penalty energy, while the penalty springs hold
-/// most of the run's energy. The coarse dome's
-/// row at t = 0.5612 ms, before tr, holds 0.901 %, and its rows from tr on stay below 0.005 %.
+/// most of the run's energy. The coarse dome's row at t = 0.5612 ms, before tr, holds 0.901 %,
+/// and its rows from tr on stay below 0.005 %.
 fn largest_after(times: &[f64], values: &[f64], from: f64) -> f64 {
     let _ = (times, values);
     todo!("FS-290: the largest value of the rows from t = {from} s on")
@@ -725,10 +725,11 @@ fn largest_after(times: &[f64], values: &[f64], from: f64) -> f64 {
 /// row with a negative denominator still fails.
 ///
 /// The hourglass check takes it (FS-290; ADR-0013). M1's hourglass resultants are elastic
-/// (docs/theory/shell.md, "Hourglass control"), so a correct Ehg is not negative while their
-/// stiffness stays constant; thinning lowers it between loading and unloading, which can leave
-/// a small negative Ehg without any fault. A negative Ehg beyond 10 % of Eint, as a sign error
-/// can give, fails the check |Ehg| ≤ 0.1·Eint, which Ehg ≤ 0.1·Eint lets pass.
+/// (docs/theory/shell.md, "Hourglass control"), so a correct Ehg is not negative while the
+/// hourglass stiffness stays constant. Thinning lowers that stiffness between loading and
+/// unloading, which can leave a small negative Ehg without any fault. A negative Ehg beyond
+/// 10 % of Eint, as a sign error can give, fails the check |Ehg| ≤ 0.1·Eint, which
+/// Ehg ≤ 0.1·Eint lets pass.
 fn largest_magnitude_ratio_after(
     times: &[f64],
     numerators: &[f64],
@@ -1040,6 +1041,16 @@ fn the_hourglass_check_bounds_the_magnitude_of_the_hourglass_energy() {
         )
         .is_nan()
     );
+    // And an Eint of +0.0, for which a guard on the sign bit would give 0.5/0.0 = +inf.
+    assert!(
+        largest_magnitude_ratio_after(
+            &times,
+            &[0.0, 0.0, 0.5, 3.0],
+            &[0.0, 1.0, 0.0, 100.0],
+            RAMP_TIME
+        )
+        .is_nan()
+    );
     // A NaN fails, and so do no rows from the time on.
     assert!(ratio([0.0, 0.0, f64::NAN, 3.0]).is_nan());
     assert!(largest_magnitude_ratio_after(&times, &negative, &internal, 0.003).is_nan());
@@ -1066,10 +1077,11 @@ fn the_energy_checks_of_a_history_count_the_rows_from_the_first_ramp_on() {
 #[test]
 #[ignore = "FS-290"]
 fn the_table_gives_the_two_changed_checks_in_their_new_rows() {
-    // The coarse dome's values from tr on (ADR-0013's table). A balance error of 4.594e-5 is
-    // 4.594e-3 %, which {:.3} would print as 0.005 %.
+    // Values near the coarse dome's from tr on, as the scaffold's reference run gave them (#45):
+    // a balance error of 4.5942e-5 is 4.5942e-3 %, which {:.3e} prints as 4.594e-3, while
+    // {:.3} would print 0.005 and {:e} every digit.
     let mut checks = plausible();
-    checks.balance_error = 4.594e-5;
+    checks.balance_error = 4.5942e-5;
     checks.hourglass_ratio = 0.01858;
     let table = checks.to_string();
     assert!(
