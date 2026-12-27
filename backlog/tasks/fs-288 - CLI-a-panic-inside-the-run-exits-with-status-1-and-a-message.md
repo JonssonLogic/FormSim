@@ -4,7 +4,7 @@ title: 'CLI: a panic inside the run exits with status 1 and a message'
 status: To Do
 assignee: []
 created_date: '2026-12-25T21:14:30Z'
-updated_date: '2026-12-27T06:53:28Z'
+updated_date: '2026-12-27T07:59:16Z'
 labels:
   - tier-b
   - lane-api
@@ -26,7 +26,7 @@ Proposal: `run` catches a panic of `prepared.run` (`std::panic::catch_unwind`), 
 
 **How the tests make the panic** (the open point of 2026-12-26, settled here): no valid project makes the run panic, and a test-only hook in the CLI would be a hidden convention. So the tests call `catch_panic` with closures that panic, and `panic_lines`; `run`'s use of the two is a few lines, which the review reads.
 
-The scaffold (#46, shared with FS-287 and FS-280) holds the two functions with `todo!()` bodies, the entries `cli.run.panic` and `cli.run.panic.no_message`, and four ignored tests. FS-288 comes last of the three.
+The scaffold (#46, merged as 7eb4df8, shared with FS-287 and FS-280) holds the two functions with `todo!()` bodies, the entries `cli.run.panic` and `cli.run.panic.no_message`, and four ignored tests. FS-288 comes last of the three.
 
 **Requirements:** R-UX-01 (cause and fix), R-UX-04 (strings in the table), R-API-02.
 
@@ -67,7 +67,7 @@ pub(crate) fn panic_lines(message: &str, log: &Path) -> Vec<String>;
 - During the unwind, the results writer logs a warning through `tracing`: it goes through FS-287's writer, which never panics. That is why this task comes after FS-287.
 - The payload of `panic!("literal")` is a `&str`, and of a formatted `panic!` a `String`; any other payload gets `cli.run.panic.no_message`'s text.
 
-**Out of scope:** Rust's own panic message on stderr, which stays (the owner may decide otherwise; then this task's description changes before it starts); panics outside `prepared.run`; a separate exit status for internal errors (not chosen).
+**Out of scope:** Rust's own panic message on stderr, with the panic's file and line, which stays, and a panic hook (decided by the owner on 2026-12-27: `log.txt` gets FormSim's error with the panic's message only, and running the same project again reproduces the panic, since runs are bit-identical, ADR-0005); panics outside `prepared.run`; a separate exit status for internal errors (not chosen).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -98,4 +98,6 @@ pub(crate) fn panic_lines(message: &str, log: &Path) -> Vec<String>;
 2026-12-27 · Opus 5.5 (orchestrator) · Description, criteria and the scaffold's pull request, #46, shared with FS-287 and FS-280. The tests make the panic through catch_panic with closures that panic; run's wiring is read in review. Now also depends on FS-280, so that the three change run.rs one after the other.
 
 2026-12-27 · Opus 5.5 (orchestrator) · Round 1 of #46 approved with Should fix points, applied before the merge: the scaffold check also reads tests/, takes all of a task number's digits, counts only marks that name a task, and forbids a bare #[ignore], so the steps no longer edit OPEN_SCAFFOLDS' doc comment; the writer's tests are stronger; FS-287 gains print_log_warning, called at all three exits (FS-287, FS-280, FS-288), and keeps log_internal_errors(true) in place of false, so that an event that cannot be formatted still leaves a line; a compile_error! stops a build with panic = "abort". The criteria say so.
+
+2026-12-27 · Opus 5.5 (orchestrator) · The scaffold merged as 7eb4df8 (#46) after two review rounds. The owner decided on 2026-12-27 to keep Rust's own panic message on stderr, with its file and line, and no panic hook; Out of scope says so. The task becomes Ready when FS-287 and FS-280 are Done.
 <!-- SECTION:NOTES:END -->

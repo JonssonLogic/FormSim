@@ -1,10 +1,10 @@
 ---
 id: FS-286
 title: 'App: a Copy button that copies a dialog''s message and ID'
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-25T19:53:43Z'
-updated_date: '2026-12-27T06:54:53Z'
+updated_date: '2026-12-27T07:59:16Z'
 labels:
   - lane-results
   - tier-c
@@ -21,7 +21,7 @@ From FS-113's scaffold review (#39, round 1). A dialog's last line gives its mes
 
 **Decided by the owner on 2026-12-26:** add eframe's `clipboard` feature, and give each dialog a Copy button that copies the whole message: its title, cause, fix and ID. The ID line may also be selectable text. The licences need no ADR: ADR-0003's check of 2026-12-12 ran with eframe's clipboard support, and `BSL-1.0` is on its list for `clipboard-win` and `error-code`; `arboard` and its other platform crates are MIT or Apache-2.0. `cargo deny` confirms it in the pull request (the scaffold's reference implementation passed `cargo deny check licenses` with the feature). The button's label and the copied text's layout are UI strings in the app section of the string table.
 
-The scaffold (#47) holds the two entries, the label, `Dialog::copy_text` with a `todo!()` body and two ignored tests: the copied text, and eframe's `clipboard` feature. It also turned the app's scaffold check into a list of open scaffolds, with the CLI's rules (#46), and let the font check pass line breaks, which egui does not draw.
+The scaffold (#47, merged as a7f75ad) holds the two entries, the label, `Dialog::copy_text` with a `todo!()` body and two ignored tests: the copied text, and eframe's `clipboard` feature. It also turned the app's scaffold check into a list of open scaffolds, with the CLI's rules (#46), and let the font check pass line breaks, which egui does not draw.
 
 **Requirements:** R-UX-01 (cause and fix, and the message ID to report), R-UX-04 (strings in the table).
 
@@ -94,4 +94,6 @@ pub fn copy_text(&self) -> String;
 2026-12-27 · Opus 5.5 (orchestrator) · Description, criteria and the scaffold's pull request, #47; tier C.
 
 2026-12-27 · Opus 5.5 (orchestrator) · Round 1 of #47 requested changes: the stand-in's comment held no mark the check could see, so a copy_text outside the string table could pass. Round 2 (722ea77) marks the stand-in, adds an ignored test of eframe's clipboard feature, and gives the app's check the CLI's rules. Criterion 2's evidence is now the owner's hand check before the merge, since no agent can press the button.
+
+2026-12-27 · Opus 5.5 (orchestrator) · The scaffold merged as a7f75ad (#47) after two review rounds; round 1's Must fix (the stand-in's mark) and its Should fix points went in before the merge, and round 2 approved them. Ready. The verdicts' follow-ups are FS-293 (a headless test of the dialogs' buttons) and FS-294 (the system message box's layout in the string table).
 <!-- SECTION:NOTES:END -->

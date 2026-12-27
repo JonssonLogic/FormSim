@@ -4,7 +4,7 @@ title: 'CLI: a failed write of the run folder''s path stops the run before it st
 status: To Do
 assignee: []
 created_date: '2026-12-25T13:50:46Z'
-updated_date: '2026-12-27T06:53:27Z'
+updated_date: '2026-12-27T07:59:15Z'
 labels:
   - tier-c
   - lane-api
@@ -21,7 +21,7 @@ From FS-108's review (#38). The run folder's path on stdout is what scripts read
 
 **Decided by the owner on 2026-12-26: (b).** When the write or the flush of the path fails in step 4, `run` stops before step 5 with status 2: no run starts and no results file is written, as status 2 promises. The failure gets a new CLI error entry with its cause and fix, on stderr (whose own write errors stay ignored) and in `log.txt`, so that the run folder left behind explains itself. Write errors on stdout or stderr after step 4 are still ignored, as now. `main.rs`'s list of status 2's causes names the new one.
 
-The scaffold (#46, shared with FS-287 and FS-288) holds the step's two functions and `output::message` with `todo!()` bodies, the entry `cli.folder.write`, four ignored unit tests and one ignored integration test. FS-280 comes after FS-287, whose writer carries the error's line into `log.txt`.
+The scaffold (#46, merged as 7eb4df8, shared with FS-287 and FS-288) holds the step's two functions and `output::message` with `todo!()` bodies, the entry `cli.folder.write`, four ignored unit tests and one ignored integration test. FS-280 comes after FS-287, whose writer carries the error's line into `log.txt`.
 
 **Requirements:** R-UX-01 (cause and fix), R-UX-04 (strings in the table), R-API-02.
 
@@ -98,4 +98,6 @@ pub(crate) fn folder_write_lines(folder: &Path, error: &io::Error) -> Vec<String
 2026-12-27 · Opus 5.5 (orchestrator) · Description, criteria and the scaffold's pull request, #46, shared with FS-287 and FS-288. Now depends on FS-287, whose writer carries this error into log.txt, so that the three change run.rs one after the other.
 
 2026-12-27 · Opus 5.5 (orchestrator) · Round 1 of #46 approved with Should fix points, applied before the merge: the scaffold check also reads tests/, takes all of a task number's digits, counts only marks that name a task, and forbids a bare #[ignore], so the steps no longer edit OPEN_SCAFFOLDS' doc comment; the writer's tests are stronger; FS-287 gains print_log_warning, called at all three exits (FS-287, FS-280, FS-288), and keeps log_internal_errors(true) in place of false, so that an event that cannot be formatted still leaves a line; a compile_error! stops a build with panic = "abort". The criteria say so.
+
+2026-12-27 · Opus 5.5 (orchestrator) · The scaffold merged as 7eb4df8 (#46) after two review rounds. The task meets the readiness rule except its dependency: it becomes Ready when FS-287 is Done.
 <!-- SECTION:NOTES:END -->

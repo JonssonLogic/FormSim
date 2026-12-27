@@ -1,10 +1,10 @@
 ---
 id: FS-287
 title: 'CLI: a failed write of log.txt during a run, and one line per event'
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-25T21:14:19Z'
-updated_date: '2026-12-27T06:53:26Z'
+updated_date: '2026-12-27T07:59:14Z'
 labels:
   - tier-b
   - lane-api
@@ -26,7 +26,7 @@ Options: (a) `.log_internal_errors(false)`: lines are lost without a word; (b) a
 
 **Decided by the owner on 2026-12-26: (b).** The writer keeps the first I/O error and prints nothing while it holds the file's lock; the run prints one CLI warning at its end, with the cause and the fix, through the string table; the run's exit status stays as the run decides. Stopping the run at the first failed log write was not chosen: the results file is what counts, and a full disk stops the run through the results writer's own error.
 
-The scaffold (#46, shared with FS-280 and FS-288, since all three change `run.rs`) holds the writer, its dispatcher and the warning's lines with `todo!()` bodies, the entry `cli.log.write`, and eight ignored tests. FS-287 comes first of the three: FS-280 and FS-288 log their errors through this writer.
+The scaffold (#46, merged as 7eb4df8, shared with FS-280 and FS-288, since all three change `run.rs`) holds the writer, its dispatcher, `print_log_warning` and the warning's lines with `todo!()` bodies, the entry `cli.log.write`, and eleven ignored tests. FS-287 comes first of the three: FS-280 and FS-288 log their errors through this writer.
 
 **Requirements:** R-UX-01 (cause and fix), R-UX-04 (strings in the table), R-API-02.
 
@@ -123,4 +123,6 @@ pub(crate) fn log_write_lines(log: &Path, error: &io::Error) -> Vec<String>;
 2026-12-27 · Opus 5.5 (orchestrator) · Description, criteria and the scaffold's pull request, #46, shared with FS-280 and FS-288 since all three change run.rs. Implemented first of the three: FS-280 → FS-287, FS-288 → FS-280.
 
 2026-12-27 · Opus 5.5 (orchestrator) · Round 1 of #46 approved with Should fix points, applied before the merge: the scaffold check also reads tests/, takes all of a task number's digits, counts only marks that name a task, and forbids a bare #[ignore], so the steps no longer edit OPEN_SCAFFOLDS' doc comment; the writer's tests are stronger; FS-287 gains print_log_warning, called at all three exits (FS-287, FS-280, FS-288), and keeps log_internal_errors(true) in place of false, so that an event that cannot be formatted still leaves a line; a compile_error! stops a build with panic = "abort". The criteria say so.
+
+2026-12-27 · Opus 5.5 (orchestrator) · The scaffold merged as 7eb4df8 (#46) after two review rounds; round 1's ten Should fix points and three follow-ups went in before the merge, and round 2 approved them. Ready. FS-280 and FS-288 wait for it.
 <!-- SECTION:NOTES:END -->
