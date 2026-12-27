@@ -100,7 +100,7 @@ pub(crate) fn message(entry: &'static Entry, args: &[Arg<'_>]) -> String {
 
 /// The lines of a warning of the command line's own, from `entry`, which has a fix: as
 /// [`error_lines`], but [`lines`] of a warning. The first line is
-/// `warning [cli.log.write]: {cause}. Fix: {fix}`.
+/// `warning [{id}]: {cause}. Fix: {fix}`, with the entry's ID.
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-287"))]
 pub(crate) fn warning_lines(
     entry: &'static Entry,

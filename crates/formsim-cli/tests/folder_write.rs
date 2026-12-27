@@ -3,9 +3,9 @@
 //! and as an ERROR line in `log.txt`, and a run folder that holds the log and nothing else.
 //!
 //! Windows only. The test gives `formsim` a stdout that it cannot write to: a handle of an
-//! existing file, opened for reading only, so that every write fails with "access denied"
-//! (os error 5). On Unix such a descriptor fails with EBADF, which Rust's stdout takes as a
-//! success, so the test would not see a failure there.
+//! existing file, opened for reading only, so that every write fails with
+//! ERROR_ACCESS_DENIED (os error 5). On Unix such a descriptor fails with EBADF, which Rust's
+//! stdout takes as a success, so the test would not see a failure there.
 
 #![cfg(windows)]
 
@@ -49,6 +49,8 @@ fn a_stdout_that_cannot_be_written_stops_the_run_before_it_starts_with_status_2(
             .expect("the formsim binary starts");
         let stderr = text(&output.stderr);
         assert_eq!(output.status.code(), Some(2), "quiet {quiet}: {stderr}");
+        // Nothing reached the file. That holds by construction, since the handle is read-only;
+        // it shows that the test gave the stdout it meant to.
         assert_eq!(
             fs::read(&read_only).expect("the stdout file reads"),
             b"",
@@ -84,14 +86,16 @@ fn a_stdout_that_cannot_be_written_stops_the_run_before_it_starts_with_status_2(
 
         // No run started: the folder holds the log, and no results file.
         assert_eq!(names(&folder), ["log.txt"], "quiet {quiet}");
-        // The log says why, in one ERROR line: the message, without the ID.
+        // The log says why, in one ERROR line: the error's message, without the ID. Neither
+        // line holds a control character, so stderr's escaping changes nothing in it.
         let log = fs::read_to_string(folder.join("log.txt")).expect("the log reads");
         let messages = log_messages(&log);
         assert_eq!(messages.len(), 1, "quiet {quiet}: {log}");
         let (level, message) = &messages[0];
         assert_eq!(level, "ERROR", "quiet {quiet}: {log}");
-        assert!(
-            message.starts_with(&cause) && message.ends_with(FIX),
+        assert_eq!(
+            Some(message.as_str()),
+            lines[0].strip_prefix("error [cli.folder.write]: "),
             "quiet {quiet}: {log}"
         );
     }

@@ -16,6 +16,11 @@ use crate::output::{self, ProgressLines, diagnostic_lines};
 /// The name of the log file in the run folder (ARCHITECTURE.md, "The project folder").
 pub(crate) const LOG_FILE: &str = "log.txt";
 
+// A panic that aborts the process cannot be caught, and `catch_panic` would then report
+// nothing (FS-288): the command line needs the default, `panic = "unwind"`.
+#[cfg(not(panic = "unwind"))]
+compile_error!("formsim-cli needs panic = \"unwind\", so that a panic inside the run is reported");
+
 /// Runs the project of `args`, writing to `stdout` and `stderr`, and returns the exit status
 /// ([`crate::SUCCESS`], [`crate::RUN_FAILED`] or [`crate::NOT_STARTED`]):
 ///
@@ -179,9 +184,11 @@ pub(crate) fn log_dispatch(file: File) -> tracing::Dispatch {
     tracing::Dispatch::new(subscriber)
 }
 
-/// Step 4 of [`run`] (FS-280): writes the run folder's path `folder` (`Path::display`) and a
-/// newline on `stdout`, then flushes it. The first error, of the write or of the flush, comes
-/// back; after a failed write there is no flush.
+/// Step 4 of [`run`] (FS-280): writes the run folder's path `folder` (`Path::display`) as it
+/// is, not escaped (see [`output`]'s module doc), and a newline on `stdout`, then flushes it.
+/// The first error, of the write or of the flush, comes back; after a failed write there is no
+/// flush. An error that the system does not report is no error here: Rust's stdout takes a
+/// missing handle as a successful write.
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-280"))]
 pub(crate) fn print_folder(stdout: &mut (dyn Write + Send), folder: &Path) -> io::Result<()> {
     let _ = stdout;
@@ -203,11 +210,12 @@ pub(crate) fn folder_write_lines(folder: &Path, error: &io::Error) -> Vec<String
 }
 
 /// The writer of the run's log (FS-287), which [`log_writer_dispatch`] gives to
-/// tracing-subscriber's `fmt` layer in place of `Mutex<File>`:
+/// tracing-subscriber's `fmt` layer:
 ///
 /// - each event goes into the file as one line: within the event, every `\r` is written as the
 ///   two characters `\r`, and every `\n` but the one that ends the event as `\n`, so that a
-///   message with line breaks, such as a panic's, stays on its line;
+///   message with line breaks, such as a panic's, stays on its line. Every other character,
+///   backslashes, quotes and tabs too, is written as it is;
 /// - the first I/O error of a write or a flush is kept, for [`take_first_error`], and the
 ///   layer is told that the write succeeded, so that it prints nothing; later events are still
 ///   written, each with its own attempt;
@@ -224,9 +232,11 @@ pub(crate) struct LogWriter {
     shared: Arc<Mutex<LogFile>>,
 }
 
-/// What the clones of a [`LogWriter`] share: the file, and the first I/O error. Nothing reads
-/// its fields before the implementation, in the test build either.
-#[expect(dead_code, reason = "scaffold for FS-287")]
+/// What the clones of a [`LogWriter`] share: the file, and the first I/O error.
+#[expect(
+    dead_code,
+    reason = "scaffold for FS-287: nothing reads the fields before it, in the test build either"
+)]
 struct LogFile {
     file: Box<dyn Write + Send>,
     first_error: Option<io::Error>,
@@ -241,7 +251,7 @@ impl LogWriter {
     }
 
     /// The first I/O error that a write or a flush gave, taken out of the writer: the next
-    /// call gives `None`, unless a later write fails again.
+    /// call gives `None`, unless a later write or flush fails, whose error is then kept anew.
     #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-287"))]
     pub(crate) fn take_first_error(&self) -> Option<io::Error> {
         let _ = &self.shared;
@@ -260,10 +270,12 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for LogWriter {
     }
 }
 
-/// The writer of one event of the log, from [`LogWriter`]'s `make_writer`: it writes the event
-/// into the shared file as one line, as [`LogWriter`] says, and returns `Ok` for every write,
-/// with the length of the buffer it was given (not of the escaped line, since `write_all`
-/// slices its buffer by that count), and for every flush.
+/// The writer of one event of the log, from [`LogWriter`]'s `make_writer`. A write escapes the
+/// event as [`LogWriter`] says and puts the line into the shared file with one `write_all`,
+/// under one lock, so that a file that takes part of a write still gets the whole line; a
+/// flush flushes the shared file. Either keeps its I/O error if it is the first, and returns
+/// `Ok`: a write with the length of the buffer it was given (not of the escaped line, since
+/// `write_all` slices its buffer by that count).
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-287"))]
 pub(crate) struct LogEvent<'a> {
     writer: &'a LogWriter,
@@ -280,14 +292,37 @@ impl Write for LogEvent<'_> {
     }
 }
 
-/// The log dispatcher of the run (FS-287), as [`log_dispatch`] makes it (the `fmt` subscriber
-/// without ANSI colours and without targets, at INFO), with `writer` as its writer and
-/// `log_internal_errors(false)`, so that the subscriber prints nothing of its own on the
-/// process's stderr. It replaces [`log_dispatch`] in [`run`].
+/// The log dispatcher of the run (FS-287): tracing-subscriber's `fmt` subscriber
+/// (`tracing_subscriber::fmt()`) with `writer` as its writer, without ANSI colours
+/// (`with_ansi(false)`) and without the events' targets (`with_target(false)`), at its default
+/// level, INFO, with `log_internal_errors(true)`, made into a `tracing::Dispatch`. Each event
+/// is one line with the UTC time, the level and the message, such as
+/// `2026-12-25T10:15:30.123456Z  INFO run started in …`; a DEBUG or TRACE event writes
+/// nothing.
+///
+/// `log_internal_errors(true)` is the subscriber's default, written out so that it stays: an
+/// event that cannot be formatted leaves the subscriber's own line in the log, not nothing.
+/// The subscriber would print on the process's stderr only if the writer returned an error,
+/// which it never does.
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-287"))]
 pub(crate) fn log_writer_dispatch(writer: LogWriter) -> tracing::Dispatch {
     let _ = writer;
     todo!("FS-287: the log's dispatcher")
+}
+
+/// The end of the run's log, at each of [`run`]'s exits once the log is made (FS-287): if
+/// `writer` kept an error, the lines of [`log_write_lines`] of `log` and the error on
+/// `stderr`, unless `quiet`. The error is taken out of the writer in either case, so that a
+/// second call prints nothing. Errors in writing to stderr are ignored.
+#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-287"))]
+pub(crate) fn print_log_warning(
+    writer: &LogWriter,
+    log: &Path,
+    quiet: bool,
+    stderr: &mut (dyn Write + Send),
+) {
+    let _ = (writer, quiet, stderr);
+    todo!("FS-287: the warning of a failed write of {}", log.display())
 }
 
 /// The lines of the warning [`cli::LOG_WRITE`] (FS-287), from
@@ -302,13 +337,14 @@ pub(crate) fn log_write_lines(log: &Path, error: &io::Error) -> Vec<String> {
 }
 
 /// Runs `f`, and catches a panic in it (FS-288): `Ok` with `f`'s value, or `Err` with the
-/// panic's message: the payload as a `&str` or a `String`, as `panic!` gives them, or
-/// [`cli::RUN_PANIC_NO_MESSAGE`]'s text for any other payload. `f` is taken as unwind safe
-/// (`AssertUnwindSafe`): after a panic, [`run`] only reports it and returns.
+/// panic's message: the payload as a `&str` or a `String`, as `panic!` gives them, as it is,
+/// line breaks included; for any other payload, [`cli::RUN_PANIC_NO_MESSAGE`]'s text through
+/// [`output::text`]. `f` is taken as unwind safe (`AssertUnwindSafe`): after a panic, [`run`]
+/// only reports it and returns.
 ///
 /// A panic on a thread of the run's pool reaches it too: rayon resumes the panic, with its
 /// payload, on the thread that called the pool. Rust's panic hook has already printed its own
-/// message on stderr by then; that stays.
+/// message on the process's stderr by then; that stays.
 #[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-288"))]
 pub(crate) fn catch_panic<R>(f: impl FnOnce() -> R) -> Result<R, String> {
     let _ = (f, cli::RUN_PANIC_NO_MESSAGE);
@@ -485,10 +521,12 @@ mod tests {
 
     /// A writer whose writes fail in order with the errors of `writes` (`None`: that write
     /// succeeds), and once they are used up succeed; whose first flush fails with `flush`, if
-    /// it is set; and that passes what it accepts on to `written`.
+    /// it is set; that takes at most `most` bytes of each write that succeeds, if it is set, as
+    /// a nearly full disk can; and that passes what it takes on to `written`.
     struct Scripted {
         writes: std::collections::VecDeque<Option<&'static str>>,
         flush: Option<&'static str>,
+        most: Option<usize>,
         written: Recording,
     }
 
@@ -499,15 +537,31 @@ mod tests {
             let scripted = Self {
                 writes: writes.iter().copied().collect(),
                 flush: None,
+                most: None,
                 written: written.clone(),
             };
             (scripted, written)
         }
 
+        /// Writes that fail as `writes` says; a first flush that fails with `error`.
+        fn flush_fails_after(
+            writes: &[Option<&'static str>],
+            error: &'static str,
+        ) -> (Self, Recording) {
+            let (mut scripted, written) = Self::writes(writes);
+            scripted.flush = Some(error);
+            (scripted, written)
+        }
+
         /// Writes that succeed; a first flush that fails with `error`.
         fn flush_fails(error: &'static str) -> (Self, Recording) {
+            Self::flush_fails_after(&[], error)
+        }
+
+        /// Writes that succeed, each taking at most `most` bytes of its buffer.
+        fn short_writes(most: usize) -> (Self, Recording) {
             let (mut scripted, written) = Self::writes(&[]);
-            scripted.flush = Some(error);
+            scripted.most = Some(most);
             (scripted, written)
         }
     }
@@ -516,7 +570,10 @@ mod tests {
         fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
             match self.writes.pop_front().flatten() {
                 Some(text) => Err(io::Error::other(text)),
-                None => self.written.write(buf),
+                None => {
+                    let taken = self.most.map_or(buf.len(), |most| most.min(buf.len()));
+                    self.written.write(&buf[..taken])
+                }
             }
         }
 
@@ -625,7 +682,9 @@ mod tests {
             ("WARN", "the second line"),
             ("ERROR", "the third line"),
         ]) {
+            // The level, then the message, with nothing between them: no target.
             assert!(line.ends_with(&format!("{level} {message}")), "{line}");
+            // The UTC time first: 2026-12-25T10:15:30.123456Z.
             let time = line.split_whitespace().next().unwrap_or_default();
             assert!(
                 time.len() >= 20 && time.as_bytes()[10] == b'T' && time.ends_with('Z'),
@@ -645,16 +704,78 @@ mod tests {
             tracing::info!("one line");
             tracing::warn!("first\nsecond");
             tracing::error!("a\r\nb\rc\n");
+            tracing::info!("the file C:\\Users\\Åsa\\dome.json\tnamed \"run 1\" for Jürgen");
         });
         let log = String::from_utf8(out.bytes()).expect("UTF-8");
         let lines: Vec<&str> = log.split('\n').collect();
-        // Three lines, each ended by its event's own newline, so the text ends with one.
-        assert_eq!(lines.len(), 4, "{log:?}");
-        assert_eq!(lines[3], "", "{log:?}");
+        // Four lines, each ended by its event's own newline, so the text ends with one.
+        assert_eq!(lines.len(), 5, "{log:?}");
+        assert_eq!(lines[4], "", "{log:?}");
         assert!(lines[0].ends_with("INFO one line"), "{log:?}");
         assert!(lines[1].ends_with("WARN first\\nsecond"), "{log:?}");
         assert!(lines[2].ends_with("ERROR a\\r\\nb\\rc\\n"), "{log:?}");
         assert!(!log.contains('\r'), "{log:?}");
+        // Every other character as it is: backslashes, a tab, quotes, letters beyond ASCII.
+        assert!(
+            lines[3]
+                .ends_with("INFO the file C:\\Users\\Åsa\\dome.json\tnamed \"run 1\" for Jürgen"),
+            "{log:?}"
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-287"]
+    fn an_event_is_written_whole_into_a_file_that_takes_part_of_each_write() {
+        let (file, written) = Scripted::short_writes(7);
+        let writer = LogWriter::new(file);
+        log_through(&writer, || {
+            tracing::info!("a line longer than one write of the file");
+            tracing::warn!("first\nsecond");
+        });
+        let log = String::from_utf8(written.bytes()).expect("UTF-8");
+        let lines: Vec<&str> = log.lines().collect();
+        assert_eq!(lines.len(), 2, "{log:?}");
+        assert!(
+            lines[0].ends_with("INFO a line longer than one write of the file"),
+            "{log:?}"
+        );
+        assert!(lines[1].ends_with("WARN first\\nsecond"), "{log:?}");
+        assert!(writer.take_first_error().is_none());
+        // A successful write gives the length of its own buffer, not of the escaped line.
+        use tracing_subscriber::fmt::MakeWriter as _;
+        assert_eq!(
+            writer.make_writer().write(b"first\nsecond\n").ok(),
+            Some(13)
+        );
+        let log = String::from_utf8(written.bytes()).expect("UTF-8");
+        assert!(log.ends_with("first\\nsecond\n"), "{log:?}");
+    }
+
+    /// A value whose formatting fails, as a faulty `Display` can.
+    struct Unformattable;
+
+    impl std::fmt::Display for Unformattable {
+        fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            Err(std::fmt::Error)
+        }
+    }
+
+    #[test]
+    #[ignore = "FS-287"]
+    fn an_event_that_cannot_be_formatted_still_leaves_a_line() {
+        let out = Recording::default();
+        let writer = LogWriter::new(out.clone());
+        log_through(&writer, || {
+            tracing::info!(value = %Unformattable, "an event that cannot be formatted");
+            tracing::info!("the next event");
+        });
+        let log = String::from_utf8(out.bytes()).expect("UTF-8");
+        let lines: Vec<&str> = log.lines().collect();
+        // The subscriber's own line in place of the event (log_internal_errors(true)), then
+        // the next event.
+        assert_eq!(lines.len(), 2, "{log:?}");
+        assert!(lines[1].ends_with("INFO the next event"), "{log:?}");
+        assert!(writer.take_first_error().is_none());
     }
 
     #[test]
@@ -705,6 +826,19 @@ mod tests {
         let error = clone.take_first_error().expect("the clone sees the error");
         assert_eq!(error.to_string(), "seen by the clone");
         assert!(writer.take_first_error().is_none());
+        // After a take, the next failure is kept anew.
+        let (file, _) = Scripted::writes(&[Some("before the take"), Some("after the take")]);
+        let writer = LogWriter::new(file);
+        log_through(&writer, || tracing::info!("one"));
+        let error = writer
+            .take_first_error()
+            .expect("the first failure is kept");
+        assert_eq!(error.to_string(), "before the take");
+        log_through(&writer, || tracing::info!("two"));
+        let error = writer
+            .take_first_error()
+            .expect("the failure after the take is kept");
+        assert_eq!(error.to_string(), "after the take");
     }
 
     #[test]
@@ -716,6 +850,14 @@ mod tests {
         assert!(writer.make_writer().flush().is_ok());
         let error = writer.take_first_error().expect("the failed flush is kept");
         assert_eq!(error.to_string(), "the flush failed");
+        // A failed write before it stays the first error.
+        let (file, _) =
+            Scripted::flush_fails_after(&[Some("the write failed")], "the flush failed");
+        let writer = LogWriter::new(file);
+        assert_eq!(writer.make_writer().write(b"one line\n").ok(), Some(9));
+        assert!(writer.make_writer().flush().is_ok());
+        let error = writer.take_first_error().expect("an error is kept");
+        assert_eq!(error.to_string(), "the write failed");
     }
 
     #[test]
@@ -733,6 +875,9 @@ mod tests {
         log_through(&writer, || tracing::warn!("after the panic"));
         let log = String::from_utf8(out.bytes()).expect("UTF-8");
         assert!(log.contains("WARN after the panic"), "{log:?}");
+        // A flush takes the poisoned lock as well.
+        use tracing_subscriber::fmt::MakeWriter as _;
+        assert!(writer.make_writer().flush().is_ok());
         assert!(writer.take_first_error().is_none());
     }
 
@@ -756,6 +901,38 @@ mod tests {
                 format!("  in {}", log.display()),
             ]
         );
+    }
+
+    #[test]
+    #[ignore = "FS-287"]
+    fn the_log_warning_is_printed_once_and_not_with_quiet() {
+        let log = PathBuf::from("runs")
+            .join("20261225T101530Z")
+            .join(LOG_FILE);
+        let warning = log_write_lines(&log, &io::Error::other("the disk is full"));
+        let expected = format!("{}\n", warning.join("\n"));
+        // A kept error: its warning, once.
+        let (file, _) = Scripted::writes(&[Some("the disk is full")]);
+        let writer = LogWriter::new(file);
+        log_through(&writer, || tracing::info!("the lost line"));
+        let mut err = Vec::new();
+        print_log_warning(&writer, &log, false, &mut err);
+        print_log_warning(&writer, &log, false, &mut err);
+        assert_eq!(String::from_utf8(err).expect("UTF-8"), expected);
+        // With --quiet, nothing, and the error is taken all the same.
+        let (file, _) = Scripted::writes(&[Some("the disk is full")]);
+        let writer = LogWriter::new(file);
+        log_through(&writer, || tracing::info!("the lost line"));
+        let mut err = Vec::new();
+        print_log_warning(&writer, &log, true, &mut err);
+        assert!(err.is_empty(), "{}", String::from_utf8_lossy(&err));
+        assert!(writer.take_first_error().is_none());
+        // No error kept: nothing.
+        let writer = LogWriter::new(Recording::default());
+        log_through(&writer, || tracing::info!("a written line"));
+        let mut err = Vec::new();
+        print_log_warning(&writer, &log, false, &mut err);
+        assert!(err.is_empty(), "{}", String::from_utf8_lossy(&err));
     }
 
     // --------------------------------------------------------------------------------------

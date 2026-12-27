@@ -1,7 +1,9 @@
 //! FS-108, criterion 7: formsim-cli depends on formsim-api and on no other FormSim crate
-//! (R-API-01), in every kind of dependency and on every target. And its sources keep nothing
-//! of the scaffold, so that the dead-code lint shows any helper that the command line does not
-//! use: the test that every entry of the CLI section is used relies on the helpers.
+//! (R-API-01), in every kind of dependency and on every target. And its sources and tests keep
+//! nothing of the scaffold of a finished task: an unfinished body fails only when it runs, an
+//! ignored test never runs, and a scaffold's expectation of dead code hides from the lint a
+//! helper that the command line does not use, while the test that every entry of the CLI
+//! section is used relies on the helpers.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -90,60 +92,90 @@ fn rust_files(folder: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// The tasks whose scaffold is in `src/` and not yet implemented: FS-280, FS-287 and FS-288
-/// (their scaffold's pull request). Each implementer removes its own task from the list, in the
-/// pull request that removes the last of its markers.
+/// The tasks whose scaffold marks may still be in the sources or the tests. Each implementer
+/// removes their own task, in the pull request that removes the last of its marks. An empty
+/// list keeps the check, which then allows no mark at all.
 const OPEN_SCAFFOLDS: &[&str] = &["FS-280", "FS-287", "FS-288"];
 
-/// The markers that a scaffold leaves in `src/`, each followed by the task it names: a
-/// `todo!("FS-NNN: …")`, a `reason = "scaffold for FS-NNN"` and an `ignore = "FS-NNN"`.
-const MARKERS: [(&str, &str); 3] = [
-    ("todo!(", "\"FS-"),
-    ("scaffold for ", "FS-"),
-    ("ignore = ", "\"FS-"),
+/// The marks of a scaffold, each followed by the number of the task it names, and what must
+/// come between the two:
+///
+/// - the macro `todo` and its parenthesis, which open an unfinished body's message: a quote and
+///   `FS-` must follow, also on the next line, where rustfmt may move a long message, so that
+///   every unfinished body is a listed task's;
+/// - `ignore`, its equals sign, a quote and `FS-`, which begin an ignored test's reason;
+/// - the words `scaffold` and `for`, then `FS-`, in an expectation's reason.
+///
+/// An ignored test or an expectation for any other reason is no scaffold's, and the check
+/// leaves it alone. Each mark is built with `concat!`, so that this file holds none of them.
+const MARKS: [(&str, &str); 3] = [
+    (concat!("todo", "!("), "\"FS-"),
+    (concat!("ignore", " = \"FS-"), ""),
+    (concat!("scaffold", " for FS-"), ""),
 ];
+
+/// What no scaffold leaves and no finished code holds, built in the same way: the macro
+/// `unimplemented` and its parenthesis, and an `ignore` attribute without a reason.
+const FORBIDDEN: [&str; 2] = [concat!("unimplemented", "!("), concat!("#[ignore", "]")];
 
 #[test]
 fn the_sources_keep_nothing_of_the_scaffold() {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let files = rust_files(&src);
-    assert!(files.len() >= 4, "{files:?}");
-    // Every marker names a task of OPEN_SCAFFOLDS, so FS-108's scaffold has left nothing, and
-    // every task of OPEN_SCAFFOLDS still has a marker, so an implemented task leaves the list.
-    let mut named = BTreeSet::new();
-    for file in files {
-        let text = fs::read_to_string(&file).expect("a source file reads");
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    for (folder, file) in [("src", "run.rs"), ("tests", "folder_write.rs")] {
+        let found = rust_files(&crate_dir.join(folder));
         assert!(
-            !text.contains("unimplemented!("),
-            "{} holds \"unimplemented!(\"",
-            file.display()
+            found.iter().any(|path| path.ends_with(file)),
+            "the check found no {file} in {}",
+            crate_dir.join(folder).display()
         );
-        for (marker, prefix) in MARKERS {
-            for (at, _) in text.match_indices(marker) {
-                // rustfmt may move a long message onto the next line.
-                let rest = text[at + marker.len()..].trim_start();
-                let task = rest
-                    .strip_prefix(prefix)
-                    .and_then(|after| after.get(..3))
-                    .map(|digits| format!("FS-{digits}"));
+        files.extend(found);
+    }
+    // Every mark names a task of OPEN_SCAFFOLDS, so a finished task's scaffold has left
+    // nothing, and every task of OPEN_SCAFFOLDS still has a mark, so a finished task leaves the
+    // list.
+    let mut left = Vec::new();
+    let mut named = BTreeSet::new();
+    for file in &files {
+        let text = fs::read_to_string(file)
+            .unwrap_or_else(|error| panic!("{} reads: {error}", file.display()));
+        let line = |at: usize| text[..at].matches('\n').count() + 1;
+        for forbidden in FORBIDDEN {
+            for (at, _) in text.match_indices(forbidden) {
+                left.push(format!("{}:{}: {forbidden}", file.display(), line(at)));
+            }
+        }
+        for (mark, between) in MARKS {
+            for (at, _) in text.match_indices(mark) {
+                let rest = text[at + mark.len()..].trim_start();
+                let task = rest.strip_prefix(between).map(|after| {
+                    let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+                    format!("FS-{digits}")
+                });
                 match task {
                     Some(task) if OPEN_SCAFFOLDS.contains(&task.as_str()) => {
                         named.insert(task);
                     }
-                    _ => panic!(
-                        "{} holds {marker:?} followed by {:?}, which names no task of \
-                         OPEN_SCAFFOLDS {OPEN_SCAFFOLDS:?}",
+                    _ => left.push(format!(
+                        "{}:{}: {mark}{}",
                         file.display(),
+                        line(at),
                         rest.chars().take(16).collect::<String>()
-                    ),
+                    )),
                 }
             }
         }
     }
+    assert!(
+        left.is_empty(),
+        "marks of a scaffold whose task is not in OPEN_SCAFFOLDS {OPEN_SCAFFOLDS:?}:\n{}",
+        left.join("\n")
+    );
     for task in OPEN_SCAFFOLDS {
         assert!(
             named.contains(*task),
-            "src/ holds no marker of {task} any more: remove it from OPEN_SCAFFOLDS"
+            "the sources and tests hold no mark of {task} any more: remove it from \
+             OPEN_SCAFFOLDS"
         );
     }
 }
