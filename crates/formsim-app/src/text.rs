@@ -226,6 +226,7 @@ mod tests {
         assert_eq!(labels.range_per_state, app::RANGE_PER_STATE.text);
         assert_eq!(labels.range_global, app::RANGE_GLOBAL.text);
         assert_eq!(labels.dialog_ok, app::DIALOG_OK.text);
+        assert_eq!(labels.dialog_copy, app::DIALOG_COPY.text);
     }
 
     #[test]

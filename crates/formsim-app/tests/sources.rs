@@ -7,24 +7,32 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The tasks whose scaffold is in the app's sources or tests and not yet implemented: FS-286
-/// (its scaffold's pull request). Each implementer removes their own task from the list, and
-/// from this comment, in the pull request that removes the last of its marks.
+/// The tasks whose scaffold marks may still be in the app's sources or tests. Each implementer
+/// removes their own task, in the pull request that removes the last of its marks. An empty
+/// list keeps the check, which then allows no mark at all.
 const OPEN_SCAFFOLDS: &[&str] = &["FS-286"];
 
-/// The marks of a scaffold, each followed by the task it names, with or without a quote
-/// before it: the macro `todo` and its parenthesis, which open an unfinished body's message;
-/// `ignore` and its equals sign, which give an ignored test's reason; and the words `scaffold`
-/// and `for`, which an expectation's reason holds. Each mark is built with `concat!`, so that
-/// this file does not hold the marks it looks for.
+/// The marks of a scaffold, each followed by the number of the task it names, and what must
+/// come between the two:
+///
+/// - the macro `todo` and its parenthesis, which open an unfinished body's message: a quote and
+///   `FS-` must follow, also on the next line, where rustfmt may move a long message, so that
+///   every unfinished body is a listed task's;
+/// - `ignore`, its equals sign, a quote and `FS-`, which begin an ignored test's reason;
+/// - the words `scaffold` and `for`, then `FS-`, in an expectation's reason or a stand-in's
+///   comment.
+///
+/// An ignored test or an expectation for any other reason is no scaffold's, and the check
+/// leaves it alone. Each mark is built with `concat!`, so that this file holds none of them.
 const MARKS: [(&str, &str); 3] = [
     (concat!("todo", "!("), "\"FS-"),
-    (concat!("ignore", " = "), "\"FS-"),
-    (concat!("scaffold", " for "), "FS-"),
+    (concat!("ignore", " = \"FS-"), ""),
+    (concat!("scaffold", " for FS-"), ""),
 ];
 
-/// A mark that no scaffold leaves, built in the same way.
-const FORBIDDEN: &str = concat!("unimplemented", "!(");
+/// What no scaffold leaves and no finished code holds, built in the same way: the macro
+/// `unimplemented` and its parenthesis, and an `ignore` attribute without a reason.
+const FORBIDDEN: [&str; 2] = [concat!("unimplemented", "!("), concat!("#[ignore", "]")];
 
 /// Every `.rs` file under `folder`, in its subfolders too, sorted.
 fn rust_files(folder: &Path) -> Vec<PathBuf> {
@@ -68,17 +76,18 @@ fn the_sources_keep_nothing_of_the_scaffold() {
         let text = fs::read_to_string(file)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
         let line = |at: usize| text[..at].matches('\n').count() + 1;
-        for (at, _) in text.match_indices(FORBIDDEN) {
-            left.push(format!("{}:{}: {FORBIDDEN}", file.display(), line(at)));
+        for forbidden in FORBIDDEN {
+            for (at, _) in text.match_indices(forbidden) {
+                left.push(format!("{}:{}: {forbidden}", file.display(), line(at)));
+            }
         }
-        for (mark, prefix) in MARKS {
+        for (mark, between) in MARKS {
             for (at, _) in text.match_indices(mark) {
-                // rustfmt may move a long message onto the next line.
                 let rest = text[at + mark.len()..].trim_start();
-                let task = rest
-                    .strip_prefix(prefix)
-                    .and_then(|after| after.get(..3))
-                    .map(|digits| format!("FS-{digits}"));
+                let task = rest.strip_prefix(between).map(|after| {
+                    let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+                    format!("FS-{digits}")
+                });
                 match task {
                     Some(task) if OPEN_SCAFFOLDS.contains(&task.as_str()) => {
                         named.insert(task);
