@@ -94,6 +94,16 @@ mod tests {
             message: "a cause. Fix: a fix".to_owned(),
         };
         let _ = warning.title();
+        // The scaffold for FS-286 renders the copy text's layout here, as each dialog's
+        // `copy_text` will; FS-286 replaces this with `copy_text` in the two loops above.
+        let _ = crate::text::text(
+            app::DIALOG_COPY_TEXT,
+            &[
+                ("title", &"scaffold for FS-286"),
+                ("message", &""),
+                ("id_line", &""),
+            ],
+        );
         let _ = crate::text::window_title(None);
         let _ = crate::text::window_title(Some(&file));
         let _ = crate::text::opening(&file);

@@ -10,9 +10,11 @@ use formsim_render::RenderError;
 
 use crate::text::{fix, short, text};
 
-/// A message for the user, shown in a dialog with one button, [`app::DIALOG_OK`]: its title
-/// ([`title`](Self::title)) says error or warning, its text is the message, and a last line
-/// gives the message ID ([`id_line`](Self::id_line)), so that a user can report it.
+/// A message for the user, shown in a dialog: its title ([`title`](Self::title)) says error
+/// or warning, its text is the message, and a last line gives the message ID
+/// ([`id_line`](Self::id_line)), so that a user can report it. Its buttons are Copy
+/// ([`app::DIALOG_COPY`], FS-286), which puts [`copy_text`](Self::copy_text) on the clipboard
+/// and leaves the dialog open, and OK ([`app::DIALOG_OK`]), which closes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dialog {
     /// The message ID: a diagnostic's, such as `api.results.not_formsim`, or the app's, such as
@@ -149,6 +151,19 @@ impl Dialog {
     /// The line with the message ID: [`app::DIALOG_ID`] with the ID, `Message ID: api.results.cut`.
     pub fn id_line(&self) -> String {
         text(app::DIALOG_ID, &[("id", &self.id)])
+    }
+
+    /// The text that the dialog's Copy button puts on the clipboard (FS-286), for a user to
+    /// paste into a report: [`app::DIALOG_COPY_TEXT`] with the dialog's [`title`](Self::title)
+    /// as `title`, its message as `message` and its [`id_line`](Self::id_line) as `id_line`,
+    /// one per line, such as `Error`, `{cause}. Fix: {fix}` and `Message ID: app.load.no_states`:
+    /// the title on the first line and the ID line on the last, since a message can hold line
+    /// breaks of its own (an I/O error's text, a graphics driver's reason).
+    pub fn copy_text(&self) -> String {
+        todo!(
+            "FS-286: the text that Copy puts on the clipboard for {}",
+            self.id
+        )
     }
 }
 
@@ -330,6 +345,39 @@ mod tests {
                 "cannot start the thread that opens {}: out of threads. Fix: close other \
                  programs, then open the file again",
                 file.display()
+            )
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-286"]
+    fn copy_gives_the_title_the_message_and_the_id_line_one_per_line() {
+        let file = PathBuf::from("runs").join("forming.fsres");
+        let error = Dialog::no_states(&file);
+        assert_eq!(
+            error.copy_text(),
+            format!("Error\n{}\nMessage ID: app.load.no_states", error.message)
+        );
+        let warning = Dialog {
+            id: "api.results.cut",
+            severity: Severity::Warning,
+            message: "the cause. Fix: the fix".to_owned(),
+        };
+        assert_eq!(
+            warning.copy_text(),
+            "Warning\nthe cause. Fix: the fix\nMessage ID: api.results.cut"
+        );
+        // A diagnostic's message, from formsim-api, as the dialog shows it.
+        let missing = std::env::temp_dir()
+            .join("formsim-app-unit")
+            .join(format!("no-such-copy-{}.fsres", std::process::id()));
+        let diagnostic = Results::open(&missing).expect_err("there is no such file");
+        let dialog = Dialog::from_diagnostic(&diagnostic);
+        assert_eq!(
+            dialog.copy_text(),
+            format!(
+                "Error\n{}\nMessage ID: api.results.open_not_found",
+                diagnostic
             )
         );
     }

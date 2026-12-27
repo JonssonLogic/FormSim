@@ -62,13 +62,16 @@ section! {
     COLOUR_BAR_TITLE = "app.colour_bar.title", "Thinning";
     COLOUR_BAR_VALUE = "app.colour_bar.value", "{value} %";
 
-    // The dialogs: the title, the message of the app's own errors, the message ID and the
-    // button.
+    // The dialogs: the title, the message of the app's own errors, the message ID, the
+    // buttons, and the text that Copy puts on the clipboard, one line each for the title, the
+    // message and the message ID (FS-286).
     DIALOG_ERROR = "app.dialog.error", "Error";
     DIALOG_WARNING = "app.dialog.warning", "Warning";
     MESSAGE = "app.message", "{cause}. Fix: {fix}";
     DIALOG_ID = "app.dialog.id", "Message ID: {id}";
     DIALOG_OK = "app.dialog.ok", "OK";
+    DIALOG_COPY = "app.dialog.copy", "Copy";
+    DIALOG_COPY_TEXT = "app.dialog.copy_text", "{title}\n{message}\n{id_line}";
 
     // The app's own errors.
     STATE_NOT_FINITE_ONE = "app.state.not_finite_one",
