@@ -896,14 +896,14 @@ its diagonal from its first node.
   10⁻⁹ leaves too little margin for the bending patches.
 
 **Twisted beam** (MacNeal and Harder 1985): length 12, width 1.1, twisted by 90° from root to
-tip, E = 29·10⁶, ν = 0.22, κ = 5/6, a 12 × 2 mesh with the nodes
-(s, w cos φ, w sin φ) at s = i, w = −0.55 + 0.55 j and φ = (π/2) s/12. The element of cell
-(i, j) has the nodes (i, j), (i + 1, j), (i + 1, j + 1) and (i, j + 1) in this order; for
-triangles it is split along its diagonal from its first node, as in the patch. The root is
-clamped and the tip carries the total load P in Z (in-plane case) or Y (out-of-plane case),
-a third on each tip node. The result is the mean tip displacement along the load. MacNeal and Harder's
-reference values: 5.424·10⁻³ and 1.754·10⁻³ for t = 0.32 and P = 1; 5.256·10⁻³ and
-1.294·10⁻³ for t = 0.0032 and P = 10⁻⁶.
+tip, E = 29·10⁶, ν = 0.22, κ = 5/6, a 12 × 2 mesh with the nodes (s, w cos φ, w sin φ) at
+s = i, w = −0.55 + 0.55 j and φ = (π/2) s/12. The element of cell (i, j) has the nodes
+(i, j), (i + 1, j), (i + 1, j + 1) and (i, j + 1) in this order; for triangles it is split
+along its diagonal from its first node, as in the patch. The root is clamped and the tip
+carries the total load P in Z (in-plane case) or Y (out-of-plane case), a third on each tip
+node. The result is the mean tip displacement along the load. MacNeal and Harder's reference
+values: 5.424·10⁻³ and 1.754·10⁻³ for t = 0.32 and P = 1; 5.256·10⁻³ and 1.294·10⁻³ for
+t = 0.0032 and P = 10⁻⁶.
 
 - **Procedure** (open point 10): the linear stiffness of the mesh, column by column from the
   internal forces of a small increment ε eⱼ from the unstressed state with an elastic
