@@ -87,6 +87,30 @@ pub(crate) fn error_lines(
     lines(Severity::Error, entry.id, &message, &location)
 }
 
+/// The message of `entry`, which has a fix, with its text and fix filled in from `args`:
+/// [`cli::MESSAGE`], `{cause}. Fix: {fix}`, as the first line of [`error_lines`] and
+/// [`warning_lines`] shows it, without the ID and unescaped. The command line's own errors
+/// write it into `log.txt` as an ERROR line, as the facade writes its failures there without
+/// an ID (FS-280; FS-288 uses it too).
+#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-280"))]
+pub(crate) fn message(entry: &'static Entry, args: &[Arg<'_>]) -> String {
+    let _ = (cli::MESSAGE, args);
+    todo!("FS-280: the message of {}", entry.id)
+}
+
+/// The lines of a warning of the command line's own, from `entry`, which has a fix: as
+/// [`error_lines`], but [`lines`] of a warning. The first line is
+/// `warning [{id}]: {cause}. Fix: {fix}`, with the entry's ID.
+#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-287"))]
+pub(crate) fn warning_lines(
+    entry: &'static Entry,
+    args: &[Arg<'_>],
+    file: Option<&Path>,
+) -> Vec<String> {
+    let _ = (args, file);
+    todo!("FS-287: the lines of the warning {}", entry.id)
+}
+
 /// The lines that show a message of `severity` with the message ID `id` and the text
 /// `message`, at `location`, each with its control characters escaped ([`escape_controls`]):
 ///
@@ -502,6 +526,72 @@ mod tests {
             ]
         );
         assert_eq!(error_lines(cli::LOG_CREATE, args, None).len(), 1);
+    }
+
+    #[test]
+    #[ignore = "FS-280"]
+    fn the_message_of_an_error_is_its_cause_and_fix_without_the_id() {
+        let folder = PathBuf::from("runs").join("20261225T101530Z");
+        let args: &[Arg<'_>] = &[
+            ("folder", &folder.display()),
+            ("error", &"the pipe is being closed"),
+        ];
+        assert_eq!(
+            message(cli::FOLDER_WRITE, args),
+            format!(
+                "cannot write the run folder's path {} to stdout: the pipe is being closed. Fix: \
+                 let stdout go to a terminal, to a file that can be written or to a program \
+                 that reads it, and run the project again",
+                folder.display()
+            )
+        );
+        // The first line of error_lines without "error [<id>]: ", when nothing needs escaping.
+        assert_eq!(
+            error_lines(cli::FOLDER_WRITE, args, Some(&folder))[0],
+            format!(
+                "error [cli.folder.write]: {}",
+                message(cli::FOLDER_WRITE, args)
+            )
+        );
+        // Not escaped: in log.txt, the log's writer keeps each event on one line (FS-287).
+        let args: &[Arg<'_>] = &[("message", &"left\nright"), ("file", &"log.txt")];
+        assert!(
+            message(cli::RUN_PANIC, args).starts_with(
+                "the run stopped at an internal error in FormSim: left\nright. Fix: report it"
+            ),
+            "{}",
+            message(cli::RUN_PANIC, args)
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-287"]
+    fn a_warning_of_the_command_line_has_its_cause_fix_and_file() {
+        let file = PathBuf::from("runs")
+            .join("20261225T101530Z")
+            .join("log.txt");
+        let args: &[Arg<'_>] = &[("file", &file.display()), ("error", &"the disk is full")];
+        assert_eq!(
+            warning_lines(cli::LOG_WRITE, args, Some(&file)),
+            [
+                format!(
+                    "warning [cli.log.write]: the log file {} is incomplete: writing to it \
+                     failed: the disk is full. Fix: check that the disk has free space and that \
+                     FormSim may write to the run folder; the results and the exit status do \
+                     not depend on the log",
+                    file.display()
+                ),
+                format!("  in {}", file.display()),
+            ]
+        );
+        assert_eq!(warning_lines(cli::LOG_WRITE, args, None).len(), 1);
+        // Escaped, as every line that shows text from outside the command line.
+        let args: &[Arg<'_>] = &[("file", &file.display()), ("error", &"bad\u{1b}[31m")];
+        assert!(
+            warning_lines(cli::LOG_WRITE, args, None)[0].contains("failed: bad\\u{1b}[31m. Fix"),
+            "{:?}",
+            warning_lines(cli::LOG_WRITE, args, None)
+        );
     }
 
     #[test]

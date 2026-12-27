@@ -54,4 +54,21 @@ section! {
     LOG_CREATE = "cli.log.create",
         "cannot create the log file {file}: {error}",
         fix: "check that FormSim may write to the run folder and that the disk is not full";
+
+    // A run folder whose path cannot be written to stdout, so that no run starts (FS-280).
+    FOLDER_WRITE = "cli.folder.write",
+        "cannot write the run folder's path {folder} to stdout: {error}",
+        fix: "let stdout go to a terminal, to a file that can be written or to a program that \
+              reads it, and run the project again";
+    // A log file that could not be written in full, a warning at the end of the run (FS-287).
+    LOG_WRITE = "cli.log.write",
+        "the log file {file} is incomplete: writing to it failed: {error}",
+        fix: "check that the disk has free space and that FormSim may write to the run folder; \
+              the results and the exit status do not depend on the log";
+    // A panic inside the run, which is a bug in FormSim (FS-288).
+    RUN_PANIC = "cli.run.panic",
+        "the run stopped at an internal error in FormSim: {message}",
+        fix: "report it as a bug in FormSim, with the log file {file}; the results file is \
+              readable up to the last state written";
+    RUN_PANIC_NO_MESSAGE = "cli.run.panic.no_message", "a panic without a message";
 }

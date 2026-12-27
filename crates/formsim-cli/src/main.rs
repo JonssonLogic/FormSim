@@ -197,6 +197,28 @@ mod tests {
         let _ = output::ProgressLines::default().line(0.0, 1.0);
         let _ = output::completed_line(840, 0.00035, 21, 2.85e-4);
         let _ = output::cancelled_line(120, 0.0012, 7);
+        // The entries of FS-280, FS-287 and FS-288, rendered here directly: the tests of their
+        // helpers compare those helpers' lines with the tasks' texts.
+        let folder = Path::new("runs/20261225T101530Z");
+        let _ = output::error_lines(
+            cli::FOLDER_WRITE,
+            &[
+                ("folder", &folder.display()),
+                ("error", &"the pipe is closed"),
+            ],
+            Some(folder),
+        );
+        let _ = output::text(
+            cli::LOG_WRITE,
+            &[("file", &file.display()), ("error", &"the disk is full")],
+        );
+        let _ = output::fix(cli::LOG_WRITE, &[]);
+        let _ = output::error_lines(
+            cli::RUN_PANIC,
+            &[("message", &"a panic"), ("file", &file.display())],
+            Some(file),
+        );
+        let _ = output::text(cli::RUN_PANIC_NO_MESSAGE, &[]);
 
         let used = output::take_used();
         let section: BTreeSet<&str> = cli::ENTRIES.iter().map(|entry| entry.id).collect();
