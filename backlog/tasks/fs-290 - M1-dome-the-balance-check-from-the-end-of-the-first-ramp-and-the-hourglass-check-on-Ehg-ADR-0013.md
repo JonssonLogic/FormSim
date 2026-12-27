@@ -3,10 +3,10 @@ id: FS-290
 title: >-
   M1 dome: the balance check from the end of the first ramp, and the hourglass
   check on |Ehg| (ADR-0013)
-status: To Do
+status: Ready
 assignee: []
 created_date: '2026-12-26T06:30:47Z'
-updated_date: '2026-12-27T00:02:46Z'
+updated_date: '2026-12-27T06:34:53Z'
 labels:
   - lane-validation
   - tier-c
@@ -18,7 +18,7 @@ ordinal: 290000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-M1's dome checks after ADR-0013 (#43, decided by the owner on 2026-12-26), in the test file of FS-110 and the validation documents. The energy balance error at a contact onset is the explicit scheme's own error, not a defect: with central differences, trapezoidal work and a constant step, Ekin + Wint − Wc = Σa Δt²|fa|²/(8 ma), where fa is the net force on node a, which at explicit.md's penalty k = 0.1 m/Δt² is 2.5 % of the penalty energy wherever the contact force dominates. The coarse dome's row at t = 0.5612 ms, on the impact of the four nodes around the pole, holds 0.901 % against the 1 % limit; from t = tr = 1 ms on, every row stays below 0.005 % (coarse) and 0.0001 % (full). ADR-0013 decided: (1) the dome's balance check counts the history rows from the end of the first ramp on, t ≥ tr, like the kinetic and hourglass checks, and its limit stays 1 %; (2) `formsim run` keeps printing the largest balance error over every step, so nothing changes in the CLI or the string table here; (3) the hourglass check bounds |Ehg|/Eint ≤ 10 % from tr on, so that a negative hourglass energy of real size, a sign error, fails it. The scaffold (#45) holds the two new helpers with `todo!()` bodies, `energy_checks` with FS-110's wiring, one coarse-dome run that the tests share, and five ignored tests; the work is the helpers, their use in `energy_checks`, the wording, the table, and the documents.
+M1's dome checks after ADR-0013 (#43, decided by the owner on 2026-12-26), in the test file of FS-110 and the validation documents. The energy balance error at a contact onset is the explicit scheme's own error, not a defect: with central differences, trapezoidal work and a constant step, Ekin + Wint − Wc = Σa Δt²|fa|²/(8 ma), where fa is the net force on node a, which at explicit.md's penalty k = 0.1 m/Δt² is 2.5 % of the penalty energy wherever the contact force dominates. The coarse dome's row at t = 0.5612 ms, on the impact of the four nodes around the pole, holds 0.901 % against the 1 % limit; from t = tr = 1 ms on, every row stays below 0.005 % (coarse) and 0.0001 % (full). ADR-0013 decided: (1) the dome's balance check counts the history rows from the end of the first ramp on, t ≥ tr, like the kinetic and hourglass checks, and its limit stays 1 %; (2) `formsim run` keeps printing the largest balance error over every step, so nothing changes in the CLI or the string table here; (3) the hourglass check bounds |Ehg|/Eint ≤ 10 % from tr on, so that a negative hourglass energy of real size, a sign error, fails it. The scaffold (#45, merged as 9ed792c) holds the two new helpers with `todo!()` bodies, `energy_checks` with FS-110's wiring, one coarse-dome run that the tests share, and five ignored tests; the work is the helpers, their use in `energy_checks`, the wording, the table, and the documents.
 
 **Requirements:** none (M1's plausibility checks; the checks panel of R-RES-09 comes later).
 
@@ -99,4 +99,6 @@ fn the_coarse_domes_energy_checks_count_the_rows_from_the_first_ramp_on();
 2026-12-27 · Opus 5.5 (orchestrator) · Detailed in the Preparation session: description (the work in order, the wording, pitfalls), 8 criteria, DoD 4, 6 and 7 removed (no public items or formula, nothing a user sees, no UI). Scaffold: #45 (task/FS-290-scaffold), checked against a reference implementation (all 17 tests pass) and 15 mutations (14 killed; the survivor, the hourglass ratio without the magnitude in Checks::of, is in the Pitfalls for the review).
 
 2026-12-27 · Opus 5.5 (orchestrator) · Round 1 of #45 requested changes: the field rows that step 4 leaves unread (clippy), no test of the table rows, and the hourglass wiring that no test saw. The scaffold now has energy_checks and two more ignored tests (19 in all), and the description and criteria 1 to 4 and 7 say so.
+
+2026-12-27 · Opus 5.5 (orchestrator) · The scaffold merged as 9ed792c (#45) after three review rounds; round 2's five Should fix points went in before the merge (the table test's input, an assertion with Eint = +0.0, two docs) and round 3 approved them. Ready. The sentence on the sign of Ehg goes into shell.md with FS-210's chapter.
 <!-- SECTION:NOTES:END -->
