@@ -842,6 +842,12 @@ point 7).
 3-D edge lengths at xn+1, while the mass and the rotary inertia use the initial geometry, as
 in [Mass and rotary inertia](#mass-and-rotary-inertia) and [Time step](#time-step).
 
+**Literature.** BLT (1984, end of §4) integrate with central differences and a lumped mass
+whose rotary part is augmented to raise the stable step; the scaling and the quadrilateral's
+Ls are M1's, after Hughes, Liu and Levit (1981). For the triangle, 2A/max L is its smallest
+altitude, the counterpart of A/max L. The table below checks both rules against the
+eigenvalues.
+
 **Why A/4 for triangles** (open point 8): the rotation mode stays below the membrane limit
 when α ≥ κ(1 − ν) Ls²/8 ([Mass and rotary inertia](#mass-and-rotary-inertia)). For a
 triangle Ls² ≤ √3 A, with equality for the equilateral triangle, so A/8 is not always enough,
