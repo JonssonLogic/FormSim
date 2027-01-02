@@ -308,6 +308,10 @@ fn mesh_errors() -> Vec<MeshError> {
         .map(|size| MeshError::InvalidSize { size, value: 0.0 })
         .collect();
     errors.push(MeshError::TooManyNodes { nodes: 1 << 33 });
+    errors.push(MeshError::OutOfMemory {
+        nodes: 2_500_100_001,
+        bytes: 100_002_400_024,
+    });
     errors
 }
 

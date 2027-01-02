@@ -279,6 +279,10 @@ section! {
         "the blank's mesh would have {nodes} nodes, more than the 4294967296 that FormSim can \
          number",
         fix: "use a larger element size";
+    MESH_OUT_OF_MEMORY = "api.mesh.out_of_memory",
+        "the blank's mesh would have {nodes} nodes and need {memory} GB for them and their \
+         elements, more memory than this computer can give",
+        fix: "use a larger element size";
     MESH_INVALID_ELEMENTS = "api.mesh.invalid_elements",
         "the number of inverted or non-convex elements in the blank's mesh is {count}; the \
          worst is element {element}",

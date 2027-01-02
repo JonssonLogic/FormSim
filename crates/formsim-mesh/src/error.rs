@@ -31,6 +31,45 @@ pub enum MeshError {
         /// below 2⁵³, and u64::MAX for a count that is infinite or larger.
         nodes: u64,
     },
+
+    /// The mesh's node and element arrays need more memory than the system can give: the
+    /// reservation of one of them was refused (FS-264). Reported, not prevented by a fixed
+    /// limit or estimated in advance (the owner's decision of 2026-12-24).
+    #[error(
+        "the mesh would have {nodes} nodes and need {} GB for them and their elements, more \
+         memory than this computer can give; use a larger element size",
+        gigabytes(*bytes)
+    )]
+    OutOfMemory {
+        /// The mesh's node count.
+        nodes: u64,
+        /// The bytes that the node and element arrays need together, computed in u64 with
+        /// saturating arithmetic: u64::MAX for a count that would overflow it.
+        bytes: u64,
+    },
+}
+
+/// `bytes` in GB (10⁹ bytes) to 3 significant figures, rounded by the formatter, as the
+/// messages give memory: "100", "2.50", "0.0120", and "18400000000" for u64::MAX bytes.
+pub fn gigabytes(bytes: u64) -> String {
+    // `as f64` rounds above 2⁵³ bytes, far below the third significant figure.
+    let scientific = format!("{:.2e}", bytes as f64 / 1e9);
+    let (mantissa, exponent) = scientific
+        .split_once('e')
+        .expect("the formatter writes an exponent");
+    let exponent: i32 = exponent.parse().expect("the exponent is an integer");
+    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+    match usize::try_from(exponent) {
+        // Three digits or more before the point: the digits, then zeros.
+        Ok(point) if point >= 2 => format!("{digits}{}", "0".repeat(point - 2)),
+        // One or two digits before the point.
+        Ok(point) => format!("{}.{}", &digits[..=point], &digits[point + 1..]),
+        // Below 1: zeros after the point, then the digits.
+        Err(_) => format!(
+            "0.{}{digits}",
+            "0".repeat(exponent.unsigned_abs() as usize - 1)
+        ),
+    }
 }
 
 /// The size that [`MeshError::InvalidSize`] names. An enum, not a string, so that the
@@ -102,5 +141,37 @@ mod tests {
             "the mesh would have 4223046589201 nodes, more than the 4294967296 that FormSim can \
              number; use a larger element size"
         );
+    }
+
+    #[test]
+    fn out_of_memory_gives_the_count_the_memory_and_the_fix() {
+        // h = 0.01 mm on a 500 mm square: 50001² nodes of 24 bytes and 50000² elements of
+        // 16 bytes, about 100 GB (FS-264).
+        let error = MeshError::OutOfMemory {
+            nodes: 2_500_100_001,
+            bytes: 100_002_400_024,
+        };
+        assert_eq!(
+            error.to_string(),
+            "the mesh would have 2500100001 nodes and need 100 GB for them and their elements, \
+             more memory than this computer can give; use a larger element size"
+        );
+    }
+
+    #[test]
+    fn gigabytes_have_three_significant_figures() {
+        let cases = [
+            (100_000_000_000, "100"),
+            (100_499_999_999, "100"),
+            (2_500_000_000, "2.50"),
+            (12_340_000_000, "12.3"),
+            (12_000_000, "0.0120"),
+            (1_234_567_890_123, "1230"),
+            (u64::MAX, "18400000000"),
+            (0, "0.00"),
+        ];
+        for (bytes, text) in cases {
+            assert_eq!(gigabytes(bytes), text, "{bytes} bytes");
+        }
     }
 }

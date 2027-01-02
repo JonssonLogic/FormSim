@@ -25,5 +25,13 @@ pub(crate) fn mesh_error(error: &MeshError) -> Diagnostic {
             Diagnostic::error(api::MESH_TOO_MANY_NODES, &[("nodes", nodes)])
                 .at_field("/blank/element_size")
         }
+        MeshError::OutOfMemory { nodes, bytes } => Diagnostic::error(
+            api::MESH_OUT_OF_MEMORY,
+            &[
+                ("nodes", nodes),
+                ("memory", &formsim_mesh::gigabytes(*bytes)),
+            ],
+        )
+        .at_field("/blank/element_size"),
     }
 }
