@@ -39,6 +39,30 @@ fn node_id(index: usize) -> NodeId {
     NodeId::try_from_index(index).expect("check_node_count keeps every node index below 2^32")
 }
 
+/// The bytes of a mesh's node and element arrays: `nodes` positions and `elements` corner
+/// lists, each counted with `size_of`, computed in u64 with saturating arithmetic so that the
+/// count cannot overflow (FS-264): u64::MAX when it would.
+#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-264"))]
+fn mesh_bytes(nodes: usize, elements: usize) -> u64 {
+    let _ = (nodes, elements);
+    todo!("FS-264: the bytes of the node and element arrays, saturating")
+}
+
+/// An empty mesh whose node and element arrays have room for exactly `nodes` nodes and
+/// `elements` elements, each reserved with `try_reserve_exact` (FS-264). Both are reserved
+/// before [`Rectangle::mesh`] or [`Circle::mesh`] writes any node, so that a refused
+/// reservation leaves nothing half built; what was reserved is freed when the arrays drop.
+///
+/// # Errors
+///
+/// [`MeshError::OutOfMemory`] when either reservation is refused, with `nodes` and
+/// [`mesh_bytes`] of both arrays.
+#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-264"))]
+fn reserve_mesh(nodes: usize, elements: usize) -> Result<QuadMesh, MeshError> {
+    let _ = (nodes, elements);
+    todo!("FS-264: reserve both arrays, or OutOfMemory")
+}
+
 /// The tensor-product grid of the nodes at the coordinates `xs` × `ys`, in the plane z = z0,
 /// with the elements and numbering of mesh.md, "Rectangle". `xs` and `ys` have nx + 1 and
 /// ny + 1 entries, nx, ny >= 1.
@@ -206,7 +230,10 @@ impl Circle {
     /// 2. [`MeshError::TooManyNodes`] when the node count (N + 1)² + 4NM exceeds 2³², the
     ///    number of u32 IDs. The count is computed in f64, from N and M as f64, before they
     ///    are converted to `usize`, so that it cannot overflow; (2s + πR/2)/(2h) and
-    ///    (R − s)/h may themselves be infinite.
+    ///    (R − s)/h may themselves be infinite. So a radius above f64::MAX/π, about
+    ///    5.7·10³⁰⁷ mm, makes πR infinite and gives `TooManyNodes` with u64::MAX whatever h
+    ///    is: a limit that is stated, not removed, since no blank comes near it (FS-103's
+    ///    review).
     pub fn divisions(&self, h: f64) -> Result<(usize, usize), MeshError> {
         check_size(self.radius, Size::Radius)?;
         check_size(h, Size::ElementSize)?;
@@ -307,5 +334,73 @@ impl Circle {
             }
         }
         Ok(mesh)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::mem::size_of;
+
+    use super::*;
+
+    /// The bytes of one node and of one element in the arrays.
+    const NODE: usize = size_of::<Vec3>();
+    const ELEMENT: usize = size_of::<[NodeId; 4]>();
+
+    #[test]
+    #[ignore = "FS-264"]
+    fn a_refused_reservation_gives_out_of_memory_with_the_node_count_and_the_bytes() {
+        // Arrays of more than isize::MAX bytes: try_reserve_exact refuses them (its capacity
+        // overflow) without allocating anything.
+        let nodes = isize::MAX as usize / NODE + 1;
+        assert_eq!(
+            reserve_mesh(nodes, 0),
+            Err(MeshError::OutOfMemory {
+                nodes: nodes as u64,
+                bytes: (nodes * NODE) as u64,
+            })
+        );
+        // The element array refused after the node array was reserved: the bytes are those
+        // of both arrays.
+        let elements = isize::MAX as usize / ELEMENT + 1;
+        assert_eq!(
+            reserve_mesh(4, elements),
+            Err(MeshError::OutOfMemory {
+                nodes: 4,
+                bytes: (4 * NODE + elements * ELEMENT) as u64,
+            })
+        );
+        // FS-264's criterion 1: usize::MAX / 8 nodes, whose bytes saturate.
+        assert_eq!(
+            reserve_mesh(usize::MAX / 8, 1),
+            Err(MeshError::OutOfMemory {
+                nodes: (usize::MAX / 8) as u64,
+                bytes: u64::MAX,
+            })
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-264"]
+    fn a_reservation_that_is_granted_gives_empty_arrays_with_exactly_that_room() {
+        let mesh = reserve_mesh(9, 4).expect("nine nodes and four elements fit");
+        assert!(mesh.nodes.is_empty() && mesh.elements.is_empty());
+        assert_eq!((mesh.nodes.capacity(), mesh.elements.capacity()), (9, 4));
+        let empty = reserve_mesh(0, 0).expect("nothing fits");
+        assert!(empty.nodes.is_empty() && empty.elements.is_empty());
+    }
+
+    #[test]
+    #[ignore = "FS-264"]
+    fn the_bytes_are_those_of_both_arrays_and_saturate_instead_of_overflowing() {
+        assert_eq!(mesh_bytes(9, 4), (9 * NODE + 4 * ELEMENT) as u64);
+        assert_eq!(mesh_bytes(0, 0), 0);
+        // Either product beyond u64::MAX saturates.
+        assert_eq!(mesh_bytes(usize::MAX, 0), u64::MAX);
+        assert_eq!(mesh_bytes(0, usize::MAX), u64::MAX);
+        // Two products that fit, whose sum does not: the sum saturates.
+        let most = usize::MAX / NODE;
+        assert_eq!(mesh_bytes(most, 0), (most * NODE) as u64);
+        assert_eq!(mesh_bytes(most, 1), u64::MAX);
     }
 }
