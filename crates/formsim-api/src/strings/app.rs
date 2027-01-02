@@ -111,4 +111,12 @@ section! {
     START_FAILED = "app.start.failed",
         "FormSim could not open its window: {error}",
         fix: "update the graphics driver, and report it as a bug in FormSim if it happens again";
+    INTERNAL_PANIC = "app.internal.panic",
+        "FormSim stopped at an internal error: {message} ({location})",
+        fix: "report it as a bug in FormSim, with this message";
+    INTERNAL_PANIC_NO_LOCATION = "app.internal.panic.no_location",
+        "FormSim stopped at an internal error: {message}",
+        fix: "report it as a bug in FormSim, with this message";
+    INTERNAL_PANIC_NO_MESSAGE = "app.internal.panic.no_message",
+        "a panic without a message";
 }

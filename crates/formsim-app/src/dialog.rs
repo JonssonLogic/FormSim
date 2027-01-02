@@ -89,6 +89,18 @@ impl Dialog {
         own_error(app::START_FAILED, &[("error", &error)])
     }
 
+    /// A panic in the app (FS-284): an error, [`app::INTERNAL_PANIC`] with the panic's
+    /// `message` and its `location` (`file:line:column`, as the panic hook of
+    /// [`panics::install_hook`](crate::panics::install_hook) recorded it), or
+    /// [`app::INTERNAL_PANIC_NO_LOCATION`] with the `message` when no location was recorded.
+    /// The message keeps its line breaks, which the system's message box shows, but not its
+    /// trailing whitespace (`str::trim_end`): wgpu's error texts end with a line break, which
+    /// would put the location on a line of its own. The app shows the dialog in that box, after
+    /// the window has gone.
+    pub fn internal_error(message: &str, location: Option<&str>) -> Dialog {
+        todo!("FS-284: the dialog of the panic {message:?} at {location:?}")
+    }
+
     /// States that are not drawn because a position or a value in them is not finite
     /// (FS-113, criterion 7), `bad` such states of `count` (`bad` ≥ 1), the first of them at
     /// the index `first`: an error, with the first's number counted from 1 (`first + 1`) as
@@ -262,6 +274,58 @@ mod tests {
                 reason: "timeout".to_owned()
             }),
             expected(app::RENDER_READBACK, &[("reason", &"timeout")])
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-284"]
+    fn a_panic_gives_its_message_location_and_fix() {
+        let located = Dialog::internal_error(
+            "index out of bounds: the len is 3 but the index is 5",
+            Some("crates\\formsim-app\\src\\viewer.rs:123:9"),
+        );
+        assert_eq!(located.id, "app.internal.panic");
+        assert_eq!(located.severity, Severity::Error);
+        assert_eq!(
+            located.message,
+            "FormSim stopped at an internal error: index out of bounds: the len is 3 but the \
+             index is 5 (crates\\formsim-app\\src\\viewer.rs:123:9). Fix: report it as a bug \
+             in FormSim, with this message"
+        );
+        assert_eq!(located.title(), "Error");
+        assert_eq!(located.id_line(), "Message ID: app.internal.panic");
+
+        let unlocated = Dialog::internal_error("a panic without a message", None);
+        assert_eq!(unlocated.id, "app.internal.panic.no_location");
+        assert_eq!(unlocated.severity, Severity::Error);
+        assert_eq!(
+            unlocated.message,
+            "FormSim stopped at an internal error: a panic without a message. Fix: report it as \
+             a bug in FormSim, with this message"
+        );
+
+        // The message's line breaks stay: the system's message box shows them.
+        let lines = Dialog::internal_error("first\nsecond", Some("src\\app.rs:1:1"));
+        assert!(
+            lines
+                .message
+                .contains("error: first\nsecond (src\\app.rs:1:1)."),
+            "{lines:?}"
+        );
+
+        // Its trailing whitespace goes: a wgpu error's text ends with a line break.
+        let wgpu = "wgpu error: In a set_pipeline command\n  Buffer with '' label is invalid\n";
+        assert_eq!(
+            Dialog::internal_error(wgpu, Some("src\\app.rs:1:1")).message,
+            "FormSim stopped at an internal error: wgpu error: In a set_pipeline command\n  \
+             Buffer with '' label is invalid (src\\app.rs:1:1). Fix: report it as a bug in \
+             FormSim, with this message"
+        );
+        assert_eq!(
+            Dialog::internal_error(wgpu, None).message,
+            "FormSim stopped at an internal error: wgpu error: In a set_pipeline command\n  \
+             Buffer with '' label is invalid. Fix: report it as a bug in FormSim, with this \
+             message"
         );
     }
 

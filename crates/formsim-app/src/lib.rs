@@ -15,6 +15,7 @@
 //!   and the camera;
 //! - [`loader`]: opens a results file on a worker thread, so that the UI thread never waits
 //!   (ARCHITECTURE.md, "Threads and determinism");
+//! - [`panics`]: where a panic happened and what it says, for the message box that shows it;
 //! - [`app`]: the eframe app around them: the window, its menu, the controls and the 3-D view.
 //!
 //! The app depends on formsim-api and formsim-render only (ARCHITECTURE.md, "Components"),
@@ -30,6 +31,7 @@
 pub mod app;
 pub mod dialog;
 pub mod loader;
+pub mod panics;
 pub mod scene;
 pub mod text;
 pub mod viewer;
@@ -104,6 +106,17 @@ mod tests {
                 ("id_line", &""),
             ],
         );
+        // The scaffold for FS-284 renders the entries of a panic's dialog here, as
+        // `Dialog::internal_error` and `panics::message` will; FS-284 replaces this with the
+        // dialog of a panic with a location and of one without, in the second loop above, and
+        // `panics::message` of a payload that is not a text.
+        for entry in [app::INTERNAL_PANIC, app::INTERNAL_PANIC_NO_LOCATION] {
+            let _ = crate::text::text(
+                entry,
+                &[("message", &"scaffold for FS-284"), ("location", &"")],
+            );
+        }
+        let _ = crate::text::text(app::INTERNAL_PANIC_NO_MESSAGE, &[]);
         let _ = crate::text::window_title(None);
         let _ = crate::text::window_title(Some(&file));
         let _ = crate::text::opening(&file);
