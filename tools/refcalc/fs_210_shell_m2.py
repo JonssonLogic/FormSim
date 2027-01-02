@@ -3,20 +3,33 @@
 Computes the numbers that the M2 sections quote, for FS-211 (the fast mode with the BWC
 correction and the physical stabilization, and the accurate 2x2 mode), FS-212 (the C0
 triangle) and FS-213 (mass, rotary inertia and time step). Each value is computed a second,
-independent way, and the script exits with status 1 if any pair disagrees:
+independent way or checked against a property that fixes it. The script collects every
+failed check and exits with status 1 at the end if there is one:
 
 - BWC correction: the coupling vectors of Belytschko, Wong and Chiang (1992), eq. (30b),
-  against Belytschko and Leviathan (1994), eq. (3.34), against shell.md's compact form, and
-  against shell.md's derivation (fibres along the normals of the warped mid-surface) by
-  numerical differentiation of the inverse bilinear map in 30-digit arithmetic;
+  against Belytschko and Leviathan (1994a, here BL94), eq. (3.34), against shell.md's compact
+  form, and against shell.md's derivation (fibres along the normals of the warped
+  mid-surface) by numerical differentiation of the inverse bilinear map in 30-digit
+  arithmetic;
 - drill treatment of warped elements (shell.md's spin removal and fibre rotation): the fibre
   tilts against the corner normals by cross products; the BWC curvature of a spinning
   element against its closed form and against minus the curvature of the tilts at J0; zero
   rates for the six rigid modes in both modes; with random velocities and forces, the
   projection idempotent, T v and Tᵀ f against shell.md's formulas, the power kept, zero
   moment about ẑ and a nodal rotation about the corner normal invisible to the element;
+- the accurate mode at a Gauss point: Dm and κ̇ from the exact bilinear derivatives (plus the
+  warping terms and the centre's BWC term), γ̇ from the covariant strains at the tying points
+  with the Jacobian at the point;
 - assumed transverse shear: shell.md's edge form against the index form of BL94, eqs. (3.38)
-  and (5.9); zero shear for Kirchhoff modes; the BT shear of M1 for comparison;
+  and (5.9); zero shear for Kirchhoff modes; γ̇ = (a, b) for the constant shear state
+  w = a x̂ + b ŷ at the centre and the Gauss points of the warped element; the BT shear of M1
+  for comparison;
+- nodal forces: the rates and the nodal forces written out from shell.md's printed formulas
+  (the BWC forces, the edge rule with its factors S, the stabilization forces, the fast and
+  accurate modes' lists, the transpose of the drill treatment, the triangle): their power
+  against the power of the resultants on the rates with random values, and the stiffness
+  from FS-105's step (rates at the midpoint configuration, forces at x_n+1, central
+  differences) against BᵀCB;
 - physical stabilization: the integrals H in closed form against Gauss quadrature, and with
   the exact Jacobian by two quadratures; the stabilization stiffness from the generalized
   forces against quadrature of the nonconstant fields; the shear constants against BL94,
@@ -24,27 +37,39 @@ independent way, and the script exits with status 1 if any pair disagrees:
 - element stiffness: the zero-energy modes of each element type, by the numerical rank and by
   the rigid-body and drilling vectors; the fast and accurate modes equal on parallelograms;
   the decomposition N_I,x = b_xI + h,x gamma_I against the exact bilinear derivatives;
-- patch tests: MacNeal and Harder's (1985) membrane and bending patches, solved statically
-  for the interior nodes, against the exact plane-stress and Kirchhoff solutions, for both
-  quadrilateral modes and for meshes of triangles, and a second bending field with linear
-  terms; the triangle's shear against the matrix form in its own frame;
-- twisted beam: the static tip displacements of the 12 x 2 mesh against MacNeal and Harder's
-  reference values, and pretwisted-beam theory in closed form against quadrature; with the
-  drill treatment, with the spin removed only and with neither, and the influence of the
-  drilling springs;
+- patch tests: MacNeal and Harder's (1985) membrane and bending patches against the exact
+  plane-stress and Kirchhoff solutions, for both quadrilateral modes and for meshes of
+  triangles, with a second bending field with linear terms: solved statically for the
+  interior nodes, and by FS-105's procedure (the fields times 1e-6 on all nodes in one step
+  from the unstressed state); the triangle's shear against its nodal form, against the same
+  formula written out in a frame of its own, and by Kirchhoff modes, rigid modes and
+  constant shear states;
+- twisted beam: MacNeal and Harder's reference values (quoted from secondary sources) against
+  pretwisted Euler-Bernoulli theory in closed form and by quadrature; the static tip
+  displacements of the 12 x 2 mesh: the fast mode against the accurate mode, the
+  quadrilaterals within 10 % of the reference values and of beam theory, and every element
+  against the same mesh with its stiffness from FS-105's step by central differences; the
+  quadrilaterals insensitive to the drilling springs and the triangles converged in them;
+  for illustration, the spin removed only, no drill treatment, M1's BT element and option
+  (d) of open point 1;
 - time step: the highest frequency of single elements and free meshes by two eigenvalue
-  routines, against Ls/c; a warped mesh with and without the drill treatment; the element
-  time steps of the reference quadrilateral and triangle in f64 and in 30-digit arithmetic;
+  routines, against Ls/c; the highest mode the membrane one, and every mesh stable at 0.9;
+  a warped mesh with and without the drill treatment; the element time steps, masses and
+  rotary inertia of the reference quadrilateral and triangle in f64 against 30-digit
+  arithmetic (the triangle by Heron's formula and its altitude) and against the lumped
+  values that the meshes use;
 - Lobatto rules: Newton's method on P'_{n-1} in 30-digit arithmetic against the eigenvalues
   of the Jacobi matrix of P^(1,1)_{n-2} with the moment equations, and their exactness.
 
 Papers (cited, not copied): Belytschko, Wong & Chiang (1992), CMAME 96:93-107; Belytschko &
-Leviathan (1994), CMAME 113:321-350; Belytschko, Lin & Tsay (1984), CMAME 42:225-251;
+Leviathan (1994a), CMAME 113:321-350; Belytschko, Lin & Tsay (1984), CMAME 42:225-251;
 Dvorkin & Bathe (1984), Eng. Comput. 1:77-88; Belytschko, Stolarski & Carpenter (1984), IJNME
-20:787-802; MacNeal & Harder (1985), Finite Elem. Anal. Des. 1:3-20; Abramowitz & Stegun
-(1964), Table 25.6 (Lobatto).
+20:787-802 (not accessed); MacNeal & Harder (1985), Finite Elem. Anal. Des. 1:3-20 (not
+accessed; the twisted beam's values as quoted by BL94, section 6.3.3, and by Štembera &
+Füssl (2019), arXiv:1906.06136, Tables 17 to 20); Abramowitz & Stegun (1964), Table 25.6
+(Lobatto).
 
-Run: python tools/refcalc/fs_210_shell_m2.py
+Run: python tools/refcalc/fs_210_shell_m2.py (about 30 s)
 """
 
 import math
@@ -62,16 +87,33 @@ mp.mp.dps = 30
 
 FAILURES = []
 
+# Tolerances, relative to the largest entry unless a floor is given. One ulp is 1.1e-16.
+# - 1e-15: one quantity in f64 against the same in 30 digits, a few operations apart.
+# - 1e-14: two closed forms of an O(1) quantity, some tens of operations apart.
+# - 1e-13 (the default): element operators through 24 x 24 products, whose entries span the
+#   t and t³ terms; the round-off of the largest entry then shows in the smallest.
+# - 1e-12: quantities through a solve or an eigenvalue problem of an element matrix, and
+#   identities over 200 random vectors, whose worst case grows with the sample.
+# - 1e-9 and 1e-8: the patch tests, where t = 0.001 puts the bending terms 1e-6 below the
+#   membrane terms, so the membrane round-off appears at 1e-10 in the bending results.
+# - 1e-6 and above: mesh solutions of the twisted beam at t = 0.0032, whose stiffness has a
+#   condition number of about 3e10; each such check states its own reason.
+
 
 def check(what, ok):
-    """Record a failed check; the script exits with status 1 at the end if there is one."""
+    """Record a failed check; the script collects every failure and exits with status 1 at
+    the end if there is one."""
     if not ok:
         FAILURES.append(what)
 
 
 def close(what, a, b, rel=1e-13, floor=0.0):
-    """Check |a - b| <= rel * max(|a|, |b|, floor); return the relative deviation."""
+    """Check |a - b| <= rel * max(|a|, |b|, floor), with both values finite; return the
+    relative deviation (inf if a value is not finite)."""
     a, b = float(a), float(b)
+    if not (math.isfinite(a) and math.isfinite(b)):
+        check(f"{what}: {a!r} against {b!r} (not finite)", False)
+        return math.inf
     scale = max(abs(a), abs(b), floor)
     dev = abs(a - b) / scale if scale > 0 else 0.0
     check(f"{what}: {a!r} against {b!r}", dev <= rel)
@@ -79,9 +121,17 @@ def close(what, a, b, rel=1e-13, floor=0.0):
 
 
 def close_all(what, a, b, rel=1e-13, floor=None):
-    """close() entry by entry, with the largest entry as the floor unless one is given."""
-    a = np.ravel(np.asarray(a, dtype=float))
-    b = np.ravel(np.asarray(b, dtype=float))
+    """close() entry by entry, with the largest entry as the floor unless one is given; the
+    two arrays must have the same shape and finite entries."""
+    a = np.asarray(a, dtype=float)
+    b = np.asarray(b, dtype=float)
+    if a.shape != b.shape or a.size == 0:
+        check(f"{what}: shapes {a.shape} and {b.shape}", False)
+        return math.inf
+    a, b = a.ravel(), b.ravel()
+    if not (np.all(np.isfinite(a)) and np.all(np.isfinite(b))):
+        check(f"{what}: entries not finite", False)
+        return math.inf
     fl = max(np.max(np.abs(a)), np.max(np.abs(b))) if floor is None else floor
     return max(close(f"{what}[{k}]", x, y, rel, fl) for k, (x, y) in enumerate(zip(a, b)))
 
@@ -105,9 +155,9 @@ ETA = np.array([-1.0, -1.0, 1.0, 1.0])
 HV = XI * ETA  # h = (1, -1, 1, -1)
 G2 = 1.0 / math.sqrt(3.0)
 GAUSS2 = ((-G2, -G2), (G2, -G2), (G2, G2), (-G2, G2))
-# The edges of the assumed shear: name, from, to (0-based); B and D run along xi, A and C
-# along eta.
-EDGES = (("B", 0, 1), ("D", 3, 2), ("A", 0, 3), ("C", 1, 2))
+# The edges of the assumed shear: name, from, to (0-based); 1→2 and 4→3 run along +ξ, 1→4
+# and 2→3 along +η (shell.md's γ12, γ43, γ14 and γ23).
+EDGES = (("12", 0, 1), ("43", 3, 2), ("14", 0, 3), ("23", 1, 2))
 # A velocity of the reference element for the unit values: (v, theta) per node, element frame.
 TEST_V = np.array([
     [0.3, -0.1, 0.2, 0.05, -0.02, 0.4],
@@ -215,7 +265,7 @@ def quad_rows(q, bwc=True):
         qb[0, tx] = qb[1, ty] = q.gam[i]
         qw[vz] = q.tau[i]
     edge = {name: edge_row(q, i, j) for name, i, j in EDGES}
-    qs = np.vstack([4 * (edge["D"] - edge["B"]), 4 * (edge["C"] - edge["A"])])
+    qs = np.vstack([4 * (edge["43"] - edge["12"]), 4 * (edge["23"] - edge["14"])])
     return {"dm": dm, "kap": kap, "bt": bt, "qm": qm, "qb": qb, "qs": qs, "qw": qw, "edge": edge}
 
 
@@ -223,8 +273,8 @@ def mitc_rows(r, xi, eta, jm):
     """Assumed shear (γ̇31, γ̇23) at (ξ, η): the covariant strains interpolated from the edge
     midpoints (Dvorkin and Bathe 1984), transformed with the Jacobian jm."""
     e = r["edge"]
-    cov = np.vstack([0.25 * ((1 - eta) * e["B"] + (1 + eta) * e["D"]),
-                     0.25 * ((1 - xi) * e["A"] + (1 + xi) * e["C"])])
+    cov = np.vstack([0.25 * ((1 - eta) * e["12"] + (1 + eta) * e["43"]),
+                     0.25 * ((1 - xi) * e["14"] + (1 + xi) * e["23"])])
     return np.linalg.solve(jm, cov)
 
 
@@ -254,13 +304,39 @@ def fibre_map(q):
     return dz @ (np.eye(24) - np.outer(rz, om))
 
 
+def orthogonal_projection(q, normals=True):
+    """Open point 1, option (d): P = I − R (RᵀR)⁻¹ Rᵀ, where the columns of R are the three
+    rigid rotations about the centroid (v̂I = ω × x̂I, θ̂I = ω) and the four nodal drilling
+    rotations, about the corner normals (−txI, −tyI, 1) or with normals=False about ê3."""
+    xyz = np.column_stack([q.xh, q.yh, q.zh])
+    cols = []
+    for k in range(3):
+        w = np.eye(3)[k]
+        v = np.zeros(24)
+        for a in range(4):
+            v[6 * a:6 * a + 3] = np.cross(w, xyz[a])
+            v[6 * a + 3:6 * a + 6] = w
+        cols.append(v)
+    for a in range(4):
+        v = np.zeros(24)
+        v[6 * a + 3:6 * a + 6] = [-q.tx[a], -q.ty[a], 1.0] if normals else [0.0, 0.0, 1.0]
+        cols.append(v)
+    rm = np.column_stack(cols)
+    return np.eye(24) - rm @ np.linalg.solve(rm.T @ rm, rm.T)
+
+
 def drill_map(q, drill):
     """The velocity map in front of the element: "fibre" (shell.md, M2), "spin" (the rigid
-    spin removed from the in-plane velocities only) or "none"."""
+    spin removed from the in-plane velocities only), "orth" and "orth-e3" (open point 1,
+    option (d), with the drilling axes along the corner normals or along ê3) or "none"."""
     if drill == "fibre":
         return fibre_map(q)
     if drill == "spin":
         return drill_projection(q)[0]
+    if drill == "orth":
+        return orthogonal_projection(q)
+    if drill == "orth-e3":
+        return orthogonal_projection(q, normals=False)
     return np.eye(24)
 
 
@@ -404,10 +480,33 @@ def k_tri(tr, t, mat):
             + a * t * KAPPA * c[2, 2] * r["gs"].T @ r["gs"])
 
 
+def tri_shear_nodal_form(tr, v):
+    """shell.md's triangle shear by its nodal form: the linear part plus (B1·q, B2·q) with
+    qI = ½ x̂Iᵀ K̇ x̂I (x̂I from the centroid), minus the interpolation error that a quadratic
+    w with its Kirchhoff rotations puts into B·w. The compact form's edge sum equals it for
+    any constant K̇ (divergence theorem, Simpson's rule on each edge)."""
+    r = tri_rows(tr)
+    kx, ky, kxy = r["kap"] @ v
+    q = 0.5 * (kx * tr.xh**2 + kxy * tr.xh * tr.yh + ky * tr.yh**2)
+    vz, tx, ty = v[2::6], v[3::6], v[4::6]
+    return np.array([tr.b1 @ vz + ty.sum() / 3 + tr.b1 @ q, tr.b2 @ vz - tx.sum() / 3 + tr.b2 @ q])
+
+
 def tri_shear_matrix_form(tr, v):
-    """Second way: the shear from the deformational rotations θdef = θ − θrig by a 2 x 6
-    matrix in the frame with node 1 at the origin and x̂ along 1→2 (derived independently
-    of the compact form)."""
+    """The compact form written out by hand in the frame with node 1 at the origin and x̂
+    along 1→2: nodes (0, 0), (x2, 0), (x3, y3), 2A = x2 y3. It acts on the deformational
+    rotations θdef = θ − θrig, where θrig = (w,ŷ, −w,x̂) is the rotation of the plane through
+    the three deflections, so that B1·w = −θy_rig and B2·w = θx_rig turn the linear part into
+    (⅓ Σ θdef_y, −⅓ Σ θdef_x); κ̇ does not see θrig (Σ B = 0). With B1 = (−y3, y3, 0)/(x2 y3)
+    and B2 = (x3 − x2, −x3, x2)/(x2 y3), and the edges (x2, 0), (x3 − x2, y3), (−x3, −y3),
+    the edge sum gives
+        γx = ⅓ Σ θdef_y + (κx (x2 − 2 x3) − κxy y3) / 6
+        γy = −⅓ Σ θdef_x − (3 κx x3 (x2 − x3) / y3 − κy y3 + κxy (x2 − 2 x3)) / 6,
+    with κx = (θy2 − θy1)/x2, κy = −((x3 − x2) θx1 − x3 θx2 + x2 θx3)/(x2 y3) and
+    κxy = ((x3 − x2) θy1 − x3 θy2 + x2 θy3 + y3 (θx1 − θx2))/(x2 y3) of θdef. The rows below
+    collect the coefficients of (θx1, θy1, θx2, θy2, θx3, θy3) over 6 x2 y3. This checks the
+    frame, B and the algebra of the compact form, not the form itself: the nodal form and the
+    Kirchhoff and constant-shear checks do that."""
     x2, x3 = tr.xh[1] - tr.xh[0], tr.xh[2] - tr.xh[0]
     y3 = tr.yh[2] - tr.yh[0]
     vz, tx, ty = v[2::6], v[3::6], v[4::6]
@@ -419,6 +518,162 @@ def tri_shear_matrix_form(tr, v):
                   [y3 * (x3 - 2 * x2), x2**2 - x3**2, -y3 * (x2 + x3), x3 * (x3 - 2 * x2),
                    -3 * x2 * y3, x2 * (2 * x3 - x2)]])
     return m @ th / (6 * x2 * y3)
+
+
+# ---------------------------------------------------------------------------------------
+# Rates and nodal forces written out from shell.md's formulas (not from the rate rows), and
+# the step of FS-105's procedure from the unstressed state
+# ---------------------------------------------------------------------------------------
+
+def treated(q, v):
+    """shell.md's drill treatment by its formulas: (v̄x, v̄y, v̂z, θ̄x, θ̄y, θ̄z) per node."""
+    vx, vy, vz, thx, thy, thz = (v[k::6] for k in range(6))
+    om = 0.5 * (q.b1 @ vy - q.b2 @ vx)
+    tz = thz - om
+    return vx + om * q.yh, vy - om * q.xh, vz, thx + q.tx * tz, thy + q.ty * tz, tz
+
+
+def gauss_geometry(q):
+    """(ξg, ηg, J, det J, h,x̂, h,ŷ) at the 2 x 2 Gauss points of the configuration of q."""
+    out = []
+    for xi, eta in GAUSS2:
+        jm = q.jac(xi, eta)
+        jd = np.linalg.det(jm)
+        out.append((xi, eta, jm, jd, *q.hgrad(xi, eta, jd)))
+    return out
+
+
+def rates_by_formulas(q, v):
+    """The fast mode's centre and generalized rates and the accurate mode's rates at the
+    Gauss points, from the local velocities v, by the formulas of shell.md's M2 sections."""
+    vx, vy, vz, thx, thy, _ = treated(q, v)
+    dm0 = np.array([q.b1 @ vx, q.b2 @ vy, q.b2 @ vx + q.b1 @ vy])
+    k0 = np.array([q.b1 @ thy + q.bc1 @ vx, -q.b2 @ thx + q.bc2 @ vy,
+                   q.b2 @ thy - q.b1 @ thx + q.bc1 @ vy + q.bc2 @ vx])
+    g = {}
+    for name, i, j in EDGES:
+        dx, dy = q.xh[j] - q.xh[i], q.yh[j] - q.yh[i]
+        g[name] = vz[j] - vz[i] + 0.5 * (thy[i] + thy[j]) * dx - 0.5 * (thx[i] + thx[j]) * dy
+    g0 = np.linalg.solve(q.jac(0.0, 0.0), [0.25 * (g["12"] + g["43"]), 0.25 * (g["14"] + g["23"])])
+    qm = np.array([q.gam @ vx - 0.25 * q.zw * thy.sum(), q.gam @ vy + 0.25 * q.zw * thx.sum()])
+    qb = np.array([q.gam @ thx, q.gam @ thy])
+    qs = np.array([4 * (g["43"] - g["12"]), 4 * (g["23"] - g["14"])])
+    pts = []
+    for xi, eta, jm, jd, hx, hy in gauss_geometry(q):
+        dm = dm0 + np.array([hx * qm[0], hy * qm[1], hy * qm[0] + hx * qm[1]])
+        kap = k0 + np.array([hx * qb[1], -hy * qb[0], hy * qb[1] - hx * qb[0]])
+        gs = np.linalg.solve(jm, [0.25 * ((1 - eta) * g["12"] + (1 + eta) * g["43"]),
+                                  0.25 * ((1 - xi) * g["14"] + (1 + xi) * g["23"])])
+        pts.append((dm, kap, gs))
+    return {"dm": dm0, "kap": k0, "g0": g0, "qm": qm, "qb": qb, "qs": qs, "pts": pts}
+
+
+def forces_by_formulas(q, kind, res):
+    """Local nodal forces (24) at the configuration of q by shell.md's printed lists: "The
+    fast mode" or "The accurate mode", with the forces of "Physical stabilization" and the
+    edge rule of "Assumed transverse shear", then the transpose of the drill treatment.
+    res: fast mode f, m, fs (= t σ31, t σ23), Qm, Qb, Qs; accurate mode f, m, fs per point."""
+    s = dict.fromkeys(("12", "43", "14", "23"), 0.0)
+    if kind == "fast":
+        ff, mm, qm, qb = q.area * res["f"], q.area * res["m"], res["Qm"], res["Qb"]
+        g1, g2 = q.area * KAPPA * np.linalg.solve(q.jac(0.0, 0.0).T, res["fs"])
+        s["12"] += g1 / 4 - 4 * res["Qs"][0]
+        s["43"] += g1 / 4 + 4 * res["Qs"][0]
+        s["14"] += g2 / 4 - 4 * res["Qs"][1]
+        s["23"] += g2 / 4 + 4 * res["Qs"][1]
+    else:
+        ff, mm, qm, qb = np.zeros(3), np.zeros(3), np.zeros(2), np.zeros(2)
+        for (xi, eta, jm, jd, hx, hy), f, m, fs in zip(gauss_geometry(q), res["f"], res["m"], res["fs"]):
+            ff += jd * f
+            mm += jd * m
+            qm += jd * np.array([f[0] * hx + f[2] * hy, f[1] * hy + f[2] * hx])
+            qb += jd * np.array([m[1] * hy + m[2] * hx, -(m[0] * hx + m[2] * hy)])
+            g1, g2 = jd * KAPPA * np.linalg.solve(jm.T, fs)
+            s["12"] += 0.25 * (1 - eta) * g1
+            s["43"] += 0.25 * (1 + eta) * g1
+            s["14"] += 0.25 * (1 - xi) * g2
+            s["23"] += 0.25 * (1 + xi) * g2
+    fx = q.b1 * ff[0] + q.b2 * ff[2] - (q.bc1 * mm[0] + q.bc2 * mm[2]) + q.gam * qm[0]
+    fy = q.b2 * ff[1] + q.b1 * ff[2] - (q.bc2 * mm[1] + q.bc1 * mm[2]) + q.gam * qm[1]
+    mx = q.b2 * mm[1] + q.b1 * mm[2] + q.gam * qb[0] + 0.25 * q.zw * qm[1]
+    my = -(q.b1 * mm[0] + q.b2 * mm[2]) + q.gam * qb[1] - 0.25 * q.zw * qm[0]
+    fz = np.zeros(4)
+    for name, i, j in EDGES:
+        dx, dy = q.xh[j] - q.xh[i], q.yh[j] - q.yh[i]
+        fz[j] += s[name]
+        fz[i] -= s[name]
+        my[[i, j]] += 0.5 * s[name] * dx
+        mx[[i, j]] -= 0.5 * s[name] * dy
+    mz = q.tx * mx + q.ty * my
+    mtot = np.sum(q.xh * fy - q.yh * fx) + np.sum(mz)
+    out = np.zeros(24)
+    out[0::6], out[1::6] = fx + 0.5 * q.b2 * mtot, fy - 0.5 * q.b1 * mtot
+    out[2::6], out[3::6], out[4::6], out[5::6] = fz, mx, my, mz
+    return out
+
+
+def tri_forces(tr, res):
+    """The triangle's local nodal forces (18): the constant part's membrane and bending forces
+    with the triangle's B, and the shear forces A κ Sᵀ (f̂31, f̂23)."""
+    ff, mm = tr.area * res["f"], tr.area * res["m"]
+    out = np.zeros(18)
+    out[0::6], out[1::6] = tr.b1 * ff[0] + tr.b2 * ff[2], tr.b2 * ff[1] + tr.b1 * ff[2]
+    out[3::6], out[4::6] = tr.b2 * mm[1] + tr.b1 * mm[2], -(tr.b1 * mm[0] + tr.b2 * mm[2])
+    return out + tr.area * KAPPA * tri_rows(tr)["gs"].T @ res["fs"]
+
+
+def step_forces(kind, x0, u, t, mat):
+    """One step of FS-105's procedure from the unstressed state, as shell.md prescribes it:
+    the global nodal increment u (per node a translation and a rotation) over Δt = 1, the rates
+    at the midpoint configuration, elastic resultants from zero, the forces at x_{n+1} by the
+    printed formulas, then global. t stays constant: its change would enter the forces at
+    second order in u. Returns the global nodal forces, the rates (Dm, κ̇, γ̇) at the sampling
+    points and the midpoint element."""
+    n = len(x0)
+    du = np.asarray(u, float).reshape(n, 6)
+    x_mid, x_end = x0 + 0.5 * du[:, :3], x0 + du[:, :3]
+    c = cmat(*mat)
+    cls = Tri if n == 3 else Quad
+    e_mid, e_end = cls(x_mid), cls(x_end)
+    v = np.concatenate([np.concatenate([e_mid.frame.T @ du[a, :3], e_mid.frame.T @ du[a, 3:]])
+                        for a in range(n)])
+    if n == 3:
+        r = tri_rows(e_mid)
+        pts = [(r["dm"] @ v, r["kap"] @ v, r["gs"] @ v)]
+    else:
+        rt = rates_by_formulas(e_mid, v)
+        pts = [(rt["dm"], rt["kap"], rt["g0"])] if kind == "fast" else rt["pts"]
+    res = [{"f": t * c @ dm, "m": -(t**3 / 12) * c @ kap, "fs": t * c[2, 2] * gs} for dm, kap, gs in pts]
+    if n == 3:
+        fl = tri_forces(e_end, res[0])
+    elif kind == "fast":
+        km, kb, ks = stab_matrices(e_mid, t, mat)
+        fl = forces_by_formulas(e_end, "fast", {**res[0], "Qm": km @ rt["qm"], "Qb": kb @ rt["qb"],
+                                                "Qs": ks * rt["qs"]})
+    else:
+        fl = forces_by_formulas(e_end, "acc", {k: [p[k] for p in res] for k in ("f", "m", "fs")})
+    f = np.zeros(6 * n)
+    for a in range(n):
+        f[6 * a:6 * a + 3] = e_end.frame @ fl[6 * a:6 * a + 3]
+        f[6 * a + 3:6 * a + 6] = e_end.frame @ fl[6 * a + 3:6 * a + 6]
+    return f, pts, e_mid
+
+
+def fd_stiffness(coords, elems, kind, t, mat, eps):
+    """The linear stiffness of a mesh column by column, by central differences of step_forces
+    for the increments ±eps on one nodal component, element by element."""
+    n = len(coords)
+    k = np.zeros((6 * n, 6 * n))
+    for e in elems:
+        xe = coords[e]
+        dofs = [6 * a + d for a in e for d in range(6)]
+        for j in range(len(dofs)):
+            u = np.zeros(len(dofs))
+            u[j] = eps
+            fp = step_forces(kind, xe, u, t, mat)[0]
+            fm = step_forces(kind, xe, -u, t, mat)[0]
+            k[dofs, dofs[j]] += (fp - fm) / (2 * eps)
+    return k
 
 
 # ---------------------------------------------------------------------------------------
@@ -493,9 +748,9 @@ def rigid_and_drill(el, x, fibre=False):
 
 def bwc_by_derivation(q):
     """Bc from shell.md's derivation in 30 digits: fibres along the first-order normals of the
-    warped mid-surface ẑ = zw ξη; J(ζ̄) = J0 + ζ̄ J1 with J1 = −zw ∂(∇h)/∂(ξ, η); keep
-    adj(J1)/det J0 (BWC neglect the ζ̄-dependence of det J). ∇h comes from the inverse of the
-    bilinear map, not from BL94's eq. (3.26)."""
+    warped mid-surface ẑ = zw ξη; the Jacobian at height ẑ is J0 + ẑ J′ with the matrix
+    J′ = −zw ∂(∇h)/∂(ξ, η); keep adj(J′)/det J0 (BWC neglect the ẑ-dependence of det J). ∇h
+    comes from the inverse of the bilinear map, not from BL94's eq. (3.26)."""
     xh = [mp.mpf(float(v)) for v in q.xh]
     yh = [mp.mpf(float(v)) for v in q.yh]
     xi_n, eta_n = [-1, 1, 1, -1], [-1, -1, 1, 1]
@@ -515,11 +770,11 @@ def bwc_by_derivation(q):
         eta_x, eta_y = -y_xi / det, x_xi / det
         return xi_x * eta + xi * eta_x, xi_y * eta + xi * eta_y
 
-    j1 = [[-zw * mp.diff(lambda s: grad_h(s, 0)[0], 0), -zw * mp.diff(lambda s: grad_h(s, 0)[1], 0)],
+    jp = [[-zw * mp.diff(lambda s: grad_h(s, 0)[0], 0), -zw * mp.diff(lambda s: grad_h(s, 0)[1], 0)],
           [-zw * mp.diff(lambda s: grad_h(0, s)[0], 0), -zw * mp.diff(lambda s: grad_h(0, s)[1], 0)]]
     x_xi, y_xi, x_eta, y_eta = jmat(0, 0)
     det0 = x_xi * y_eta - x_eta * y_xi
-    adj = [[j1[1][1], -j1[0][1]], [-j1[1][0], j1[0][0]]]
+    adj = [[jp[1][1], -jp[0][1]], [-jp[1][0], jp[0][0]]]
     bc1 = [(adj[0][0] * xi_n[i] / 4 + adj[0][1] * eta_n[i] / 4) / det0 for i in range(4)]
     bc2 = [(adj[1][0] * xi_n[i] / 4 + adj[1][1] * eta_n[i] / 4) / det0 for i in range(4)]
     return bc1, bc2
@@ -529,12 +784,12 @@ def section_reference():
     print("== 1. Reference element (shell.md#reference-values): M2 geometry, BWC, H, stabilization")
     q = Quad(REF_QUAD)
     close_all("frame is the identity", q.frame, np.eye(3), rel=1e-15, floor=1.0)
-    print(f"  zw = {q.zw:.15g}, A = {q.area:.15g}, J0 = A/4 = {q.area / 4:.15g}")
+    print(f"  zw = {q.zw:.15g}, A = {q.area:.15g}, A/4 = {q.area / 4:.15g}")
     print(f"  (ξ·x̂), (ξ·ŷ) = {q.ax:.15g}, {q.ay:.15g};  (η·x̂), (η·ŷ) = {q.bx:.15g}, {q.by:.15g};"
           f"  (h·x̂), (h·ŷ) = {q.cx:.15g}, {q.cy:.15g}")
-    close("16 J0 = (ξ·x̂)(η·ŷ) − (ξ·ŷ)(η·x̂)", q.ax * q.by - q.ay * q.bx, 4 * q.area)
+    close("4 A = (ξ·x̂)(η·ŷ) − (ξ·ŷ)(η·x̂)", q.ax * q.by - q.ay * q.bx, 4 * q.area)
     j1, j2 = (q.ax * q.cy - q.ay * q.cx) / 16, (q.cx * q.by - q.cy * q.bx) / 16
-    print(f"  det J = J0 + J1 ξ + J2 η with J1 = {j1:.15g}, J2 = {j2:.15g}")
+    print(f"  det J = A/4 + j1 ξ + j2 η with the scalars j1 = {j1:.15g}, j2 = {j2:.15g}")
     for xi, eta in ((0.3, -0.7), (-0.9, 0.4)):
         close(f"det J({xi}, {eta}) linear", np.linalg.det(q.jac(xi, eta)),
               q.area / 4 + j1 * xi + j2 * eta)
@@ -743,8 +998,7 @@ def section_projection(q):
     print(f"    γ̇ (assumed, constant part) = {fmt(g0 @ tv)}")
     print(f"    γ̇ (BT, M1, no drill treatment) = {fmt(r['bt'] @ v)}")
     print(f"    q̇m = {fmt(r['qm'] @ tv)}, q̇b = {fmt(r['qb'] @ tv)}, q̇s = {fmt(r['qs'] @ tv)}")
-    edges = {k: float(r["edge"][k] @ tv) for k in "BDAC"}
-    print(f"    edge strains γ12, γ43, γ14, γ23 = {fmt([edges['B'], edges['D'], edges['A'], edges['C']])}")
+    print(f"    edge strains γ12, γ43, γ14, γ23 = {fmt([r['edge'][k] @ tv for k in ('12', '43', '14', '23')])}")
     jd, dmg, kg, gg = gauss_ops[0]
     hx, hy = q.hgrad(*GAUSS2[0])
     print(f"    accurate mode, Gauss point 1 (ξ, η) = (−1/√3, −1/√3): det J = {jd:.15g},"
@@ -760,6 +1014,35 @@ def section_projection(q):
                         hy * (r["qm"][0] @ tv - q.gam @ tv[0::6]) + hx * (r["qm"][1] @ tv - q.gam @ tv[1::6])])
     close_all("accurate Dm at Gauss point 1 = exact bilinear Dm + warping terms", dmg @ tv,
               dm_exact + hg_part, rel=1e-13, floor=1e-15)
+    # κ̇ there: the exact bilinear derivatives of θ̄ plus the BWC term of the centre
+    vx, vy, vz, thx, thy = tv[0::6], tv[1::6], tv[2::6], tv[3::6], tv[4::6]
+    kap_exact = np.array([nder[0] @ thy, -nder[1] @ thx, nder[1] @ thy - nder[0] @ thx])
+    kap_bwc = np.array([q.bc1 @ vx, q.bc2 @ vy, q.bc1 @ vy + q.bc2 @ vx])
+    close_all("accurate κ̇ at Gauss point 1 = exact bilinear derivatives of θ̄ + centre BWC term",
+              kg @ tv, kap_exact + kap_bwc, rel=1e-13, floor=1e-15)
+    # γ̇ there: the covariant shear strains e_s = w,s + θ̄y x̂,s − θ̄x ŷ,s (s = ξ or η) at the
+    # tying points (0, ∓1) and (∓1, 0), with v̂z and θ̄ interpolated by N; interpolated linearly
+    # between the tying points; transformed with the Jacobian of the bilinear map at the point,
+    # built from the shape-function derivatives
+
+    def shape(xi, eta):
+        return (0.25 * (1 + XI * xi) * (1 + ETA * eta), 0.25 * XI * (1 + ETA * eta),
+                0.25 * ETA * (1 + XI * xi))
+
+    def covariant(xi, eta, along_xi):
+        n, n_xi, n_eta = shape(xi, eta)
+        dn = n_xi if along_xi else n_eta
+        return dn @ vz + (n @ thy) * (dn @ q.xh) - (n @ thx) * (dn @ q.yh)
+
+    xi_g, eta_g = GAUSS2[0]
+    e_xi = 0.5 * (1 - eta_g) * covariant(0.0, -1.0, True) + 0.5 * (1 + eta_g) * covariant(0.0, 1.0, True)
+    e_eta = 0.5 * (1 - xi_g) * covariant(-1.0, 0.0, False) + 0.5 * (1 + xi_g) * covariant(1.0, 0.0, False)
+    _, n_xi, n_eta = shape(xi_g, eta_g)
+    j_g = np.array([[n_xi @ q.xh, n_xi @ q.yh], [n_eta @ q.xh, n_eta @ q.yh]])
+    close_all("accurate γ̇ at Gauss point 1 = covariant strains at the tying points", gg @ tv,
+              np.linalg.solve(j_g, [e_xi, e_eta]), rel=1e-13, floor=1e-15)
+    print("    second ways at Gauss point 1: Dm and κ̇ from the exact bilinear derivatives (plus the")
+    print("    warping terms and the centre BWC term), γ̇ from the covariant strains at the tying points")
     return tv
 
 
@@ -822,10 +1105,84 @@ def section_shear(q):
           f"{fmt(bt_vals[0], 6)}, {fmt(bt_vals[1], 6)}, {fmt(bt_vals[2], 6)}")
     # w = x² with θy = −2x: the BT shear is (B1·x̂², B2·x̂²), since Σ x̂I = 0
     close_all("BT shear of w = x²: (B1·x̂², B2·x̂²)", bt_vals[0], [q.b1 @ q.xh**2, q.b2 @ q.xh**2])
+    # Constant shear state w = a x̂ + b ŷ with θ = 0: γ̇ = (a, b) at the centre and at every Gauss
+    # point of the warped reference element; a Jacobian J0, Jᵀ or swapped weights would fail
+    a_s, b_s = 0.37, -0.81
+    v = np.zeros(24)
+    v[2::6] = a_s * q.xh + b_s * q.yh
+    gs = np.vstack([g0 @ v] + [mitc_rows(r, xi, eta, q.jac(xi, eta)) @ v for xi, eta in GAUSS2])
+    close_all("constant shear state: γ̇ = (a, b) at the centre and the Gauss points", gs,
+              np.tile([a_s, b_s], (5, 1)), rel=1e-14)
+    print(f"  constant shear state w = a x̂ + b ŷ, θ = 0: γ̇ = (a, b) at the centre and at the four Gauss")
+    print(f"  points of the warped reference element to {np.max(np.abs(gs - [a_s, b_s])):.0e}")
 
 
 # ---------------------------------------------------------------------------------------
-# 4. Element stiffness: zero-energy modes, fast = accurate on parallelograms
+# 4. Nodal forces by the printed formulas: power and FS-105's step
+# ---------------------------------------------------------------------------------------
+
+def section_forces(q):
+    print("\n== 4. Nodal forces by shell.md's printed formulas")
+    r = quad_rows(q)
+    tmap = fibre_map(q)
+    g0 = mitc_rows(r, 0.0, 0.0, q.jac(0.0, 0.0))
+    gauss_ops = [acc_point(q, r, xi, eta) for xi, eta in GAUSS2]
+    tr = Tri(REF_QUAD[:3])
+    trr = tri_rows(tr)
+    rng = np.random.default_rng(4)
+    w_rates = w_fast = w_acc = w_tri = 0.0
+    for _ in range(200):
+        v = rng.normal(size=24)
+        tv = tmap @ v
+        rt = rates_by_formulas(q, v)
+        pairs = [(rt["dm"], r["dm"]), (rt["kap"], r["kap"]), (rt["g0"], g0), (rt["qm"], r["qm"]),
+                 (rt["qb"], r["qb"]), (rt["qs"], r["qs"])]
+        pairs += [(p, mat) for pt, (_, dmg, kg, gg) in zip(rt["pts"], gauss_ops)
+                  for p, mat in zip(pt, (dmg, kg, gg))]
+        w_rates = max(w_rates, max(np.max(np.abs(a - mat @ tv)) for a, mat in pairs))
+        # fast mode: f̂, m̂, (f̂31, f̂23), Qm, Qb, Qs at random
+        res = {k: rng.normal(size=n) for k, n in (("f", 3), ("m", 3), ("fs", 2), ("Qm", 2), ("Qb", 2),
+                                                  ("Qs", 2))}
+        p_rates = (q.area * (res["f"] @ (r["dm"] @ tv) - res["m"] @ (r["kap"] @ tv)
+                             + KAPPA * res["fs"] @ (g0 @ tv))
+                   + res["Qm"] @ (r["qm"] @ tv) + res["Qb"] @ (r["qb"] @ tv) + res["Qs"] @ (r["qs"] @ tv))
+        w_fast = max(w_fast, abs(forces_by_formulas(q, "fast", res) @ v - p_rates) / max(abs(p_rates), 1.0))
+        # accurate mode: resultants at the four Gauss points
+        resa = {k: [rng.normal(size=n) for _ in range(4)] for k, n in (("f", 3), ("m", 3), ("fs", 2))}
+        p_acc = sum(jd * (resa["f"][g] @ (dmg @ tv) - resa["m"][g] @ (kg @ tv) + KAPPA * resa["fs"][g] @ (gg @ tv))
+                    for g, (jd, dmg, kg, gg) in enumerate(gauss_ops))
+        w_acc = max(w_acc, abs(forces_by_formulas(q, "acc", resa) @ v - p_acc) / max(abs(p_acc), 1.0))
+        # triangle
+        vt = rng.normal(size=18)
+        rest = {k: rng.normal(size=n) for k, n in (("f", 3), ("m", 3), ("fs", 2))}
+        p_tri = tr.area * (rest["f"] @ (trr["dm"] @ vt) - rest["m"] @ (trr["kap"] @ vt)
+                           + KAPPA * rest["fs"] @ (trr["gs"] @ vt))
+        w_tri = max(w_tri, abs(tri_forces(tr, rest) @ vt - p_tri) / max(abs(p_tri), 1.0))
+    check(f"rates written out from shell.md = the rate rows ({w_rates:.1e})", w_rates < 1e-13)
+    check(f"fast mode: power of the printed forces = power of the resultants ({w_fast:.1e})", w_fast < 1e-13)
+    check(f"accurate mode: power of the printed forces = power of the resultants ({w_acc:.1e})", w_acc < 1e-13)
+    check(f"triangle: power of the printed forces = power of the resultants ({w_tri:.1e})", w_tri < 1e-13)
+    print(f"  the rates written out from the formulas equal the rate rows to {w_rates:.0e}; with 200 random")
+    print("  velocities and resultants, the power of the printed nodal forces (membrane, bending and BWC")
+    print("  forces, the edge rule with its factors S, the stabilization forces, the accurate mode's list,")
+    print("  the transpose of the drill treatment) equals the power of the resultants on the rates:")
+    print(f"  fast mode {w_fast:.0e}, accurate mode {w_acc:.0e}, triangle {w_tri:.0e} (relative)")
+    # FS-105's step: the stiffness by central differences of the forces at x_n+1 of a step
+    # from the unstressed state (midpoint configuration, printed forces) equals BᵀCB
+    for kind, x, label in (("fast", REF_QUAD, "fast mode"), ("acc", REF_QUAD, "accurate mode"),
+                           ("fast", REF_QUAD[:3], "triangle")):
+        for t in (1.0, 0.01):
+            kb = element(kind, x, t, STEEL)[0]
+            kf = fd_stiffness(x, [list(range(len(x)))], kind, t, STEEL, FD_EPS)
+            dev = np.max(np.abs(kf - kb)) / np.max(np.abs(kb))
+            check(f"{label}, t = {t}: stiffness from FS-105's step = BᵀCB ({dev:.1e})", dev < 1e-14)
+    print(f"  FS-105's step from the unstressed state (rates at the midpoint, the printed forces at x_n+1),")
+    print(f"  differentiated centrally with ε = {FD_EPS:g}, gives the element stiffness BᵀCB of both modes and")
+    print("  the triangle to 1e-14 of the largest entry, at t = 1 and t = 0.01 on the reference element")
+
+
+# ---------------------------------------------------------------------------------------
+# 5. Element stiffness: zero-energy modes, fast = accurate on parallelograms
 # ---------------------------------------------------------------------------------------
 
 def null_report(name, kg, x, el, expected_rank, fibre=False):
@@ -845,7 +1202,7 @@ def null_report(name, kg, x, el, expected_rank, fibre=False):
 
 
 def section_stiffness():
-    print("\n== 4. Element stiffness: zero-energy modes")
+    print("\n== 5. Element stiffness: zero-energy modes")
     t = 0.8
     for kind, label, exp, fib in (("fast", "fast mode (BWC, drill treatment, physical stabilization)", 14, True),
                                   ("acc", "accurate mode (2 x 2, MITC4, BWC, drill treatment)", 14, True),
@@ -889,7 +1246,7 @@ def section_stiffness():
 
 
 # ---------------------------------------------------------------------------------------
-# 5. Patch tests
+# 6. Patch tests
 # ---------------------------------------------------------------------------------------
 
 MH_NODES = np.array([[0, 0, 0], [0.24, 0, 0], [0.24, 0.12, 0], [0, 0.12, 0], [0.04, 0.02, 0],
@@ -963,7 +1320,7 @@ def global_tensor(frame, v):
 
 
 def section_patch():
-    print("\n== 5. Patch tests (MacNeal and Harder 1985), static, interior nodes solved")
+    print("\n== 6. Patch tests (MacNeal and Harder 1985)")
     mat, t = (1e6, 0.25), 0.001
     c = cmat(*mat)
     sx = (1e6 / (1 - 0.0625)) * 1.25e-3
@@ -1001,32 +1358,102 @@ def section_patch():
             # round-off: t = 0.001 puts the bending terms 1e-6 below the membrane terms
             ok = err < 1e-9 and worst < 1e-9 and resid < 1e-8
             if kind == "bt" and label != "membrane":
-                print(f"  {label:12s} M1 BT (for comparison): interior error {err:.2e}, stresses {worst:.2e},"
-                      f" residual of the exact field {resid:.2e}")
-                check(f"{label}: M1's BT element fails the bending patch", not ok)
+                print(f"  {label:12s} M1 BT, inner nodes solved for (for comparison): interior error {err:.2e},"
+                      f" stresses {worst:.2e}, residual of the exact field {resid:.2e}")
+                check(f"{label}: M1's BT element fails the bending patch with the inner nodes solved for", not ok)
                 continue
             check(f"{label} {kind}: error {err:.1e}, stress {worst:.1e}, residual {resid:.1e}", ok)
-            print(f"  {label:12s} {kind:4s}: interior displacements within {err:.0e}, stresses, moments"
-                  f" and shear within {worst:.0e}, residual of the exact field {resid:.0e}")
-    # The triangle's shear: compact form against the matrix form in its own frame
+            print(f"  {label:12s} {kind:4s}, inner nodes solved for: interior displacements within {err:.0e},"
+                  f" stresses, moments and shear within {worst:.0e}, residual of the exact field {resid:.0e}")
+    # FS-105's procedure, as shell.md proposes it for FS-211 and FS-212: the exact field times
+    # s = 1e-6 imposed on all nodes in one step from the unstressed state (step_forces: rates at
+    # the midpoint configuration, the printed forces at x_n+1); the stresses or moments at the
+    # sampling points against s times the exact values, the shear strains against the largest
+    # nodal rotation, and the net force (membrane) or net moment (bending) at the inner nodes
+    # against the largest nodal force or moment
+    s_sc = 1e-6
+    limits = {"membrane": (1e-6, 1e-9), "bending": (1e-6, 1e-8), "bending 2": (1e-6, 1e-8)}
+    for label, field, m_expect in cases:
+        for kind, elems in (("fast", MH_QUADS), ("acc", MH_QUADS), ("tri", tri_mh)):
+            f_tot = np.zeros(6 * len(MH_NODES))
+            d_all = s_sc * np.concatenate([field(p) for p in MH_NODES])
+            rot_max = np.max(np.abs(np.concatenate([d_all[3::6], d_all[4::6]])))
+            worst = worst_gs = 0.0
+            for e in elems:
+                dofs = [6 * a + d for a in e for d in range(6)]
+                f, pts, emid = step_forces("fast" if kind == "tri" else kind, MH_NODES[e], d_all[dofs], t, mat)
+                f_tot[dofs] += f
+                for dmv, kap, gs in pts:
+                    if m_expect is None:
+                        sg = global_tensor(emid.frame, c @ dmv)
+                        worst = max(worst, np.max(np.abs(sg - s_sc * np.array([sx, sx, 400.0]))) / (s_sc * sx))
+                    else:
+                        mg = global_tensor(emid.frame, -(t**3 / 12) * (c @ kap))
+                        worst = max(worst, np.max(np.abs(mg - s_sc * m_expect)) / (s_sc * np.max(np.abs(m_expect))))
+                        worst_gs = max(worst_gs, np.max(np.abs(gs)) / rot_max)
+            comp = (0, 1, 2) if m_expect is None else (3, 4, 5)
+            inner = np.max(np.abs([f_tot[6 * a + k] for a in range(4, 8) for k in comp]))
+            largest = np.max(np.abs([f_tot[6 * a + k] for a in range(8) for k in comp]))
+            lim_s, lim_f = limits[label]
+            check(f"{label} {kind}, FS-105's procedure: stresses {worst:.1e}, shear {worst_gs:.1e}, net"
+                  f" {'force' if m_expect is None else 'moment'} {inner / largest:.1e}",
+                  worst < lim_s and worst_gs < lim_s and inner / largest < lim_f)
+            print(f"  {label:12s} {kind:4s}, FS-105's procedure (s = 1e-6): stresses or moments within {worst:.0e}"
+                  f" (limit {lim_s:g}), shear {worst_gs:.0e}, net {'force' if m_expect is None else 'moment'}"
+                  f" at the inner nodes {inner / largest:.0e} of the largest (limit {lim_f:g})")
+    # The triangle's shear: the compact form against the nodal form and against the matrix
+    # form in its own frame; zero for Kirchhoff modes and rigid modes, (a, b) for the constant
+    # shear state w = a x̂ + b ŷ with θ = 0
     rng = np.random.default_rng(12)
-    worst = 0.0
+    worst_nodal = worst_mat = worst_kirch = worst_const = 0.0
     for x in (REF_QUAD[:3], np.array([[0, 0, 0], [1.3, 0.2, 0.1], [0.4, 0.9, -0.2]]),
               np.array([[0.0, 0, 0], [3.0, 0, 0], [2.6, 0.4, 0]])):
         tr = Tri(x)
         rows = tri_rows(tr)
         for _ in range(20):
             v = rng.normal(size=18)
-            worst = max(worst, np.max(np.abs(rows["gs"] @ v - tri_shear_matrix_form(tr, v))))
-    check(f"triangle shear: compact vs matrix form ({worst:.1e})", worst < 1e-12)
-    print(f"  triangle shear: the compact form equals the matrix form on θdef to {worst:.0e}")
+            worst_nodal = max(worst_nodal, np.max(np.abs(rows["gs"] @ v - tri_shear_nodal_form(tr, v))))
+            worst_mat = max(worst_mat, np.max(np.abs(rows["gs"] @ v - tri_shear_matrix_form(tr, v))))
+            # a Kirchhoff mode (random quadratic w, its linear part the rigid rotations about x̂
+            # and ŷ), with random in-plane velocities and drilling rates that the shear must
+            # not see
+            v = np.zeros(18)
+            coef = rng.normal(size=6)
+            for a in range(3):
+                w, tx, ty = kirchhoff(coef, tr.xh[a], tr.yh[a])
+                v[6 * a:6 * a + 6] = [*rng.normal(size=2), w, tx, ty, rng.normal()]
+            worst_kirch = max(worst_kirch, np.max(np.abs(rows["gs"] @ v)))
+            a_s, b_s = rng.normal(size=2)
+            v = np.zeros(18)
+            v[2::6] = a_s * tr.xh + b_s * tr.yh
+            worst_const = max(worst_const, np.max(np.abs(rows["gs"] @ v - [a_s, b_s])))
+    check(f"triangle shear: compact vs nodal form ({worst_nodal:.1e})", worst_nodal < 1e-13)
+    check(f"triangle shear: compact vs matrix form ({worst_mat:.1e})", worst_mat < 1e-12)
+    check(f"triangle shear: Kirchhoff and rigid modes give zero ({worst_kirch:.1e})", worst_kirch < 1e-13)
+    check(f"triangle shear: constant shear states ({worst_const:.1e})", worst_const < 1e-13)
+    print(f"  triangle shear: the compact form equals the nodal form to {worst_nodal:.0e} and the matrix form on")
+    print(f"  θdef to {worst_mat:.0e}; Kirchhoff modes with rigid and in-plane motion give {worst_kirch:.0e}, and")
+    print(f"  the constant shear states w = a x̂ + b ŷ give (a, b) to {worst_const:.0e} (three triangles)")
 
 
 # ---------------------------------------------------------------------------------------
-# 6. Twisted beam (MacNeal and Harder 1985)
+# 7. Twisted beam (MacNeal and Harder 1985)
 # ---------------------------------------------------------------------------------------
 
+# Load and MacNeal and Harder's reference values (in-plane, out-of-plane), from secondary
+# sources (shell.md, Tests of the M2 elements); section 7 checks them against pretwisted-beam
+# theory, which catches a typing error of more than 1.5 %.
 MH_TWIST = {0.32: (1.0, 5.424e-3, 1.754e-3), 0.0032: (1e-6, 5.256e-3, 1.294e-3)}
+TWIST_MAT = (29e6, 0.22)
+BEAM_DIRS = {"in-plane": np.array([0.0, 0.0, 1.0]), "out-of-plane": np.array([0.0, 1.0, 0.0])}
+# Drilling springs of the static solve, relative to the largest rotational diagonal entry.
+# The quadrilaterals' tip values do not depend on them (section 7); the triangles' do at
+# t = 0.0032 down to 1e-12, so they use 1e-14.
+KD_QUAD, KD_TRI = 1e-8, 1e-14
+# The step of central differences for the stiffness from FS-105's step (mm and rad): the
+# truncation error falls as ε² to the round-off floor at about 1e-8 (section 7).
+FD_EPS = 1e-8
+_BEAM_K = {}
 
 
 def twisted_beam(nl=12, nw=2, length=12.0, width=1.1, twist=0.5 * math.pi):
@@ -1044,30 +1471,51 @@ def twisted_beam(nl=12, nw=2, length=12.0, width=1.1, twist=0.5 * math.pi):
     return np.array(coords), elems
 
 
-def beam_tip(kind, t, direction, kd_rel=1e-8, triangles=False, twist=0.5 * math.pi, **kw):
-    coords, elems = twisted_beam(twist=twist)
-    if triangles:
-        elems = split(elems)
-    mat = (29e6, 0.22)
-    k, _, els = assemble(coords, elems, kind, t, mat, **kw)
+def beam_stiffness(kind, t, triangles=False, twist=0.5 * math.pi, fd=False, **kw):
+    """The twisted beam's mesh and stiffness, BᵀCB or (fd=True) from FS-105's step; cached."""
+    key = (kind, t, triangles, twist, fd, tuple(sorted(kw.items())))
+    if key not in _BEAM_K:
+        coords, elems = twisted_beam(twist=twist)
+        if triangles:
+            elems = split(elems)
+        if fd:
+            k = fd_stiffness(coords, elems, kind, t, TWIST_MAT, FD_EPS)
+        else:
+            k = assemble(coords, elems, kind, t, TWIST_MAT, **kw)[0]
+        _BEAM_K[key] = (coords, elems, k)
+    return _BEAM_K[key]
+
+
+def beam_solve(coords, elems, k, t, direction, kd_rel):
+    """Drilling springs kd_rel times the largest rotational diagonal entry about the mean
+    nodal normal, the root clamped, the load split equally over the three tip nodes; the mean
+    tip displacement along the load."""
     n = len(coords)
     normals = np.zeros((n, 3))
-    for e, (el, _, _) in zip(elems, els):
+    for e in elems:
+        el = Tri(coords[e]) if len(e) == 3 else Quad(coords[e])
         for a in e:
             normals[a] += el.frame[:, 2]
+    k = k.copy()
     rot = max(k[6 * a + 3 + j, 6 * a + 3 + j] for a in range(n) for j in range(3))
     for a in range(n):
         nn = normals[a] / np.linalg.norm(normals[a])
         k[6 * a + 3:6 * a + 6, 6 * a + 3:6 * a + 6] += kd_rel * rot * np.outer(nn, nn)
     free = np.ones(6 * n, bool)
     free[:18] = False
-    load = MH_TWIST[t][0]
     f = np.zeros(6 * n)
     for a in range(n - 3, n):
-        f[6 * a:6 * a + 3] = load / 3 * direction
+        f[6 * a:6 * a + 3] = MH_TWIST[t][0] / 3 * direction
     d = np.zeros(6 * n)
     d[free] = np.linalg.solve(k[np.ix_(free, free)], f[free])
     return np.mean([d[6 * a:6 * a + 3] @ direction for a in range(n - 3, n)])
+
+
+def beam_tip(kind, t, direction, kd_rel=None, triangles=False, twist=0.5 * math.pi, fd=False, **kw):
+    if kd_rel is None:
+        kd_rel = KD_TRI if triangles else KD_QUAD
+    coords, elems, k = beam_stiffness(kind, t, triangles, twist, fd, **kw)
+    return beam_solve(coords, elems, k, t, direction, kd_rel)
 
 
 def beam_theory(t, p, inplane, e=29e6, nu=0.22, length=12.0, width=1.1):
@@ -1087,51 +1535,114 @@ def beam_theory(t, p, inplane, e=29e6, nu=0.22, length=12.0, width=1.1):
 
 
 def section_twisted():
-    print("\n== 6. Twisted beam (MacNeal and Harder 1985): L = 12, b = 1.1, 90° twist, E = 29e6, ν = 0.22,")
+    print("\n== 7. Twisted beam (MacNeal and Harder 1985): L = 12, b = 1.1, 90° twist, E = 29e6, ν = 0.22,")
     print("   12 x 2 mesh, root clamped, total tip load split equally over the three tip nodes, the mean")
-    print("   tip displacement in the load direction; static, with drilling springs of 1e-8 of the")
-    print("   largest rotational diagonal about the mean nodal normal")
-    dirs = {"in-plane": np.array([0.0, 0.0, 1.0]), "out-of-plane": np.array([0.0, 1.0, 0.0])}
+    print("   tip displacement in the load direction; static, with drilling springs about the mean nodal")
+    print(f"   normal of {KD_QUAD:g} (quadrilaterals) and {KD_TRI:g} (triangles) of the largest rotational diagonal")
     results = {}
+    tests = (("fast", "fast mode", "fast", {}), ("acc", "accurate mode", "acc", {}),
+             ("tri", "C0 triangles (each quadrilateral split)", "fast", {"triangles": True}))
     for t in (0.32, 0.0032):
         load, ref_in, ref_out = MH_TWIST[t]
+        refs = {"in-plane": ref_in, "out-of-plane": ref_out}
         print(f"  t = {t}, load {load:g}: MacNeal and Harder's reference {ref_in:.4g} (in-plane), {ref_out:.4g} (out-of-plane)")
-        for name, ref in (("in-plane", ref_in), ("out-of-plane", ref_out)):
+        theory = {}
+        for name, ref in refs.items():
             eb, sh = beam_theory(t, load, name == "in-plane")
-            print(f"    pretwisted-beam theory, {name}: Euler-Bernoulli {eb:.6g}, plus shear {eb + sh:.6g}"
-                  f" ({(eb + sh) / ref - 1:+.2%} from the reference)")
-        for kind, label, kw in (("fast", "fast mode", {}), ("acc", "accurate mode", {}),
-                                ("fast", "fast mode, no BWC", {"bwc": False}),
-                                ("fast", "fast mode, spin removed only", {"drill": "spin"}),
-                                ("acc", "accurate mode, spin removed only", {"drill": "spin"}),
-                                ("fast", "fast mode, no drill treatment", {"drill": "none"}),
-                                ("bt", "M1 BT element", {}),
-                                ("tri", "C0 triangles (each quad split)", {"triangles": True})):
-            vals = []
-            for name, ref in (("in-plane", ref_in), ("out-of-plane", ref_out)):
-                if kind == "tri":
-                    u = beam_tip("fast", t, dirs[name], triangles=True)
-                else:
-                    u = beam_tip(kind, t, dirs[name], **kw)
-                vals.append((u, u / ref))
-            results[(t, label)] = vals
-            print(f"    {label:34s}: {vals[0][0]:.6g} ({vals[0][1]:.4f}), {vals[1][0]:.6g} ({vals[1][1]:.4f})")
-    # Sensitivity to the drilling springs: none with shell.md's drill treatment; with the
-    # spin removed only, the drilling rotations about ê3 leave hinges along the shared edges
-    print("  drilling springs 1e-6, 1e-8, 1e-10 of the largest rotational diagonal, t = 0.32, in-plane:")
-    for kind, label, kw in (("fast", "fast mode", {}), ("acc", "accurate mode", {}),
-                            ("tri", "C0 triangles", {"triangles": True}),
-                            ("fast", "fast mode, spin removed only", {"drill": "spin"})):
-        k_name = "fast" if kind == "tri" else kind
-        sens = [beam_tip(k_name, 0.32, dirs["in-plane"], kd_rel=kd, **kw) for kd in (1e-6, 1e-8, 1e-10)]
-        spread = (max(sens) - min(sens)) / sens[1]
-        fine = abs(sens[1] - sens[2]) / sens[1]
-        print(f"    {label:30s}: {fmt(sens, 8)}, spread {spread:.1e} (1e-8 to 1e-10: {fine:.1e})")
-        if "only" in label:
-            check(f"spin removed only: the twisted beam depends on the springs ({spread:.1e})", spread > 0.1)
-        else:
-            # the flat triangles meet at small angles: springs of 1e-6 stiffen them by 1e-3
-            check(f"{label}: twisted beam insensitive to the drilling springs ({fine:.1e})", fine < 1e-4)
+            theory[name] = eb
+            print(f"    pretwisted-beam theory, {name}: Euler-Bernoulli {eb:.6g}, plus shear {eb + sh:.6g};"
+                  f" the reference is {ref / eb - 1:+.2%} from Euler-Bernoulli")
+            check(f"t = {t}, {name}: MacNeal and Harder's value within 1.5 % of pretwisted Euler-Bernoulli"
+                  f" theory ({ref / eb - 1:+.2%})", abs(ref / eb - 1) < 0.015)
+        for key, label, kind, kw in tests + (("nobwc", "fast mode without the BWC term", "fast", {"bwc": False}),):
+            results[(t, key)] = {name: beam_tip(kind, t, BEAM_DIRS[name], **kw) for name in refs}
+            vals = results[(t, key)]
+            print(f"    {label:40s}: {vals['in-plane']:.6g} ({vals['in-plane'] / ref_in:.4f}),"
+                  f" {vals['out-of-plane']:.6g} ({vals['out-of-plane'] / ref_out:.4f})")
+        for name, ref in refs.items():
+            uf, ua = results[(t, "fast")][name], results[(t, "acc")][name]
+            # Equal stiffness on parallelograms; the beam's elements are not quite, and the solve
+            # at t = 0.0032 (condition number about 3e10) leaves differences of up to 4e-7.
+            close(f"t = {t}, {name}: fast mode against accurate mode", uf, ua, rel=1e-6)
+            for key in ("fast", "acc"):
+                u = results[(t, key)][name]
+                check(f"t = {t}, {name}, {key}: within 10 % of MacNeal and Harder ({u / ref:.4f}),"
+                      f" open point 10", abs(u / ref - 1) < 0.10)
+                check(f"t = {t}, {name}, {key}: within 10 % of pretwisted-beam theory ({u / theory[name]:.4f})",
+                      abs(u / theory[name] - 1) < 0.10)
+        # Second way: the stiffness column by column from FS-105's step (rates at the midpoint
+        # configuration, the printed force formulas, central differences with FD_EPS), the
+        # procedure proposed for FS-211; the floor is round-off, which the solve magnifies
+        # (condition numbers about 7e9 and 3e10): about 5e-10 at t = 0.32 and 1e-6 at t = 0.0032
+        worst_fd = 0.0
+        for key, label, kind, kw in tests:
+            for name in refs:
+                u_fd = beam_tip(kind, t, BEAM_DIRS[name], fd=True, **kw)
+                worst_fd = max(worst_fd, close(f"t = {t}, {name}, {key}: stiffness from FS-105's step against"
+                                               f" BᵀCB", u_fd, results[(t, key)][name],
+                                               rel=1e-8 if t == 0.32 else 2e-6))
+        print(f"    second way, the stiffness from FS-105's step by central differences (ε = {FD_EPS:g}): the same tip")
+        print(f"    values for both modes and the triangles to {worst_fd:.0e}")
+    # The step ε: the forces of the step are nonlinear in ε (the geometry moves), so the central
+    # difference carries an error of order ε², which the thin beam magnifies; ε = 1e-5 misses
+    # 1e-4 at t = 0.0032, ε ≤ 1e-6 meets it, and FD_EPS = 1e-8 sits at the round-off floor
+    coords, elems = twisted_beam()
+    for eps in (1e-5, 1e-6, 1e-7):
+        k_eps = fd_stiffness(coords, elems, "fast", 0.0032, TWIST_MAT, eps)
+        dev = max(abs(beam_solve(coords, elems, k_eps, 0.0032, BEAM_DIRS[name], KD_QUAD)
+                      / results[(0.0032, "fast")][name] - 1) for name in BEAM_DIRS)
+        print(f"    fast mode, t = 0.0032, ε = {eps:g}: tip values {dev:.1e} from BᵀCB")
+        if eps <= 1e-6:
+            check(f"twisted beam, t = 0.0032: central differences with ε = {eps:g} meet 1e-4 ({dev:.1e})",
+                  dev < 1e-4)
+    # The drilling springs. In this mesh the edges at each node lie in one plane (the centre
+    # line is straight, and a half-turn about the width line at a station maps the helical
+    # edges onto each other), so the elements at a node share their corner normal and the node
+    # keeps one exactly free drilling rotation about it, which the load does not excite: the
+    # quadrilaterals' values do not depend on the springs, to the solve's round-off at
+    # t = 0.0032. The triangles meet at small angles, so their drilling rotations are stiff
+    # only through those angles: near-zero modes, which springs of 1e-8 stiffen at t = 0.0032.
+    print("  drilling springs (in-plane and out-of-plane):")
+    for key, label, kind, kw, main, others, tol in (
+            ("fast", "fast mode", "fast", {}, KD_QUAD, (1e-6, 1e-10, 1e-2), (1e-9, 1e-6)),
+            ("acc", "accurate mode", "acc", {}, KD_QUAD, (1e-6, 1e-10, 1e-2), (1e-9, 1e-6)),
+            ("tri", "C0 triangles", "fast", {"triangles": True}, KD_TRI, (1e-12, 1e-16), (1e-8, 2e-5))):
+        for t, tl in zip((0.32, 0.0032), tol):
+            worst_kd = 0.0
+            for name in BEAM_DIRS:
+                main_v = results[(t, key)][name]
+                devs = [beam_tip(kind, t, BEAM_DIRS[name], kd_rel=kd, **kw) / main_v - 1 for kd in others]
+                worst_kd = max(worst_kd, max(abs(d) for d in devs))
+                check(f"{label}, t = {t}, {name}: springs {others} change the tip by {fmt(devs, 2)}, against"
+                      f" {main:g}", max(abs(d) for d in devs) < tl)
+            print(f"    {label}, t = {t}: springs {', '.join(f'{kd:g}' for kd in others)} instead of {main:g}"
+                  f" change the tip values by at most {worst_kd:.1e} (limit {tl:g})")
+    for t in (0.32, 0.0032):
+        vals = [beam_tip("fast", t, BEAM_DIRS[name], kd_rel=kd, triangles=True)
+                for name in BEAM_DIRS for kd in (1e-6, 1e-8, 1e-10)]
+        print(f"    C0 triangles, t = {t}, springs 1e-6, 1e-8, 1e-10: in-plane {fmt(vals[:3], 8)},"
+              f" out-of-plane {fmt(vals[3:], 8)}")
+    # Illustrations, not test targets: their values depend on the springs (the hinges)
+    print("  illustrations (fast mode unless stated; the values depend on the springs):")
+    for key, label, kind, kw in (("spin", "spin removed only", "fast", {"drill": "spin"}),
+                                 ("none", "no drill treatment", "fast", {"drill": "none"}),
+                                 ("bt", "M1's BT element", "bt", {}),
+                                 ("orth", "option (d), drilling axes on the corner normals", "fast", {"drill": "orth"}),
+                                 ("orth-e3", "option (d), drilling axes along ê3", "fast", {"drill": "orth-e3"})):
+        for t in (0.32, 0.0032):
+            load, ref_in, ref_out = MH_TWIST[t]
+            vals = {name: beam_tip(kind, t, BEAM_DIRS[name], **kw) for name in BEAM_DIRS}
+            results[(t, key)] = vals
+            print(f"    {label}, t = {t}: {vals['in-plane']:.6g} ({vals['in-plane'] / ref_in:.4f}),"
+                  f" {vals['out-of-plane']:.6g} ({vals['out-of-plane'] / ref_out:.4f})")
+        sens = [beam_tip(kind, 0.32, BEAM_DIRS["in-plane"], kd_rel=kd, **kw) for kd in (1e-6, 1e-8, 1e-10)]
+        print(f"      t = 0.32, in-plane, springs 1e-6, 1e-8, 1e-10: {fmt(sens, 6)}")
+        if key in ("spin", "none", "bt", "orth-e3"):
+            check(f"{label}: the twisted beam depends on the springs", (max(sens) - min(sens)) / sens[1] > 0.1)
+    for t in (0.32, 0.0032):
+        for name in BEAM_DIRS:
+            close(f"option (d) within 1 % of the chapter's map, t = {t}, {name}", results[(t, "orth")][name],
+                  results[(t, "fast")][name], rel=0.01)
     # For the open point on in-plane bending: the same mesh without twist, loaded in its plane
     # (the strip's strong axis), against Timoshenko beam theory P L³/(3EI) + P L/(κ G b t)
     t, b, length, e_b, nu_b = 0.32, 1.1, 12.0, 29e6, 0.22
@@ -1143,13 +1654,13 @@ def section_twisted():
     for kind, label, kw in (("fast", "fast mode", {}), ("acc", "accurate mode", {}),
                             ("tri", "C0 triangles", {"triangles": True})):
         k_name = "fast" if kind == "tri" else kind
-        u = beam_tip(k_name, t, dirs["out-of-plane"], twist=0.0, **kw)
+        u = beam_tip(k_name, t, BEAM_DIRS["out-of-plane"], twist=0.0, **kw)
         print(f"    {label:14s}: {u:.6g} ({u / exact:.4f}): the membrane field locks in in-plane bending")
     return results
 
 
 # ---------------------------------------------------------------------------------------
-# 7. Time step, mass and rotary inertia
+# 8. Time step, mass and rotary inertia
 # ---------------------------------------------------------------------------------------
 
 ALPHA_TRI = 1.0 / 4.0
@@ -1190,7 +1701,7 @@ def grid(n, a=1.0, shear=0.0):
 
 
 def section_time_step():
-    print("\n== 7. Time step: highest frequency of free single elements and meshes (lumped mass, rotary")
+    print("\n== 8. Time step: highest frequency of free single elements and meshes (lumped mass, rotary")
     print("   inertia α m; quadrilaterals α = max(t²/12, A/8), triangles α = max(t²/12, A/4)),")
     print("   as ω Ls/c with the smallest Ls (quadrilateral A/max L, triangle 2A/max L), and ω Δt at 0.9")
     c = wave_speed()
@@ -1208,6 +1719,10 @@ def section_time_step():
                 table[(t, label, kind)] = w * ls / c
                 print(f"    {label:26s} {kind:4s}: ω Ls/c = {w * ls / c:.6f} (membrane alone {wm * ls / c:.6f}),"
                       f" ω Δt = {0.9 * w * ls / c:.6f}")
+                check(f"{label} {kind}, t/a = {t}: the highest mode is the membrane one ({w / wm - 1:.1e})",
+                      w <= wm * (1 + 1e-9))
+                if len(elems) > 1:
+                    check(f"{label} {kind}, t/a = {t}: stable at 0.9 ({0.9 * w * ls / c:.4f} < 2)", 0.9 * w * ls / c < 2)
         for label, x, elems in (("equilateral triangle", eq, [[0, 1, 2]]),
                                 ("right triangle", right, [[0, 1, 2]]),
                                 ("obtuse triangle", obtuse, [[0, 1, 2]]),
@@ -1217,6 +1732,10 @@ def section_time_step():
             table[(t, label, "tri")] = w * ls / c
             print(f"    {label:30s} tri: ω Ls/c = {w * ls / c:.6f} (membrane alone {wm * ls / c:.6f}),"
                   f" ω Δt = {0.9 * w * ls / c:.6f}")
+            check(f"{label}, t/a = {t}: the highest mode is the membrane one ({w / wm - 1:.1e})",
+                  w <= wm * (1 + 1e-9))
+            if len(elems) > 1:
+                check(f"{label}, t/a = {t}: stable at 0.9 ({0.9 * w * ls / c:.4f} < 2)", 0.9 * w * ls / c < 2)
     # A warped mesh, 4 x 4 unit squares in plan on the saddle z = 0.2 (x − 2)(y − 2), so that
     # zw = 0.05 in every element: the drill treatment stiffens the drilling rotations, but
     # the highest frequency stays the membrane one
@@ -1246,7 +1765,7 @@ def section_time_step():
 
 
 def section_reference_steps():
-    print("\n== 8. Element time steps and masses for FS-213 (ρ = 7.85e-9, E = 207000, ν = 0.28)")
+    print("\n== 9. Element time steps and masses for FS-213 (ρ = 7.85e-9, E = 207000, ν = 0.28)")
     c = wave_speed()
     c_mp = mp.sqrt(mp.mpf(E) / (mp.mpf("7.85e-9") * (1 - mp.mpf("0.28")**2)))
     close("c in f64 vs 30 digits", c, c_mp, rel=1e-15)
@@ -1271,13 +1790,21 @@ def section_reference_steps():
     close("quad Ls vs shell.md", ls_of(q), 1.24696477507518, rel=1e-14)
     dt_q = ls_q / c_mp
     close("quad Δte f64 vs 30 digits", ls_of(q) / c, dt_q, rel=1e-15)
-    # triangle 1-2-3 of the reference element
-    d21 = [xs[1][k] - xs[0][k] for k in range(3)]
-    a_t = mp.sqrt(sum(v * v for v in mp_cross(d21, d31))) / 2
-    lmax_t = max(mp_norm(xs[(i + 1) % 3], xs[i]) for i in range(3))
-    ls_t = 2 * a_t / lmax_t
-    close("triangle area f64 vs 30 digits", tr.area, a_t, rel=1e-15)
-    close("triangle Ls f64 vs 30 digits", ls_of(tr), ls_t, rel=1e-15)
+    # triangle 1-2-3 of the reference element, in 30 digits by other formulas: Heron's
+    # formula for A, and for Ls = 2A/max L the distance of the opposite node from the line of
+    # the longest edge, through the foot of the perpendicular
+    lens = [mp_norm(xs[(i + 1) % 3], xs[i]) for i in range(3)]
+    s_h = sum(lens) / 2
+    a_t = mp.sqrt(s_h * (s_h - lens[0]) * (s_h - lens[1]) * (s_h - lens[2]))
+    lmax_t = max(lens)
+    i_l = lens.index(lmax_t)
+    p0, p1, p2 = xs[i_l], xs[(i_l + 1) % 3], xs[(i_l + 2) % 3]
+    u_l = [(p1[k] - p0[k]) / lmax_t for k in range(3)]
+    proj = sum((p2[k] - p0[k]) * u_l[k] for k in range(3))
+    ls_t = mp.sqrt(sum((p2[k] - p0[k] - proj * u_l[k])**2 for k in range(3)))
+    close("triangle area: cross product (f64) vs Heron (30 digits)", tr.area, a_t, rel=1e-15)
+    close("triangle Ls: 2A/max L (f64) vs the altitude onto the longest edge (30 digits)", ls_of(tr), ls_t,
+          rel=1e-15)
     dt_t = ls_t / c_mp
     close("triangle Δte f64 vs 30 digits", ls_of(tr) / c, dt_t, rel=1e-15)
     print(f"  reference quadrilateral: A = {float(a_q):.15g}, max L = {float(lmax_q):.15g},"
@@ -1287,8 +1814,17 @@ def section_reference_steps():
     for t0 in (1.0, 0.8):
         m_q, m_t = RHO * t0 * float(a_q), RHO * t0 * float(a_t)
         al_q, al_t = max(t0 * t0 / 12, float(a_q) / 8), max(t0 * t0 / 12, float(a_t) / 4)
-        close("quad mass two ways", m_q, mp.mpf("7.85e-9") * mp.mpf(t0) * a_q, rel=1e-15)
-        close("triangle mass two ways", m_t, mp.mpf("7.85e-9") * mp.mpf(t0) * a_t, rel=1e-15)
+        # against the lumped nodal mass and rotary inertia that element() gives the meshes
+        _, _, mq_el, iq_el, _ = element("fast", REF_QUAD, t0, STEEL)
+        _, _, mt_el, it_el, _ = element("tri", REF_QUAD[:3], t0, STEEL)
+        close(f"t0 = {t0}: quadrilateral nodal mass, 30 digits vs element()", mp.mpf("7.85e-9") * mp.mpf(t0) * a_q / 4,
+              mq_el, rel=1e-15)
+        close(f"t0 = {t0}: triangle nodal mass, 30 digits vs element()", mp.mpf("7.85e-9") * mp.mpf(t0) * a_t / 3,
+              mt_el, rel=1e-15)
+        close(f"t0 = {t0}: quadrilateral α, max(t0²/12, A/8) vs element()", al_q, iq_el / mq_el, rel=1e-15)
+        close(f"t0 = {t0}: triangle α, max(t0²/12, A/4) vs element()", al_t, it_el / mt_el, rel=1e-15)
+        close(f"t0 = {t0}: quadrilateral nodal rotary inertia vs element()", al_q * m_q / 4, iq_el, rel=1e-15)
+        close(f"t0 = {t0}: triangle nodal rotary inertia vs element()", al_t * m_t / 3, it_el, rel=1e-15)
         print(f"  t0 = {t0}: quadrilateral me = {m_q:.15g} t, α = {al_q:.15g} mm², nodal m = {m_q / 4:.15g},"
               f" I = {al_q * m_q / 4:.15g} t mm²")
         print(f"           triangle me = {m_t:.15g} t, α = {al_t:.15g} mm², nodal m = {m_t / 3:.15g},"
@@ -1296,7 +1832,7 @@ def section_reference_steps():
 
 
 # ---------------------------------------------------------------------------------------
-# 9. Lobatto rules
+# 10. Lobatto rules
 # ---------------------------------------------------------------------------------------
 
 def legendre_pp(n, x):
@@ -1336,7 +1872,7 @@ def lobatto_jacobi(n):
 
 
 def section_lobatto():
-    print("\n== 9. Gauss-Lobatto rules through the thickness (Abramowitz and Stegun 1964, Table 25.6)")
+    print("\n== 10. Gauss-Lobatto rules through the thickness (Abramowitz and Stegun 1964, Table 25.6)")
     rows = []
     for n in range(3, 10):
         p_mp, w_mp = lobatto_newton(n)
@@ -1367,6 +1903,7 @@ if __name__ == "__main__":
     q_ref = section_reference()
     section_projection(q_ref)
     section_shear(q_ref)
+    section_forces(q_ref)
     section_stiffness()
     section_patch()
     section_twisted()
