@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-27T10:26:28Z'
-updated_date: '2026-12-27T10:28:54Z'
+updated_date: '2027-01-02T11:46:41Z'
 labels:
   - tier-a
   - lane-results
@@ -23,7 +23,7 @@ Split from FS-292 on 2026-12-27: the viewer's navigation as in CAD programs (the
 
 **Requirements:** R-UX-05 (the navigation, whose wording the owner approved on 2026-12-27; SPEC.md in #49; FS-292 and this task).
 
-**Owned paths:** `crates/formsim-render/src/camera.rs`; `crates/formsim-render/src/mesh.rs` (only `pick`); `crates/formsim-render/src/renderer.rs` and `offscreen.rs` (only where they build the view-projection matrix); `crates/formsim-render/src/lib.rs` (the exports); the renderer's tests that use the camera (`tests/camera.rs`, `tests/pixels.rs`, `tests/formats.rs`, `tests/common/`); `crates/formsim-app/src/viewer.rs` and `app.rs`, only to use the new camera with today's behaviour; `crates/formsim-app/tests/` where they build cameras. The app's changes are what the new interface forces; the task stays within about 500 changed lines without tests.
+**Owned paths:** `crates/formsim-render/src/camera.rs`; `crates/formsim-render/src/mesh.rs` (only `pick`); `crates/formsim-render/src/renderer.rs` and `offscreen.rs` (only where they build the view-projection matrix); `crates/formsim-render/src/lib.rs` (the exports); the renderer's tests that use the camera (`tests/camera.rs`, `tests/pixels.rs`, `tests/formats.rs`, `tests/common/`); `crates/formsim-app/src/viewer.rs` and `app.rs`, only to use the new camera with today's behaviour; `crates/formsim-app/tests/` where they build cameras; `CHANGELOG.md` (one line). The app's changes are what the new interface forces; the task stays within about 500 changed lines without tests.
 
 **Contracts:** none. The camera is not a contract (workflow.md, "Contracts and decisions"), but FS-292's scaffold builds on the interface below: change a signature only with the orchestrator.
 
@@ -66,7 +66,9 @@ impl ToolMesh { pub fn pick(&self, ray: &Ray) -> Option<f32>; }
 8. **`project(point, size)`:** the pixel where `point` appears, x to the right and y down from the top-left corner, with the centre of pixel (i, j) at (i + 0.5, j + 0.5), as today; `None` only for a point at or behind the eye in the perspective. It does not clip at the near and far planes, which depend on the scene.
 9. **`view_projection(aspect, bounds)`**, the matrix that the renderer's uniforms and `project` share, column-major as WGSL's `mat4x4<f32>`, onto wgpu's clip space: its near and far planes come from the scene's bounds, which the renderer computes from the scene it draws. Every corner of the bounds (orthographic), or every corner in front of the eye (perspective), lies between the near and the far plane, at any zoom and with the bounds centred 2000 mm from the origin; the perspective's near plane stays above 0 when the eye is inside the bounds. The depth buffer stays `Depth32Float`.
 10. **`pick(ray)`:** the smallest t ≥ `min_t` at which the ray hits a triangle that the renderer draws (a quadrilateral as the renderer's two triangles, in the state's positions); `None` without a hit. A brute-force pass is enough: the full dome's 5376 blank triangles and its punch's 14 400 take well under a frame.
-11. **The renderer and the app** use the new camera without a visible change: the app keeps the perspective, `FIT_DIRECTION`'s view as `StandardView::Isometric` (the constant goes), the left-drag orbit (now `rotate` about the target), the right or middle drag's pan (now `pan` at the target), and the wheel's zoom toward the view's centre (now `zoom` at the target), whose limit `ZOOM_LIMIT` now bounds `height()` against the fitted height. FS-292 changes them.
+11. **The renderer and the app** use the new camera: the app keeps the perspective, `FIT_DIRECTION`'s view as `StandardView::Isometric` (the constant goes), the left-drag orbit, now `rotate` about the target, the right or middle drag's pan, now `pan` at the target, and the wheel's zoom toward the view's centre, now `zoom` at the target, whose limit `ZOOM_LIMIT` now bounds `height()` against the fitted height. The one visible change: the left drag turns the view about the screen's axes, with no axis kept upright and no clamp (FS-292's decision 3), where today it turns about Z with the pitch clamped. FS-292 changes the inputs.
+
+**Tests whose behaviour this task removes:** three tests of `crates/formsim-render/tests/camera.rs` check what goes, and go with it: `orbit_turns_the_eye_and_clamps_the_pitch` (the clamp; step 3 has none), `a_point_outside_the_near_and_far_planes_projects_to_none` (step 8: `project` no longer clips, since the planes now depend on the scene), and `fit_rejects_a_zero_direction` (`fit` has no direction). The criteria's tests take their place; the pull request names them, and DoD #3 does not apply to them. Every other camera test changes with the interface and keeps what it checks.
 
 **Pitfalls:**
 - The renderer's pixel tests and the app's viewer tests build cameras: they change with the interface and keep what they check (no test weakened without an ADR).
@@ -75,22 +77,24 @@ impl ToolMesh { pub fn pick(&self, ray: &Ray) -> Option<f32>; }
 - Orthographic picking must not stop at the target's plane: points in front of it are visible too.
 - In the perspective, `pan` and `zoom` need `at` in front of the eye; the app passes a picked point or the target, which are. The doc says what happens otherwise.
 
-**Out of scope:** the mouse, the keys, the View menu and the rotation centre's marker (FS-292); roll; a view cube; saving the view between sessions; a CHANGELOG line (nothing a user sees changes).
+**Out of scope:** the mouse, the keys, the View menu and the rotation centre's marker (FS-292); roll; a view cube; saving the view between sessions. CHANGELOG.md gets one line under Changed, for the left drag's free rotation.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Camera::standard gives each of the seven views the axes of step 1 (within 1e-6), orthonormal and right-handed, with the target at the box's centre, in both projections
-- [ ] #2 fit keeps the axes and the projection, and puts the target at the box's centre and every corner of the box inside the view, for each standard view, both projections and the aspects 0.5, 1 and 2; a box of size 0 fits as a sphere of radius 1 mm; today's panics and their messages stay
+- [ ] #2 fit keeps the axes and the projection, also after rotate(c, 0.3, 0.4) from Isometric, and puts the target at the box's centre and every corner of the box inside the view, for each standard view, both projections and the aspects 0.5, 1 and 2; a box of size 0 fits as a sphere of radius 1 mm; today's panics for non-finite input and aspects keep their messages
 - [ ] #3 rotate keeps centre's pixel within 0.01 px in a 1000 × 800 view, in both projections, also with the scene 2000 mm from the origin; a positive right moves the near side right and a positive down moves it down; the axes stay orthonormal within 1e-5 after 100 000 rotations of 0.001 rad
-- [ ] #4 pan moves at's pixel by delta within 0.01 px and keeps the axes and height(), in both projections; in the orthographic view a second point moves by delta too
-- [ ] #5 zoom keeps at's pixel within 0.01 px and divides height() by factor, in both projections; a factor that is not a finite number > 0, or a non-finite argument of rotate, pan or zoom, changes nothing
-- [ ] #6 set_projection keeps target(), axes() and height(), and a point in the plane through the target keeps its pixel
-- [ ] #7 Points of ray(pixel, size) at several t ≥ min_t project onto pixel within 0.01 px, in both projections; the perspective's origin is the eye with min_t = 0, and the orthographic direction is −b with min_t = −∞
-- [ ] #8 ShellMesh::pick and ToolMesh::pick give the smallest t ≥ min_t of a hit on a drawn triangle and None for a miss, skip hits before min_t, and in the orthographic view find points on both sides of the target's plane; the pull request reports one pick's time on the full dome's blank and punch in a release build
-- [ ] #9 view_projection puts every corner of the bounds (orthographic) or every corner in front of the eye (perspective) between the near and the far plane, for heights from 1/1000 to 1000 times the fitted height, with the bounds at the origin and 2000 mm from it; the perspective's near plane stays > 0 with the eye inside the bounds
-- [ ] #10 The renderer and the app use the new camera with no visible change: the renderer's pixel tests and the app's viewer tests keep what they check; the app fits to Isometric in perspective, orbits with the left drag about the target, pans with the right or middle drag, and zooms toward the view's centre within ZOOM_LIMIT
-- [ ] #11 cargo xtask check passes
+- [ ] #4 The rotation is free (FS-292's decision 3), within 1e-6: from Isometric, rotate(c, a, 0) keeps u and rotate(c, 0, d) keeps r; from Front, rotate(c, π/2, 0) gives Left's axes, rotate(c, 0, π/2) gives Top's, and rotate(c, 0, π/2) twice gives r = +X, u = −Z, b = +Y
+- [ ] #5 pan moves at's pixel by delta within 0.01 px and keeps the axes and height(), in both projections, with at off the view's centre and, in the perspective, off the target's plane; in the orthographic view a second point moves by delta too
+- [ ] #6 zoom keeps at's pixel within 0.01 px and divides height() by factor, in both projections, with at off the view's centre and, in the perspective, off the target's plane; a factor that is not a finite number > 0, or a non-finite argument of rotate, pan or zoom, changes nothing
+- [ ] #7 set_projection keeps target(), axes() and height(), and a point in the plane through the target keeps its pixel
+- [ ] #8 Points of ray(pixel, size) at several t ≥ min_t project onto pixel within 0.01 px, in both projections; the perspective's origin is the eye with min_t = 0, and the orthographic direction is −b with min_t = −∞
+- [ ] #9 ShellMesh::pick and ToolMesh::pick give the smallest t ≥ min_t of a hit on a drawn triangle and None for a miss, skip hits before min_t, and in the orthographic view find points on both sides of the target's plane; the pull request reports one pick's time on the full dome's blank and punch in a release build
+- [ ] #10 view_projection puts every corner of the bounds (orthographic) or every corner in front of the eye (perspective) between the near and the far plane, for heights from 1/1000 to 1000 times the fitted height, with the bounds at the origin and 2000 mm from it, and gives a point nearer the eye the smaller depth, in both projections; the perspective's near plane stays > 0 with the eye inside the bounds
+- [ ] #11 The renderer's pixel tests of the image against project and of the depth run in both projections
+- [ ] #12 The renderer and the app use the new camera: the renderer's pixel tests and the app's viewer tests keep what they check; the app fits to Isometric in perspective, turns with the left drag about the target (freely, without the clamp), pans with the right or middle drag, and zooms toward the view's centre within ZOOM_LIMIT; CHANGELOG.md has the left drag's line under Changed
+- [ ] #13 The pull request names the three retired tests of tests/camera.rs and the criteria's tests that replace them; cargo xtask check passes
 <!-- AC:END -->
 
 ## Definition of Done
@@ -108,4 +112,6 @@ impl ToolMesh { pub fn pick(&self, ray: &Ray) -> Option<f32>; }
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-27 · Opus 5.5 (orchestrator) · Created in the Preparation session, split from FS-292: the camera, picking and depth range that FS-292's decisions need, with the app moved onto it without a visible change. Tier A, so no scaffold; the interface is fixed here because FS-292's scaffold builds on it. It becomes Ready when #49 (R-UX-05) has merged.
+
+2027-01-02 · Opus 5.5 (orchestrator) · Criteria sharpened after #49's review (follow-ups 1 and 2): a criterion that the rotation is free, which today's turntable fails; fit after a rotation away from the standard views; pan and zoom at a point off the centre and the target's plane; the depth order and orthographic pixel tests; the left drag's free rotation stated as the one visible change, with a CHANGELOG line; the three retired camera tests named.
 <!-- SECTION:NOTES:END -->

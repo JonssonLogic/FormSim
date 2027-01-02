@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-26T19:00:18Z'
-updated_date: '2026-12-27T10:28:39Z'
+updated_date: '2027-01-02T11:47:03Z'
 labels:
   - lane-results
   - tier-b
@@ -89,4 +89,6 @@ The owner's request in the M1 demo (2026-12-26): the results viewer's mouse and 
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-27 · Opus 5.5 (orchestrator) · Detailed in the Preparation session: split into FS-295 (the camera, picking and depth range in formsim-render, tier A, no scaffold) and this task (the app's navigation, now tier B); the work in order, 10 criteria, and R-UX-05, whose wording the owner approved (SPEC.md in #49). The scaffold comes after FS-295 merges; the criteria then get the scaffold's test names.
+
+2027-01-02 · Opus 5.5 (orchestrator) · For the scaffold, from #49's review: (a) the viewer tests feed the input as the app receives it, through a function that the tests call (the button, the press's modifiers, the pixel, the wheel's notches, the keys and the keyboard focus), since app.rs maps the input today in code that no test reaches; (b) criteria 2 to 5 and 7 must catch a wrong implementation: #2 takes the expected centre from the fixture's geometry at a state where the blank's box differs from the box with the tools, with the press off the view's centre, and the nearer hit wins where the ray hits a tool and the blank; #3 runs in the perspective too, and letting go of Ctrl during the drag keeps it a pan; #4 has the pointer off the centre and includes the notch that reaches ZOOM_LIMIT; #5 runs after a pan, and Left and Right keep u; #7 runs after a rotation away from every standard view, with Perspective on; (c) #6 tests that ticking Perspective switches the projection and back, keeping target(), axes() and height(); (d) what a file opened while Perspective is ticked shows is for the owner (asked on 2027-01-02).
 <!-- SECTION:NOTES:END -->
