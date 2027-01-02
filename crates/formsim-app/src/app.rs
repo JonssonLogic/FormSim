@@ -83,8 +83,9 @@ pub fn native_description(dialog: &Dialog) -> String {
 /// the system's OK button; with `parent` as its parent (`set_parent`) when it is `Some`, so
 /// that the window, which does not draw while it waits, cannot cover the box. It needs no
 /// graphics device, so it serves when the window did not open or the device was lost; every
-/// other dialog is drawn in the window. `parent` is `None` when the window did not open, and
-/// while it is minimised (step 1 of [`logic`](eframe::App::logic)).
+/// other dialog is drawn in the window. `parent` is `None` when the window did not open or has
+/// gone ([`run`] shows the dialog of [`run_outcome`] after the event loop), and while it is
+/// minimised (step 1 of [`logic`](eframe::App::logic)).
 pub fn show_native(dialog: &Dialog, parent: Option<&eframe::Frame>) {
     let level = match dialog.severity {
         Severity::Error => rfd::MessageLevel::Error,
@@ -162,23 +163,36 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
 /// What [`run`] shows and returns once eframe's event loop, which `start` runs, has ended
 /// (FS-284):
 ///
-/// - a panic out of the event loop: `Err(Some(dialog))`, with [`Dialog::internal_error`] of
-///   the payload's text ([`panics::message`](crate::panics::message)) and of the location that
-///   [`panics::take_location`](crate::panics::take_location) gives. winit 0.30 on Windows
-///   resumes a panic of the app's code after its event loop (`panic::resume_unwind`), and
-///   eframe 0.38 does not catch it, so the panic reaches `run`; so does a panic of the loader's
-///   job, which [`Loader::poll`] resumes on the UI thread;
+/// - a panic out of the event loop: `Err(Some(dialog))`. winit 0.30 on Windows resumes a panic
+///   of the app's code after its event loop (`panic::resume_unwind`), and eframe 0.38 does not
+///   catch it, so the panic reaches `run_outcome`, which [`run`] calls; so does a panic of the
+///   loader's job, which [`Loader::poll`] resumes on the UI thread. The dialog is the
+///   out-of-memory one (`Dialog::from_render_error(&RenderError::OutOfMemory)`) if
+///   `uncaptured_out_of_memory` is set: the panic followed an out of memory that step 1 of
+///   [`logic`](eframe::App::logic) had not shown yet, such as egui-wgpu's own panic when it
+///   cannot make a staging buffer ("Failed to create staging buffer"), or the panic of
+///   [`uncaptured_error`] at the validation error of a view of a new texture whose allocation
+///   failed. Otherwise it is [`Dialog::internal_error`] of the payload's text
+///   ([`panics::message`](crate::panics::message)) and of the location that
+///   [`panics::take_location`](crate::panics::take_location) gives. Either way the location is
+///   taken out, so that none stays behind;
 /// - eframe's `Err(error)`: `Err(Some(dialog))`, with [`Dialog::start_failed`] of the error;
-/// - `Ok(())`: `Err(None)` if `failed` is set (a lost device, whose message box step 1 of
-///   [`logic`](eframe::App::logic) has shown), and otherwise `Ok(())`.
+/// - `Ok(())`: `Err(None)` if `failed` is set (a lost device or an uncaptured out of memory,
+///   whose message box step 1 has shown), and otherwise `Ok(())`.
+///
+/// `failed` is read after `start` returns, since step 1 sets it during the run; with `failed`
+/// set, a panic and eframe's error still give their dialogs. winit 0.30.13 drops a panic that
+/// is still parked when its event loop exits (`reset_runner`), and `start` then returns
+/// `Ok(())`: rare, and accepted.
 ///
 /// `run` shows the dialog with [`show_native`], without a parent, and returns failure for every
 /// `Err`.
 pub fn run_outcome(
     start: impl FnOnce() -> Result<(), eframe::Error>,
     failed: &AtomicBool,
+    uncaptured_out_of_memory: &AtomicBool,
 ) -> Result<(), Option<Dialog>> {
-    let _ = (start, failed);
+    let _ = (start, failed, uncaptured_out_of_memory);
     todo!("FS-284: the outcome of eframe's run, a panic out of it included")
 }
 
@@ -304,17 +318,53 @@ impl App {
 /// The handler of the GPU errors that no error scope caught (FS-284), which
 /// [`App::new`] sets with `Device::on_uncaptured_error`; wgpu may call it on any thread.
 ///
-/// - An `Error::OutOfMemory` sets `out_of_memory` and asks `ctx` for a repaint, so that step 1
-///   of [`logic`](eframe::App::logic) runs even while the window is minimised: step 1 then
-///   shows `RenderError::OutOfMemory`'s dialog in the system's message box and closes the
-///   window, as it does for a lost device. wgpu's own handler would panic before step 1 could
-///   show the box. Such errors come from the calls outside every error scope: the renderer's
-///   `write_uniforms`, the view's texture views, the submit, and egui-wgpu's own uploads.
-/// - Every other error panics as wgpu's own handler does, with `wgpu error: {error}`, and
-///   [`run`] shows the panic in the system's message box.
-pub fn uncaptured_error(error: wgpu::Error, out_of_memory: &AtomicBool, ctx: &egui::Context) {
-    let _ = (out_of_memory, ctx);
+/// - An `Error::OutOfMemory` sets `uncaptured_out_of_memory` and asks `ctx` for a repaint, so
+///   that step 1 of [`logic`](eframe::App::logic) runs even while the window is minimised:
+///   step 1 then shows `RenderError::OutOfMemory`'s dialog in the system's message box and
+///   closes the window, as it does for a lost device. wgpu's own handler would panic before
+///   step 1 could show the box. Such errors come from the calls outside every error scope: the
+///   renderer's `write_uniforms`, the view's texture views, the submit, and egui-wgpu's own
+///   uploads. When egui-wgpu then panics by itself (its staging buffer could not be made), or
+///   a view of a new texture whose allocation failed gives a validation error,
+///   [`run_outcome`] shows the same box, since the flag is set.
+/// - Every other error panics as wgpu's own handler does, with `wgpu error: {error}` (without
+///   the line break that wgpu's own handler adds), and [`run`] shows the panic in the system's
+///   message box. Its location is always this function's `panic!`.
+/// - While the thread is already panicking (`std::thread::panicking()`), such an error is
+///   dropped instead: egui-wgpu's queue guard still submits in its `Drop` during an unwind,
+///   and a second panic there would abort the process and lose the first panic's box. wgpu 30
+///   avoids panicking during an unwind for the same reason.
+pub fn uncaptured_error(
+    error: wgpu::Error,
+    uncaptured_out_of_memory: &AtomicBool,
+    ctx: &egui::Context,
+) {
+    let _ = (uncaptured_out_of_memory, ctx);
     todo!("FS-284: the uncaptured error {error}")
+}
+
+/// Step 1's choice of dialog (FS-284), from what step 1 took out: `lost`, the device-lost
+/// callback's message (`Option::take`), and `uncaptured_out_of_memory`, the flag of
+/// [`uncaptured_error`] (`swap(false)`); `out_of_memory` is the 3-D view's field.
+///
+/// - `None` if neither was set: the device works. The 3-D view's own out of memory
+///   (`out_of_memory` alone) has shown its dialog already.
+/// - Otherwise the device counts as lost, and the dialog is the out-of-memory one
+///   (`Dialog::from_render_error(&RenderError::OutOfMemory)`) if `uncaptured_out_of_memory`
+///   or `out_of_memory` is true, and [`Dialog::device_lost`] with the message if not.
+///   wgpu-core 30 loses the device at an out of memory in a staging buffer, a texture view or
+///   the submit, and calls the device-lost callback before the error reaches the handler, so
+///   both are set, and the out of memory is the cause, whose fix is the true one. An
+///   uncaptured out of memory without a message (a new buffer or texture, which wgpu-core 30
+///   leaves invalid without losing the device) counts as a loss too.
+#[cfg_attr(not(test), expect(dead_code, reason = "scaffold for FS-284"))]
+fn lost_device_dialog(
+    lost: Option<String>,
+    uncaptured_out_of_memory: bool,
+    out_of_memory: bool,
+) -> Option<Dialog> {
+    let _ = (lost, uncaptured_out_of_memory, out_of_memory);
+    todo!("FS-284: step 1's dialog")
 }
 
 impl App {
@@ -872,18 +922,22 @@ mod tests {
     fn another_uncaptured_error_panics_with_its_text() {
         let ctx = egui::Context::default();
         let out_of_memory = AtomicBool::new(false);
+        // wgpu writes each error of the chain on a line of its own, each line ending in a line
+        // break, so the panic's text is compared whole: the error's `Debug` text would keep a
+        // one-line description and pass a `contains`.
         for (error, description) in [
             (
                 wgpu::Error::Validation {
                     source: Box::new(std::io::Error::other("a source")),
-                    description: "Buffer with '' label is invalid".to_owned(),
+                    description: "In a set_pipeline command\n  Buffer with '' label is invalid\n"
+                        .to_owned(),
                 },
-                "Buffer with '' label is invalid",
+                "In a set_pipeline command\n  Buffer with '' label is invalid",
             ),
             (
                 wgpu::Error::Internal {
                     source: Box::new(std::io::Error::other("a source")),
-                    description: "the driver failed".to_owned(),
+                    description: "the driver failed\n".to_owned(),
                 },
                 "the driver failed",
             ),
@@ -895,9 +949,10 @@ mod tests {
             let message = payload
                 .downcast_ref::<String>()
                 .expect("a formatted panic message");
-            assert!(
-                message.starts_with("wgpu error: ") && message.contains(description),
-                "{message}"
+            assert_eq!(
+                message.trim_end(),
+                format!("wgpu error: {description}"),
+                "the panic's text is `wgpu error: ` and the error's text"
             );
         }
         assert!(!out_of_memory.load(Ordering::SeqCst));
@@ -906,22 +961,84 @@ mod tests {
     #[test]
     #[ignore = "FS-284"]
     fn the_outcome_of_a_run_gives_the_dialog_to_show_and_whether_it_failed() {
-        // The library's tests set no panic hook, so a panic here has no location;
-        // `tests/run_outcome.rs` has the one with the hook.
-        let running = AtomicBool::new(false);
+        // The library's tests set no panic hook, so `take_location` gives `None` here;
+        // `tests/run_outcome.rs` has the test with the hook.
+        let failed = AtomicBool::new(false);
+        let no_memory = AtomicBool::new(false);
         let cause = String::from("the event loop");
-        assert_eq!(
-            run_outcome(|| panic!("{cause} stopped"), &running),
-            Err(Some(Dialog::internal_error("the event loop stopped", None)))
-        );
+        let panicked = || Err(Some(Dialog::internal_error("the event loop stopped", None)));
         let error = || eframe::Error::AppCreation("no window".into());
         assert_eq!(
-            run_outcome(|| Err(error()), &running),
+            run_outcome(|| panic!("{cause} stopped"), &failed, &no_memory),
+            panicked()
+        );
+        assert_eq!(
+            run_outcome(|| Err(error()), &failed, &no_memory),
             Err(Some(Dialog::start_failed(&error())))
         );
-        assert_eq!(run_outcome(|| Ok(()), &running), Ok(()));
-        // A lost device, whose message box step 1 has shown.
-        let lost = AtomicBool::new(true);
-        assert_eq!(run_outcome(|| Ok(()), &lost), Err(None));
+        assert_eq!(run_outcome(|| Ok(()), &failed, &no_memory), Ok(()));
+        // Step 1 sets `failed` during the run, when it shows the box of a lost device or of an
+        // uncaptured out of memory, so `failed` is read after `start` returns.
+        assert_eq!(
+            run_outcome(
+                || {
+                    failed.store(true, Ordering::SeqCst);
+                    Ok(())
+                },
+                &failed,
+                &no_memory
+            ),
+            Err(None)
+        );
+        // With `failed` set, a panic and eframe's error still give their dialogs.
+        assert_eq!(
+            run_outcome(|| panic!("{cause} stopped"), &failed, &no_memory),
+            panicked()
+        );
+        assert_eq!(
+            run_outcome(|| Err(error()), &failed, &no_memory),
+            Err(Some(Dialog::start_failed(&error())))
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-284"]
+    fn a_panic_after_an_uncaptured_out_of_memory_gives_the_out_of_memory_box() {
+        // egui-wgpu panics when it cannot make a staging buffer, and the handler panics at the
+        // validation error of a view of a texture whose allocation failed: both after the
+        // handler has set the flag, and before step 1 could show the box.
+        let failed = AtomicBool::new(false);
+        let no_memory = AtomicBool::new(false);
+        assert_eq!(
+            run_outcome(
+                || {
+                    no_memory.store(true, Ordering::SeqCst);
+                    panic!("Failed to create staging buffer for index data")
+                },
+                &failed,
+                &no_memory
+            ),
+            Err(Some(Dialog::from_render_error(&RenderError::OutOfMemory)))
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-284"]
+    fn step_1_shows_the_out_of_memory_box_whenever_an_out_of_memory_came() {
+        let out_of_memory = Some(Dialog::from_render_error(&RenderError::OutOfMemory));
+        let lost = || Some("the driver was reset".to_owned());
+        // No loss: the 3-D view's own out of memory has shown its dialog already.
+        assert_eq!(lost_device_dialog(None, false, false), None);
+        assert_eq!(lost_device_dialog(None, false, true), None);
+        assert_eq!(
+            lost_device_dialog(lost(), false, false),
+            Some(Dialog::device_lost("the driver was reset"))
+        );
+        assert_eq!(lost_device_dialog(lost(), false, true), out_of_memory);
+        // wgpu-core 30 loses the device at the out of memory and calls the callback before the
+        // handler: both are set, and the out of memory is the cause.
+        assert_eq!(lost_device_dialog(lost(), true, false), out_of_memory);
+        // An out of memory that lost no device (a new buffer or texture) counts as a loss.
+        assert_eq!(lost_device_dialog(None, true, false), out_of_memory);
     }
 }

@@ -93,8 +93,10 @@ impl Dialog {
     /// `message` and its `location` (`file:line:column`, as the panic hook of
     /// [`panics::install_hook`](crate::panics::install_hook) recorded it), or
     /// [`app::INTERNAL_PANIC_NO_LOCATION`] with the `message` when no location was recorded.
-    /// The message keeps its line breaks, which the system's message box shows. The app shows
-    /// the dialog in that box, after the window has gone.
+    /// The message keeps its line breaks, which the system's message box shows, but not its
+    /// trailing whitespace (`str::trim_end`): wgpu's error texts end with a line break, which
+    /// would put the location on a line of its own. The app shows the dialog in that box, after
+    /// the window has gone.
     pub fn internal_error(message: &str, location: Option<&str>) -> Dialog {
         todo!("FS-284: the dialog of the panic {message:?} at {location:?}")
     }
@@ -309,6 +311,21 @@ mod tests {
                 .message
                 .contains("error: first\nsecond (src\\app.rs:1:1)."),
             "{lines:?}"
+        );
+
+        // Its trailing whitespace goes: a wgpu error's text ends with a line break.
+        let wgpu = "wgpu error: In a set_pipeline command\n  Buffer with '' label is invalid\n";
+        assert_eq!(
+            Dialog::internal_error(wgpu, Some("src\\app.rs:1:1")).message,
+            "FormSim stopped at an internal error: wgpu error: In a set_pipeline command\n  \
+             Buffer with '' label is invalid (src\\app.rs:1:1). Fix: report it as a bug in \
+             FormSim, with this message"
+        );
+        assert_eq!(
+            Dialog::internal_error(wgpu, None).message,
+            "FormSim stopped at an internal error: wgpu error: In a set_pipeline command\n  \
+             Buffer with '' label is invalid. Fix: report it as a bug in FormSim, with this \
+             message"
         );
     }
 

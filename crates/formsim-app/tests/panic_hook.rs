@@ -11,8 +11,14 @@ static PREVIOUS_RAN: AtomicBool = AtomicBool::new(false);
 #[test]
 #[ignore = "FS-284"]
 fn the_hook_records_the_location_and_calls_the_hook_set_before_it() {
-    // The hook set before stands for Rust's default one, which prints the panic's message.
-    std::panic::set_hook(Box::new(|_| PREVIOUS_RAN.store(true, Ordering::SeqCst)));
+    // The hook set before stands for Rust's default one, which prints the panic's message. It
+    // calls the default hook after it notes its call, so that a failed assertion in this test,
+    // whose panic goes through it, still shows its message.
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        PREVIOUS_RAN.store(true, Ordering::SeqCst);
+        default(info);
+    }));
     panics::install_hook();
     assert_eq!(panics::take_location(), None, "no panic yet");
 
@@ -33,4 +39,15 @@ fn the_hook_records_the_location_and_calls_the_hook_set_before_it() {
         "the hook calls the hook set before it"
     );
     assert_eq!(panics::take_location(), None, "the location was taken out");
+
+    // Two panics before a call: the location is the second's, the last panic's.
+    std::panic::catch_unwind(|| panic!("the first of two")).expect_err("it panics");
+    let second = line!() + 1;
+    std::panic::catch_unwind(|| panic!("the second of two")).expect_err("it panics");
+    let location = panics::take_location().expect("the hook recorded the location");
+    assert!(
+        location.starts_with(&format!("{}:{second}:", file!())),
+        "{location} is not the second panic's, in {} at line {second}",
+        file!()
+    );
 }

@@ -18,8 +18,10 @@ pub fn install_hook() {
 }
 
 /// The location that the hook of [`install_hook`] recorded for the last panic, taken out, so
-/// that a second call gives `None`; `None` too if no panic has happened since, or if the hook
-/// was not set.
+/// that a second call gives `None`; `None` too if no panic has happened since the hook was set
+/// or since the last call, or if the hook was not set. The last panic is the last on any
+/// thread: one on another thread between a panic and this call replaces its location (rare,
+/// and accepted: the app's only other thread is the loader's worker).
 pub fn take_location() -> Option<String> {
     todo!("FS-284: the last panic's location")
 }
