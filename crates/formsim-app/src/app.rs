@@ -159,6 +159,29 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> ExitCode {
     }
 }
 
+/// What [`run`] shows and returns once eframe's event loop, which `start` runs, has ended
+/// (FS-284):
+///
+/// - a panic out of the event loop: `Err(Some(dialog))`, with [`Dialog::internal_error`] of
+///   the payload's text ([`panics::message`](crate::panics::message)) and of the location that
+///   [`panics::take_location`](crate::panics::take_location) gives. winit 0.30 on Windows
+///   resumes a panic of the app's code after its event loop (`panic::resume_unwind`), and
+///   eframe 0.38 does not catch it, so the panic reaches `run`; so does a panic of the loader's
+///   job, which [`Loader::poll`] resumes on the UI thread;
+/// - eframe's `Err(error)`: `Err(Some(dialog))`, with [`Dialog::start_failed`] of the error;
+/// - `Ok(())`: `Err(None)` if `failed` is set (a lost device, whose message box step 1 of
+///   [`logic`](eframe::App::logic) has shown), and otherwise `Ok(())`.
+///
+/// `run` shows the dialog with [`show_native`], without a parent, and returns failure for every
+/// `Err`.
+pub fn run_outcome(
+    start: impl FnOnce() -> Result<(), eframe::Error>,
+    failed: &AtomicBool,
+) -> Result<(), Option<Dialog>> {
+    let _ = (start, failed);
+    todo!("FS-284: the outcome of eframe's run, a panic out of it included")
+}
+
 /// The app's state between frames.
 ///
 /// The private fields are the scaffold's plan; the implementation may change them.
@@ -276,6 +299,22 @@ impl App {
             failed,
         }
     }
+}
+
+/// The handler of the GPU errors that no error scope caught (FS-284), which
+/// [`App::new`] sets with `Device::on_uncaptured_error`; wgpu may call it on any thread.
+///
+/// - An `Error::OutOfMemory` sets `out_of_memory` and asks `ctx` for a repaint, so that step 1
+///   of [`logic`](eframe::App::logic) runs even while the window is minimised: step 1 then
+///   shows `RenderError::OutOfMemory`'s dialog in the system's message box and closes the
+///   window, as it does for a lost device. wgpu's own handler would panic before step 1 could
+///   show the box. Such errors come from the calls outside every error scope: the renderer's
+///   `write_uniforms`, the view's texture views, the submit, and egui-wgpu's own uploads.
+/// - Every other error panics as wgpu's own handler does, with `wgpu error: {error}`, and
+///   [`run`] shows the panic in the system's message box.
+pub fn uncaptured_error(error: wgpu::Error, out_of_memory: &AtomicBool, ctx: &egui::Context) {
+    let _ = (out_of_memory, ctx);
+    todo!("FS-284: the uncaptured error {error}")
 }
 
 impl App {
@@ -796,5 +835,93 @@ mod tests {
             native_description(&dialog),
             "the cause. Fix: the fix\n\nMessage ID: app.render.device_lost"
         );
+    }
+
+    #[test]
+    #[ignore = "FS-284"]
+    fn an_uncaptured_out_of_memory_is_kept_for_step_1() {
+        let ctx = egui::Context::default();
+        // A new context asks for its first frames; running them, ten at most, takes those
+        // requests. Their font atlas goes to no GPU here.
+        for _ in 0..10 {
+            if !ctx.has_requested_repaint() {
+                break;
+            }
+            ctx.run_ui(egui::RawInput::default(), |_| {})
+                .textures_delta
+                .clear();
+        }
+        assert!(!ctx.has_requested_repaint(), "no repaint is asked for yet");
+        let out_of_memory = AtomicBool::new(false);
+        uncaptured_error(
+            wgpu::Error::OutOfMemory {
+                source: Box::new(std::io::Error::other("no memory")),
+            },
+            &out_of_memory,
+            &ctx,
+        );
+        assert!(out_of_memory.load(Ordering::SeqCst));
+        assert!(
+            ctx.has_requested_repaint(),
+            "step 1 must run, also in a minimised window"
+        );
+    }
+
+    #[test]
+    #[ignore = "FS-284"]
+    fn another_uncaptured_error_panics_with_its_text() {
+        let ctx = egui::Context::default();
+        let out_of_memory = AtomicBool::new(false);
+        for (error, description) in [
+            (
+                wgpu::Error::Validation {
+                    source: Box::new(std::io::Error::other("a source")),
+                    description: "Buffer with '' label is invalid".to_owned(),
+                },
+                "Buffer with '' label is invalid",
+            ),
+            (
+                wgpu::Error::Internal {
+                    source: Box::new(std::io::Error::other("a source")),
+                    description: "the driver failed".to_owned(),
+                },
+                "the driver failed",
+            ),
+        ] {
+            let payload = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                uncaptured_error(error, &out_of_memory, &ctx);
+            }))
+            .expect_err("an error other than an out of memory panics");
+            let message = payload
+                .downcast_ref::<String>()
+                .expect("a formatted panic message");
+            assert!(
+                message.starts_with("wgpu error: ") && message.contains(description),
+                "{message}"
+            );
+        }
+        assert!(!out_of_memory.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    #[ignore = "FS-284"]
+    fn the_outcome_of_a_run_gives_the_dialog_to_show_and_whether_it_failed() {
+        // The library's tests set no panic hook, so a panic here has no location;
+        // `tests/run_outcome.rs` has the one with the hook.
+        let running = AtomicBool::new(false);
+        let cause = String::from("the event loop");
+        assert_eq!(
+            run_outcome(|| panic!("{cause} stopped"), &running),
+            Err(Some(Dialog::internal_error("the event loop stopped", None)))
+        );
+        let error = || eframe::Error::AppCreation("no window".into());
+        assert_eq!(
+            run_outcome(|| Err(error()), &running),
+            Err(Some(Dialog::start_failed(&error())))
+        );
+        assert_eq!(run_outcome(|| Ok(()), &running), Ok(()));
+        // A lost device, whose message box step 1 has shown.
+        let lost = AtomicBool::new(true);
+        assert_eq!(run_outcome(|| Ok(()), &lost), Err(None));
     }
 }

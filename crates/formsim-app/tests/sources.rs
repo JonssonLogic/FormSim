@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 /// The tasks whose scaffold marks may still be in the app's sources or tests. Each implementer
 /// removes their own task, in the pull request that removes the last of its marks. An empty
 /// list keeps the check, which then allows no mark at all.
-const OPEN_SCAFFOLDS: &[&str] = &["FS-286"];
+const OPEN_SCAFFOLDS: &[&str] = &["FS-284", "FS-286"];
 
 /// The marks of a scaffold, each followed by the number of the task it names, and what must
 /// come between the two:
