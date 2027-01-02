@@ -132,6 +132,7 @@ take the STEP/IGES route.
 | R-UX-02 | Decimal input accepts both a comma and a point | Input tests | FS-502 |
 | R-UX-03 | Units are always shown, in mm, tonne, s, N and MPa | Review of every displayed value | FS-113, FS-401, FS-404, FS-502 |
 | R-UX-04 | The UI is in English, and every UI string is in one table, so that a translation can be added | No UI string outside the table | FS-111, FS-113, FS-502 |
+| R-UX-05 | The results viewer's 3-D view navigates as CAD programs do: a middle-button drag rotates freely about the point of the model under the pointer, or about the part's centre over empty space; Ctrl + middle drag pans; the wheel zooms toward the pointer; the arrow keys rotate and Ctrl + arrow keys pan. The view is orthographic, with a perspective as an option; Fit centres and zooms without turning the view; the standard views Front, Back, Left, Right, Top, Bottom and Isometric have the shortcuts Ctrl+1 to Ctrl+7 | Camera tests (a rotation keeps its centre in place on the screen, a pan keeps the grabbed point under the pointer, a zoom keeps the point under the pointer, Fit keeps the orientation) and viewer tests of each input | FS-292, FS-295 |
 
 ### R-API: Scripting
 
