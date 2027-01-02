@@ -914,9 +914,11 @@ exception of a single free element in [explicit.md](explicit.md#central-differen
 meshes stay below it. The values are the same at t/a = 0.001 and 0.1: the rotation modes
 stay below the membrane maximum with both rotary-inertia rules (the script checks both
 claims for every mesh). A warped mesh of 4×4 unit squares on the saddle
-z = 0.2 (x − 2)(y − 2) (zw = 0.05 in every element) gives 1.907328 with the drill treatment
-and 1.907332 with the spin removed only: the drilling stiffness does not raise the highest
-frequency.
+z = 0.2 (x − 2)(y − 2) (zw = 0.05 in every element) gives, at t/a = 0.001 in the fast mode,
+1.907328 with the drill treatment and 1.907332 with the spin removed only: the drilling
+stiffness does not raise the highest frequency. At t/a = 0.1 the fast mode gives 1.907341
+and 1.907345; the accurate mode gives 1.907344 and 1.907348 at t/a = 0.001, and 1.907357
+and 1.907361 at t/a = 0.1.
 
 ## Tests of the M2 elements
 
@@ -985,7 +987,13 @@ a typing error of more than about 3 %.
   stiffen their drilling rotations only through those angles, so their values at t = 0.0032
   depend on springs down to 10⁻¹²: in-plane 0.000695, 0.00487 and 0.00521 at 10⁻⁶, 10⁻⁸ and
   10⁻¹⁰, and 0.00521036 at 10⁻¹², 10⁻¹⁴ and 10⁻¹⁶ (to 8·10⁻⁶). Triangle tests therefore use
-  10⁻¹⁴, or t = 0.32 only, where 10⁻⁸ instead of 10⁻¹⁴ changes the values by 9·10⁻⁶.
+  10⁻¹⁴, or t = 0.32 only, where 10⁻⁸ instead of 10⁻¹⁴ changes the values by 9·10⁻⁶. Only
+  the thin beam needs such small springs because they are scaled to the largest rotational
+  diagonal entry, which transverse shear dominates: from t = 0.32 to 0.0032 that entry falls
+  only about 139 times for the quadrilaterals and 121 times for the triangles (the script
+  prints both), while the bending stiffness falls 10⁶ times. So, measured against bending, the
+  same factor stiffens the drilling rotations of the thin beam about 7200 times more for the
+  quadrilaterals and 8300 times more for the triangles.
 - **Tolerance** (open point 10): the script's values for the same mesh within 10⁻⁴ relative,
   which checks the formulation; the quadrilaterals within 10 % of MacNeal and Harder's
   values; the triangles within their own bound of 15 % (their out-of-plane value at t = 0.32
@@ -1051,12 +1059,12 @@ decision. The chapter is written with the decided or the recommended option.
    state and the output keep one thickness per element.
 6. **The triangle's shear. Decided: adopt the derived form, and compare with the paper when
    the owner fetches it.** Belytschko, Stolarski and Carpenter (1984) has not been accessed,
-   and no open source gives a published form of its shear; Kennedy, Belytschko and Lin
-   (1986), which describes a triangle with one-point quadrature, has not been accessed
-   either. Both are requested ([papers-needed.md](../research/papers-needed.md)). The
-   evidence is the derivation in [The C0 triangle](#the-c0-triangle), which the reviewer of
-   FS-210 repeated independently, and the script's checks: the nodal form, the Kirchhoff,
-   rigid and constant shear states, and the patch tests.
+   and the open sources searched give no published form of its shear; Kennedy, Belytschko
+   and Lin (1986), which describes a triangle with one-point quadrature, has not been
+   accessed either. Both are requested ([papers-needed.md](../research/papers-needed.md)).
+   The evidence is the derivation in [The C0 triangle](#the-c0-triangle) and the script's
+   checks: the nodal form, the Kirchhoff, rigid and constant shear states, and the patch
+   tests.
 7. **Contracts. Direction decided.** The triangle is a distinct three-node element type in
    the mesh and its files, not a quadrilateral with a repeated node, which would be a hidden
    convention. The project file's `forming` section gets three fields: the element mode

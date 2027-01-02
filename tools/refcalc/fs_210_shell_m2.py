@@ -1539,6 +1539,15 @@ def section_twisted():
     print("   12 x 2 mesh, root clamped, total tip load split equally over the three tip nodes, the mean")
     print("   tip displacement in the load direction; static, with drilling springs about the mean nodal")
     print(f"   normal of {KD_QUAD:g} (quadrilaterals) and {KD_TRI:g} (triangles) of the largest rotational diagonal")
+    # Why only the thin beam needs small springs: transverse shear, which scales with t,
+    # dominates the largest rotational diagonal, while bending scales with t³.
+    for label, tri in (("quadrilaterals (fast mode)", False), ("triangles", True)):
+        diag = []
+        for t in (0.32, 0.0032):
+            coords, _, k = beam_stiffness("fast", t, triangles=tri)
+            diag.append(max(k[6 * a + 3 + j, 6 * a + 3 + j] for a in range(len(coords)) for j in range(3)))
+        print(f"  largest rotational diagonal, {label}: {diag[0]:.6g} at t = 0.32, {diag[1]:.6g} at"
+              f" t = 0.0032, {diag[0] / diag[1]:.1f} times smaller (bending: 1e6 times)")
     results = {}
     tests = (("fast", "fast mode", "fast", {}), ("acc", "accurate mode", "acc", {}),
              ("tri", "C0 triangles (each quadrilateral split)", "fast", {"triangles": True}))
